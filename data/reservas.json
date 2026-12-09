@@ -1,0 +1,110 @@
+[
+  {
+    "id": 1,
+    "turno": "Mediodía",
+    "time": "13:45",
+    "name": "Elena Navarro",
+    "phone": "644555666",
+    "pax": 6,
+    "zone": "Los Toneles",
+    "status": "Confirmada",
+    "origin": "WhatsApp",
+    "notes": "Habitual"
+  },
+  {
+    "id": 2,
+    "turno": "Mediodía",
+    "time": "14:00",
+    "name": "Carlos Ruiz",
+    "phone": "611222333",
+    "pax": 8,
+    "zone": "La Casona",
+    "status": "Confirmada",
+    "origin": "WhatsApp",
+    "notes": "Habitual · Mesa tranquila"
+  },
+  {
+    "id": 3,
+    "turno": "Mediodía",
+    "time": "14:15",
+    "name": "Boda Plata Garrido",
+    "phone": "699112233",
+    "pax": 45,
+    "zone": "La Casona",
+    "status": "Confirmada",
+    "origin": "Teléfono",
+    "notes": "Menú cerrado acordado"
+  },
+  {
+    "id": 4,
+    "turno": "Mediodía",
+    "time": "14:15",
+    "name": "Congreso Medicina UGR",
+    "phone": "688443322",
+    "pax": 140,
+    "zone": "Salón Andalucía",
+    "status": "Confirmada",
+    "origin": "Teléfono",
+    "notes": "Montaje en espiga"
+  },
+  {
+    "id": 5,
+    "turno": "Mediodía",
+    "time": "14:30",
+    "name": "Comida Empresa Zaidín",
+    "phone": "655998877",
+    "pax": 82,
+    "zone": "La Casona",
+    "status": "Confirmada",
+    "origin": "Teléfono",
+    "notes": "2 tronas"
+  },
+  {
+    "id": 6,
+    "turno": "Mediodía",
+    "time": "14:30",
+    "name": "Javier Martín",
+    "phone": "622111000",
+    "pax": 6,
+    "zone": "Terraza",
+    "status": "Confirmada",
+    "origin": "WhatsApp",
+    "notes": "Habitual"
+  },
+  {
+    "id": 7,
+    "turno": "Mediodía",
+    "time": "15:00",
+    "name": "Grupo Amigos Albaicín",
+    "phone": "633221100",
+    "pax": 18,
+    "zone": "Salón Andalucía",
+    "status": "Pendiente grupo",
+    "origin": "WhatsApp",
+    "notes": "Revisar unión de mesas"
+  },
+  {
+    "id": 8,
+    "turno": "Noche",
+    "time": "21:15",
+    "name": "Laura Sánchez",
+    "phone": "612345678",
+    "pax": 4,
+    "zone": "La Casona",
+    "status": "Confirmada",
+    "origin": "WhatsApp",
+    "notes": ""
+  },
+  {
+    "id": 9,
+    "turno": "Noche",
+    "time": "21:45",
+    "name": "Familia Morales",
+    "phone": "677888999",
+    "pax": 12,
+    "zone": "Salón Andalucía",
+    "status": "Confirmada",
+    "origin": "Teléfono",
+    "notes": "Habitual · Carrito bebé"
+  }
+]

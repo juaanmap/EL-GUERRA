@@ -1,0 +1,21 @@
+/* Estilos complementarios y reglas de impresión A4 */
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  #print-sheet {
+    display: block !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .zone-print-block {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

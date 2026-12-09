@@ -1,0 +1,30 @@
+[
+  {
+    "phone": "611222333",
+    "name": "Carlos Ruiz",
+    "visits": 7,
+    "favZone": "La Casona",
+    "notes": "Mesa tranquila cerca de ventana. Suele venir con familia."
+  },
+  {
+    "phone": "644555666",
+    "name": "Elena Navarro",
+    "visits": 5,
+    "favZone": "Los Toneles",
+    "notes": "Tapeo rápido en mesas altas."
+  },
+  {
+    "phone": "677888999",
+    "name": "Familia Morales",
+    "visits": 9,
+    "favZone": "Salón Andalucía",
+    "notes": "Celebraciones familiares grandes. Traen carro de bebé."
+  },
+  {
+    "phone": "622111000",
+    "name": "Javier Martín",
+    "visits": 4,
+    "favZone": "Terraza",
+    "notes": "Prefiere esquina exterior si hace buen día."
+  }
+]

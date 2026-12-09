@@ -1,0 +1,47 @@
+[
+  {
+    "id": 101,
+    "name": "Cerveza Alhambra Reserva 1925 (Tercio)",
+    "location": "Cámara Central · Estante B",
+    "qty": "18 cajas",
+    "expiry": "2026-12-22",
+    "daysLeft": 13,
+    "promoted": false
+  },
+  {
+    "id": 102,
+    "name": "Zumo Piña Cristal 200ml",
+    "location": "Almacén Seco · Fondo",
+    "qty": "9 cajas",
+    "expiry": "2026-12-29",
+    "daysLeft": 20,
+    "promoted": false
+  },
+  {
+    "id": 103,
+    "name": "Tónica Premium Botellín",
+    "location": "Cámara Barra Toneles",
+    "qty": "14 cajas",
+    "expiry": "2027-01-18",
+    "daysLeft": 40,
+    "promoted": false
+  },
+  {
+    "id": 104,
+    "name": "Cerveza Sin Alcohol Tostada",
+    "location": "Cámara Salón Andalucía",
+    "qty": "22 cajas",
+    "expiry": "2027-04-10",
+    "daysLeft": 122,
+    "promoted": false
+  },
+  {
+    "id": 105,
+    "name": "Vino Blanco D.O. Granada (Lote Otoño)",
+    "location": "Vinoteca Casona",
+    "qty": "36 botellas",
+    "expiry": "2027-08-15",
+    "daysLeft": 249,
+    "promoted": false
+  }
+]
