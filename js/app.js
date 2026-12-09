@@ -782,7 +782,18 @@ async function promoteBeverage(id) {
   renderStockTable();
 }
 
-// ==================== SIMULADOR WHATSAPP (ESCRIBE EN SUPABASE) ====================
+// ==================== SIMULADOR WHATSAPP (FLUJO COMPLETO + SUPABASE) ====================
+let waDraft = {
+  name: '',
+  phone: '',
+  pax: 4,
+  turno: 'Mediodía',
+  time: '14:30',
+  zone: 'La Casona',
+  status: 'Confirmada',
+  notes: 'Vía WhatsApp'
+};
+
 function openWaSimulator() {
   document.getElementById('wa-modal').classList.remove('hidden');
   resetWaChat();
@@ -798,16 +809,19 @@ function addWaBubble(sender, text) {
   const bg = sender === 'user' ? 'bg-[#DCF8C6] text-slate-900' : 'bg-white text-slate-800';
   body.innerHTML += `
     <div class="flex ${align}">
-      <div class="${bg} px-3 py-2 rounded-xl shadow-xs max-w-[85%] text-xs leading-relaxed">${text}</div>
+      <div class="${bg} px-3 py-2 rounded-xl shadow-xs max-w-[88%] text-xs leading-relaxed">${text}</div>
     </div>
   `;
   body.scrollTop = body.scrollHeight;
 }
 
 function setWaButtons(buttons) {
-  document.getElementById('wa-buttons-area').innerHTML = buttons.map(
-    b => `<button onclick="${b.action}" class="bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 font-semibold text-xs px-3 py-1.5 rounded-full transition">${b.label}</button>`
-  ).join('');
+  document.getElementById('wa-buttons-area').innerHTML = buttons.map(b => {
+    const style = b.primary
+      ? 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-700'
+      : 'bg-white hover:bg-emerald-50 text-emerald-800 border-emerald-300';
+    return `<button onclick="${b.action}" class="${style} border font-semibold text-xs px-3 py-1.5 rounded-full transition">${b.label}</button>`;
+  }).join('');
 }
 
 function resetWaChat() {
@@ -815,58 +829,183 @@ function resetWaChat() {
   document.getElementById('wa-chat-body').innerHTML = '';
 
   if (persona === 'habitual') {
+    waDraft = {
+      name: 'Carlos Ruiz',
+      phone: '611222333',
+      pax: 6,
+      turno: 'Mediodía',
+      time: '14:30',
+      zone: 'La Casona',
+      status: 'Confirmada',
+      notes: 'Habitual · Vía WhatsApp'
+    };
     addWaBubble('user', 'Hola, buenas! Quería reservar para hoy al mediodía, somos 6.');
     setTimeout(() => {
-      addWaBubble('bot', '¡Hola de nuevo, <strong>Carlos</strong>! ¿Miramos mesa de 6 en <strong>La Casona</strong> como siempre?');
+      addWaBubble('bot', '¡Hola de nuevo, <strong>Carlos</strong>! Qué alegría verte por aquí. Tu salón habitual es <strong>La Casona</strong>. ¿Dónde prefieres sentarte hoy?');
       setWaButtons([
-        { label: 'En La Casona (14:30)', action: "waCreateBooking('Carlos Ruiz', '611222333', 6, 'La Casona', 'Mediodía', '14:30', 'Confirmada')" },
-        { label: 'Cambiar a Terraza', action: "waCreateBooking('Carlos Ruiz', '611222333', 6, 'Terraza', 'Mediodía', '14:30', 'Confirmada')" }
+        { label: 'La Casona (14:30)', action: "waSelectZone('La Casona')" },
+        { label: 'Cambiar a Terraza', action: "waSelectZone('Terraza')" }
       ]);
-    }, 300);
+    }, 250);
+
   } else if (persona === 'nuevo') {
-    addWaBubble('user', 'Hola, quiero reservar mesa para 4 personas esta noche.');
+    waDraft = {
+      name: 'Marta Gómez',
+      phone: '600998877',
+      pax: 4,
+      turno: 'Noche',
+      time: '21:30',
+      zone: 'La Casona',
+      status: 'Confirmada',
+      notes: 'Cliente nueva · Vía WhatsApp'
+    };
+    addWaBubble('user', 'Hola, quiero reservar mesa para esta noche.');
     setTimeout(() => {
-      addWaBubble('bot', '¡Hola! Encantados de recibirte en El Guerra. ¿Dónde preferís sentaros?');
+      addWaBubble('bot', '¡Hola, <strong>Marta</strong>! Bienvenida a <strong>El Guerra</strong>. ¿Para cuántas personas sería la mesa?');
       setWaButtons([
-        { label: 'La Casona (21:30)', action: "waCreateBooking('Marta Gómez', '600998877', 4, 'La Casona', 'Noche', '21:30', 'Confirmada')" },
-        { label: 'Salón Andalucía (21:30)', action: "waCreateBooking('Marta Gómez', '600998877', 4, 'Salón Andalucía', 'Noche', '21:30', 'Confirmada')" }
+        { label: '2 personas', action: 'waSelectPax(2)' },
+        { label: '4 personas', action: 'waSelectPax(4)' },
+        { label: '6 personas', action: 'waSelectPax(6)' }
       ]);
-    }, 300);
-  } else {
+    }, 250);
+
+  } else if (persona === 'grupo') {
+    waDraft = {
+      name: 'Peña Granada',
+      phone: '655443322',
+      pax: 16,
+      turno: 'Mediodía',
+      time: '14:30',
+      zone: 'Salón Andalucía',
+      status: 'Pendiente grupo',
+      notes: 'Grupo grande desde bot WA'
+    };
     addWaBubble('user', 'Buenas tardes, somos un grupo de 16 personas para comer hoy.');
     setTimeout(() => {
-      addWaBubble('bot', 'Al ser <strong>16 personas</strong>, paso vuestra solicitud al encargado para confirmar montaje:');
+      addWaBubble('bot', 'Al ser un grupo de <strong>16 personas</strong>, preparamos un montaje especial sujeto a revisión del encargado. ¿Qué salón preferís?');
       setWaButtons([
-        { label: 'Salón Andalucía (14:30)', action: "waCreateBooking('Peña Granada', '655443322', 16, 'Salón Andalucía', 'Mediodía', '14:30', 'Pendiente grupo')" }
+        { label: 'Salón Andalucía (14:30)', action: "waSelectZone('Salón Andalucía')" },
+        { label: 'La Casona (14:30)', action: "waSelectZone('La Casona')" }
       ]);
-    }, 300);
+    }, 250);
+
+  } else if (persona === 'anti_no_show') {
+    addWaBubble('bot', '📅 <strong>Recordatorio El Guerra:</strong> Hola, te recordamos tu reserva de hoy en nuestro restaurante. Para evitar mesas vacías, por favor confírmanos si asistís:');
+    setTimeout(() => {
+      setWaButtons([
+        { label: '✅ Sí, asistimos', action: 'waSimulateAntiNoShow(true)' },
+        { label: '❌ Cancelar mesa', action: 'waSimulateAntiNoShow(false)' }
+      ]);
+    }, 250);
+
+  } else if (persona === 'aviso_lluvia') {
+    addWaBubble('bot', '🌧️ <strong>Aviso Meteorológico El Guerra:</strong> Hola, debido a la previsión de lluvia en Granada hemos cerrado las zonas exteriores y hemos trasladado tu mesa a <strong>Salón Andalucía (Interior)</strong> manteniendo tu misma hora. Responde si necesitas cualquier ajuste.');
+    setWaButtons([
+      { label: '👍 Perfecto, gracias', action: "addWaBubble('user', 'Perfecto, gracias por avisar tan rápido!')" }
+    ]);
   }
 }
 
-async function waCreateBooking(name, phone, pax, zone, turno, time, status) {
-  addWaBubble('user', `${zone} a las ${time}.`);
+function waSelectPax(pax) {
+  waDraft.pax = pax;
+  addWaBubble('user', `Somos ${pax} personas.`);
+  setTimeout(() => {
+    addWaBubble('bot', `Genial (${pax} pax). ¿A qué hora os viene mejor cenar?`);
+    setWaButtons([
+      { label: '21:00', action: "waSelectTime('21:00')" },
+      { label: '21:30', action: "waSelectTime('21:30')" },
+      { label: '22:00', action: "waSelectTime('22:00')" }
+    ]);
+  }, 250);
+}
+
+function waSelectTime(time) {
+  waDraft.time = time;
+  addWaBubble('user', `A las ${time}.`);
+  setTimeout(() => {
+    addWaBubble('bot', '¿Dónde preferís sentaros hoy?');
+    setWaButtons([
+      { label: 'La Casona (Interior)', action: "waSelectZone('La Casona')" },
+      { label: 'Salón Andalucía', action: "waSelectZone('Salón Andalucía')" },
+      { label: 'Terraza (Exterior)', action: "waSelectZone('Terraza')" }
+    ]);
+  }, 250);
+}
+
+function waSelectZone(zone) {
+  waDraft.zone = zone;
+  addWaBubble('user', `En ${zone}.`);
+
+  setTimeout(() => {
+    addWaBubble('bot', `
+      <div class="border border-emerald-200 bg-emerald-50/70 rounded-lg p-2 space-y-1">
+        <p class="font-bold text-emerald-950">📋 Resumen generado:</p>
+        <p><strong>Cliente:</strong> ${escapeHTML(waDraft.name)} (${escapeHTML(waDraft.phone)})</p>
+        <p><strong>Turno / Hora:</strong> ${escapeHTML(waDraft.turno)} · ${escapeHTML(waDraft.time)}</p>
+        <p><strong>Comensales:</strong> ${waDraft.pax} pax</p>
+        <p><strong>Salón:</strong> ${escapeHTML(waDraft.zone)}</p>
+      </div>
+      <p class="mt-1.5">Pulsa abajo para añadir esta reserva al cuadrante:</p>
+    `);
+
+    setWaButtons([
+      { label: '✅ Añadir Reserva', action: 'waConfirmAndSaveDraft()', primary: true },
+      { label: '🔄 Empezar de nuevo', action: 'resetWaChat()', primary: false }
+    ]);
+  }, 250);
+}
+
+async function waConfirmAndSaveDraft() {
   const fecha = document.getElementById('service-date').value;
 
-  await db.from('reservas').insert({
+  const { error } = await db.from('reservas').insert({
     tenant_id: TENANT_ID,
     fecha,
-    turno,
-    hora: time,
-    nombre: name,
-    telefono: phone,
-    personas: pax,
-    zona: zone,
-    estado: status,
+    turno: waDraft.turno,
+    hora: waDraft.time,
+    nombre: waDraft.name,
+    telefono: waDraft.phone,
+    personas: waDraft.pax,
+    zona: waDraft.zone,
+    estado: waDraft.status,
     origen: 'WhatsApp',
-    confirmada_wa: status === 'Confirmada',
-    notas: 'Vía WhatsApp'
+    confirmada_wa: waDraft.status === 'Confirmada',
+    notas: waDraft.notes
   });
 
-  setTurno(turno);
+  if (error) {
+    showToast('Error guardando reserva desde WhatsApp');
+    return;
+  }
+
+  setTurno(waDraft.turno);
+  await loadInitialData();
+  renderAll();
   setWaButtons([]);
-  addWaBubble('bot', status === 'Confirmada'
-    ? `¡Confirmada! Mesa para <strong>${pax} personas</strong> a las <strong>${time}</strong> en <strong>${zone}</strong>.`
-    : `Recibido. Tu grupo de <strong>${pax} personas</strong> queda pendiente de confirmación del encargado.`);
+
+  addWaBubble('bot', waDraft.status === 'Confirmada'
+    ? `✅ <strong>¡Reserva añadida y confirmada!</strong> Te esperamos a las <strong>${waDraft.time}</strong> en <strong>${waDraft.zone}</strong>.`
+    : `⏳ <strong>Solicitud añadida como Pendiente de Grupo.</strong> El encargado la revisará en sala.`);
+
+  showToast(`Reserva de ${waDraft.name} añadida desde WhatsApp`);
+}
+
+async function waSimulateAntiNoShow(confirmed) {
+  const target = bookings.find(b => b.turno === currentTurno && !b.waConfirmed) || bookings[0];
+  if (confirmed) {
+    addWaBubble('user', '✅ Sí, asistimos');
+    if (target) {
+      await sendAntiNoShowWa(target.id);
+    }
+    addWaBubble('bot', '¡Estupendo! Hemos marcado tu mesa como reconfirmada en sala.');
+  } else {
+    addWaBubble('user', '❌ Cancelar mesa');
+    if (target) {
+      await deleteBooking(target.id);
+    }
+    addWaBubble('bot', 'Mesa cancelada y liberada para lista de espera. ¡Gracias por avisar!');
+  }
+  setWaButtons([]);
 }
 
 // ==================== IMPRESIÓN A4 ====================
