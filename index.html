@@ -10,15 +10,16 @@
 <body class="bg-slate-100 text-slate-800 font-sans antialiased">
 
   <!-- BARRA SUPERIOR DE NAVEGACIÓN -->
-  <!-- DESPUÉS -->
-<img src="img/logo.png" alt="Logo del restaurante" class="h-10 w-auto rounded-lg object-contain bg-white p-1" />
-        <div class="bg-emerald-500 text-slate-950 font-black px-2.5 py-1 rounded-lg text-lg tracking-tight">MV</div>
+  <header class="no-print bg-slate-900 text-white shadow-lg sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <img src="img/logo.png" alt="Logo Restaurante" class="h-10 w-auto rounded-lg object-contain bg-white p-1" />
         <div>
           <div class="flex items-center gap-2">
-            <h1 class="font-bold text-base leading-tight">El Guerra</h1>
+            <h1 class="font-bold text-base leading-tight">MesaViva Granada</h1>
             <span class="text-[10px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 px-1.5 py-0.5 rounded">PRO</span>
           </div>
-          <p class="text-xs text-slate-400"> · Recepción, CRM y Control de Bebidas</p>
+          <p class="text-xs text-slate-400">Granada · Recepción, CRM y Control de Bebidas</p>
         </div>
       </div>
 
@@ -55,7 +56,7 @@
     <!-- ==================== VISTA 1: SERVICIO & SALAS ==================== -->
     <section id="view-servicio" class="space-y-5">
 
-      <!-- Barra de control de Turno, Fecha y Protocolo Lluvia -->
+      <!-- Barra de control de Turno, Fecha, Resumen Cierre y Protocolo Lluvia -->
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-4">
         <div class="flex flex-wrap items-center gap-3">
           <div>
@@ -71,9 +72,12 @@
           </div>
         </div>
 
+        <!-- Resumen vivo de cierre de turno -->
+        <div id="shift-summary-bar" class="flex flex-wrap items-center gap-2 text-xs"></div>
+
         <!-- Control de Lluvia / Exterior -->
         <div class="flex flex-wrap items-center gap-2 bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl">
-          <span class="text-xs font-semibold text-slate-600">Clima / Exterior:</span>
+          <span class="text-xs font-semibold text-slate-600">Clima:</span>
           <button id="btn-lluvia" onclick="handleRainToggle()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-100 text-sky-800 border border-sky-300 hover:bg-sky-200 transition">
             Modo Lluvia (Cerrar Exterior)
           </button>
@@ -95,13 +99,13 @@
         <div id="arrival-timeline" class="grid grid-cols-4 sm:grid-cols-7 gap-2"></div>
       </div>
 
-      <!-- Cuerpo: Formulario Teléfono + Listado Unificado -->
+      <!-- Cuerpo: Formulario Teléfono/Espera + Listado Unificado + Lista de Espera -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
 
-        <!-- Entrada rápida por teléfono -->
+        <!-- Entrada rápida por teléfono o lista de espera -->
         <div class="lg:col-span-4 bg-white rounded-xl shadow-sm border border-slate-200 p-4">
           <div class="flex items-center justify-between mb-3">
-            <h2 class="font-bold text-slate-800 text-base">Nueva Reserva (Teléfono)</h2>
+            <h2 class="font-bold text-slate-800 text-base">Nueva Reserva / Espera</h2>
             <span class="text-[11px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded font-medium">+ Envío WA</span>
           </div>
 
@@ -147,47 +151,89 @@
             </div>
 
             <div>
-              <label class="block text-xs font-semibold text-slate-700 mb-1">Notas para el cuadrante</label>
-              <input type="text" id="f-notes" placeholder="Ej: Carrito bebé, alergia marisco..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-xs font-semibold text-slate-700">Notas para el cuadrante</label>
+                <span class="text-[10px] text-slate-400">Etiquetas rápidas:</span>
+              </div>
+              <div class="flex flex-wrap gap-1 mb-1.5">
+                <button type="button" onclick="appendTag('Trona')" class="text-[10px] font-semibold bg-slate-100 hover:bg-emerald-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200">+ Trona</button>
+                <button type="button" onclick="appendTag('Alergia')" class="text-[10px] font-semibold bg-slate-100 hover:bg-rose-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200">+ Alergia</button>
+                <button type="button" onclick="appendTag('Cumpleaños')" class="text-[10px] font-semibold bg-slate-100 hover:bg-amber-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200">+ Cumpleaños</button>
+                <button type="button" onclick="appendTag('Menú cerrado')" class="text-[10px] font-semibold bg-slate-100 hover:bg-sky-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200">+ Menú</button>
+              </div>
+              <input type="text" id="f-notes" placeholder="Ej: Carrito bebé, mesa tranquila..." class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
             </div>
 
-            <button type="submit" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 rounded-lg text-sm shadow transition">
-              Guardar y Enviar Confirmación WA
-            </button>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+              <button type="submit" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-semibold py-2.5 px-3 rounded-lg text-xs shadow transition">
+                Confirmar + WA
+              </button>
+              <button type="button" onclick="addFormToWaitlist()" class="w-full bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 font-semibold py-2.5 px-3 rounded-lg text-xs transition">
+                A Lista de Espera
+              </button>
+            </div>
           </form>
         </div>
 
-        <!-- Listado de reservas -->
-        <div class="lg:col-span-8 bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
-          <div class="p-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 class="font-bold text-slate-800 text-base">Reservas del Turno (<span id="list-turno-label">Mediodía</span>)</h2>
-              <p class="text-xs text-slate-500">Mueve reservas entre salones con el desplegable o confirma grupos pendientes.</p>
+        <!-- Columna derecha: Reservas activas + Lista de espera -->
+        <div class="lg:col-span-8 space-y-5">
+
+          <!-- Listado de reservas -->
+          <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-4 border-b border-slate-200 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="font-bold text-slate-800 text-base">Reservas del Turno (<span id="list-turno-label">Mediodía</span>)</h2>
+                  <p class="text-xs text-slate-500">Filtra, edita, envía confirmación anti-plantones o cambia de salón al instante.</p>
+                </div>
+                <input type="text" id="booking-search" oninput="renderBookings()" placeholder="Buscar nombre o teléfono..." class="border border-slate-300 rounded-lg px-3 py-1.5 text-xs w-56 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap gap-1.5">
+                  <button onclick="setZoneFilter('TODAS')" id="filter-TODAS" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-900 text-white">Todas</button>
+                  <button onclick="setZoneFilter('La Casona')" id="filter-La Casona" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-700">Casona</button>
+                  <button onclick="setZoneFilter('Salón Andalucía')" id="filter-Salón Andalucía" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-700">Andalucía</button>
+                  <button onclick="setZoneFilter('Terraza')" id="filter-Terraza" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-700">Terraza</button>
+                  <button onclick="setZoneFilter('Los Toneles')" id="filter-Los Toneles" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-700">Toneles</button>
+                </div>
+
+                <select id="status-filter" onchange="renderBookings()" class="border border-slate-300 rounded-md px-2.5 py-1 text-xs font-medium bg-white text-slate-700">
+                  <option value="TODOS">Todos los estados</option>
+                  <option value="PENDIENTE">Pendientes de confirmar</option>
+                  <option value="ANTI_NO_SHOW">Confirmadas anti-plantón</option>
+                </select>
+              </div>
             </div>
-            <div class="flex flex-wrap gap-1.5">
-              <button onclick="setZoneFilter('TODAS')" id="filter-TODAS" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-900 text-white">Todas</button>
-              <button onclick="setZoneFilter('La Casona')" id="filter-La Casona" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-700">Casona</button>
-              <button onclick="setZoneFilter('Salón Andalucía')" id="filter-Salón Andalucía" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-700">Andalucía</button>
-              <button onclick="setZoneFilter('Terraza')" id="filter-Terraza" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-700">Terraza</button>
-              <button onclick="setZoneFilter('Los Toneles')" id="filter-Los Toneles" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-700">Toneles</button>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
+                    <th class="py-2.5 px-3">Hora</th>
+                    <th class="py-2.5 px-3">Cliente</th>
+                    <th class="py-2.5 px-3 text-center">Pax</th>
+                    <th class="py-2.5 px-3">Salón</th>
+                    <th class="py-2.5 px-3">Estado / Anti-plantón</th>
+                    <th class="py-2.5 px-3 text-right">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="bookings-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
+              </table>
             </div>
           </div>
 
-          <div class="overflow-x-auto">
-            <table class="w-full text-left border-collapse">
-              <thead>
-                <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
-                  <th class="py-2.5 px-3">Hora</th>
-                  <th class="py-2.5 px-3">Cliente</th>
-                  <th class="py-2.5 px-3 text-center">Pax</th>
-                  <th class="py-2.5 px-3">Salón</th>
-                  <th class="py-2.5 px-3">Estado / Canal</th>
-                  <th class="py-2.5 px-3 text-right">Acción</th>
-                </tr>
-              </thead>
-              <tbody id="bookings-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
-            </table>
+          <!-- Lista de espera inteligente -->
+          <div class="bg-white rounded-xl shadow-sm border border-amber-200 overflow-hidden">
+            <div class="p-3.5 bg-amber-50/80 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <h3 class="font-bold text-amber-950 text-sm">Lista de Espera Inteligente (<span id="waitlist-count">0</span>)</h3>
+                <span class="text-[11px] text-amber-800">Si cae una cancelación, sube al cliente a sala y avísale por WA en 1 clic.</span>
+              </div>
+            </div>
+            <div id="waitlist-container" class="divide-y divide-slate-100 text-sm"></div>
           </div>
+
         </div>
       </div>
     </section>
@@ -221,10 +267,36 @@
 
     <!-- ==================== VISTA 3: STOCK & CADUCIDADES BEBIDAS ==================== -->
     <section id="view-stock" class="hidden space-y-4">
+      <!-- Alta rápida de lotes nuevos -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4">
+        <h2 class="font-bold text-slate-800 text-sm mb-3">Registrar Nuevo Lote de Bebida</h2>
+        <form onsubmit="addStockBatch(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
+          <div>
+            <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Producto / Referencia *</label>
+            <input type="text" id="st-name" required placeholder="Ej: Cerveza Alhambra 1925" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Cámara / Ubicación *</label>
+            <input type="text" id="st-location" required placeholder="Ej: Cámara Central" class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Cajas / Unidades *</label>
+            <input type="number" id="st-boxes" min="1" value="10" required class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Fecha Caducidad *</label>
+            <input type="date" id="st-expiry" required class="w-full border border-slate-300 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold py-2 px-3 rounded-lg text-xs shadow transition">
+            + Añadir Lote
+          </button>
+        </form>
+      </div>
+
       <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 class="font-bold text-slate-800 text-base">Control de Bebidas, Cámaras y Caducidades</h2>
-          <p class="text-xs text-slate-500">Evita pérdidas en cámaras grandes detectando lotes próximos a vencer.</p>
+          <p class="text-xs text-slate-500">Descuenta cajas consumidas en barra y prioriza lotes próximos a vencer.</p>
         </div>
         <div class="flex gap-2">
           <button onclick="filterStock('TODOS')" id="st-TODOS" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white">Todos los lotes</button>
@@ -238,10 +310,10 @@
             <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase text-slate-500">
               <th class="py-3 px-4">Producto / Referencia</th>
               <th class="py-3 px-4">Ubicación / Cámara</th>
-              <th class="py-3 px-4 text-center">Unidades / Cajas</th>
+              <th class="py-3 px-4 text-center">Stock Actual</th>
               <th class="py-3 px-4">Caducidad</th>
               <th class="py-3 px-4">Estado</th>
-              <th class="py-3 px-4 text-right">Acción Sala</th>
+              <th class="py-3 px-4 text-right">Gestión Barra</th>
             </tr>
           </thead>
           <tbody id="stock-tbody" class="divide-y divide-slate-100 text-sm"></tbody>
@@ -271,6 +343,7 @@
           <option value="habitual">Carlos Ruiz (Habitual La Casona)</option>
           <option value="nuevo">Marta Gómez (Cliente nueva)</option>
           <option value="grupo">Peña Granada (Grupo 16 pax)</option>
+          <option value="anti_no_show">Confirmación Anti-Plantón (Respuesta)</option>
         </select>
       </div>
 
@@ -297,6 +370,50 @@
           <button onclick="relocateAllTo('Salón Andalucía')" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Mover a Salón Andalucía + Avisar WA</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: EDICIÓN RÁPIDA DE RESERVA ==================== -->
+  <div id="edit-modal" class="no-print hidden fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-300">
+      <div class="bg-slate-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <h3 class="font-bold text-base">Editar Reserva</h3>
+        <button onclick="closeEditModal()" class="text-white/80 hover:text-white text-lg font-bold">&times;</button>
+      </div>
+      <form onsubmit="saveEditedBooking(event)" class="p-5 space-y-3 text-sm">
+        <input type="hidden" id="edit-id" />
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Nombre del cliente</label>
+          <input type="text" id="edit-name" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Hora</label>
+            <input type="time" id="edit-time" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Comensales (Pax)</label>
+            <input type="number" id="edit-pax" min="1" max="200" required class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Salón / Zona</label>
+          <select id="edit-zone" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm bg-white">
+            <option value="La Casona">La Casona</option>
+            <option value="Salón Andalucía">Salón Andalucía</option>
+            <option value="Terraza">Terraza</option>
+            <option value="Los Toneles">Los Toneles</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Notas de sala</label>
+          <input type="text" id="edit-notes" class="w-full border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeEditModal()" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white">Guardar Cambios</button>
+        </div>
+      </form>
     </div>
   </div>
 

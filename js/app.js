@@ -9,6 +9,19 @@ const ZONES_CONFIG = [
 let customers = [];
 let bookings = [];
 let stockItems = [];
+let waitlist = [
+  {
+    id: 901,
+    turno: 'Mediodía',
+    time: '14:30',
+    name: 'Antonio Valverde',
+    phone: '666112233',
+    pax: 4,
+    zone: 'La Casona',
+    notes: 'Si queda hueco en interior'
+  }
+];
+let cancelledCount = 0;
 
 let currentTurno = 'Mediodía';
 let currentZoneFilter = 'TODAS';
@@ -18,6 +31,10 @@ let stockFilterMode = 'TODOS';
 document.addEventListener('DOMContentLoaded', async () => {
   const today = new Date().toISOString().split('T')[0];
   document.getElementById('service-date').value = today;
+
+  const futureDate = new Date();
+  futureDate.setDate(futureDate.getDate() + 30);
+  document.getElementById('st-expiry').value = futureDate.toISOString().split('T')[0];
 
   await loadInitialData();
   renderAll();
@@ -32,18 +49,40 @@ async function loadInitialData() {
     ]);
 
     customers = await resClientes.json();
-    bookings = await resReservas.json();
-    stockItems = await resBebidas.json();
+    bookings = (await resReservas.json()).map(b => ({
+      ...b,
+      waConfirmed: b.waConfirmed || false
+    }));
+
+    stockItems = (await resBebidas.json()).map(item => {
+      const numericMatch = String(item.qty).match(/\d+/);
+      return {
+        ...item,
+        boxesCount: numericMatch ? parseInt(numericMatch[0], 10) : 10,
+        unitLabel: String(item.qty).includes('botellas') ? 'botellas' : 'cajas',
+        daysLeft: calculateDaysLeft(item.expiry)
+      };
+    });
   } catch (error) {
     console.error('Error cargando archivos JSON:', error);
-    showToast('Aviso: ejecuta la web en servidor local o GitHub Pages para cargar los JSON.');
+    showToast('Aviso: ejecuta la web en Live Server o GitHub Pages para cargar los JSON.');
   }
 }
 
+function calculateDaysLeft(expiryStr) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const exp = new Date(expiryStr);
+  const diffMs = exp - today;
+  return Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+}
+
 function renderAll() {
+  renderShiftSummary();
   renderZones();
   renderTimeline();
   renderBookings();
+  renderWaitlist();
   renderCrmTable();
   renderStockTable();
 }
@@ -61,6 +100,33 @@ function switchTab(tab) {
   });
 }
 
+// ==================== RESUMEN DE CIERRE DE TURNO ====================
+function renderShiftSummary() {
+  const turnoList = bookings.filter(b => b.turno === currentTurno);
+  const totalPax = turnoList.reduce((sum, b) => sum + b.pax, 0);
+  const waCount = turnoList.filter(b => b.origin === 'WhatsApp').length;
+  const telCount = turnoList.filter(b => b.origin === 'Teléfono').length;
+  const confirmedAntiNoShow = turnoList.filter(b => b.waConfirmed).length;
+
+  document.getElementById('shift-summary-bar').innerHTML = `
+    <div class="bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-lg">
+      <span class="text-slate-500">Total turno:</span>
+      <strong class="text-slate-900 ml-1">${totalPax} pax</strong> <span class="text-slate-500">(${turnoList.length} res.)</span>
+    </div>
+    <div class="bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg text-emerald-900">
+      <span>WA: <strong>${waCount}</strong> · Tel: <strong>${telCount}</strong></span>
+    </div>
+    <div class="bg-sky-50 border border-sky-200 px-3 py-1.5 rounded-lg text-sky-900">
+      <span>Reconfirmadas: <strong>${confirmedAntiNoShow}/${turnoList.length}</strong></span>
+    </div>
+    ${
+      cancelledCount > 0
+        ? `<div class="bg-rose-50 border border-rose-200 px-2.5 py-1.5 rounded-lg text-rose-800">Canceladas: <strong>${cancelledCount}</strong></div>`
+        : ''
+    }
+  `;
+}
+
 // ==================== SERVICIO: SALONES, TIMELINE Y RESERVAS ====================
 function setTurno(turno) {
   currentTurno = turno;
@@ -73,9 +139,7 @@ function setTurno(turno) {
     turno === 'Noche'
       ? 'px-3 py-1 rounded-md text-xs font-semibold bg-white shadow text-slate-900 transition'
       : 'px-3 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
-  renderZones();
-  renderTimeline();
-  renderBookings();
+  renderAll();
 }
 
 function setZoneFilter(zone) {
@@ -169,14 +233,29 @@ function renderTimeline() {
 
 function renderBookings() {
   const tbody = document.getElementById('bookings-tbody');
+  const query = (document.getElementById('booking-search')?.value || '').toLowerCase();
+  const statusFilter = document.getElementById('status-filter')?.value || 'TODOS';
+
   let list = bookings.filter(b => b.turno === currentTurno);
+
   if (currentZoneFilter !== 'TODAS') {
     list = list.filter(b => b.zone === currentZoneFilter);
   }
+  if (query) {
+    list = list.filter(
+      b => b.name.toLowerCase().includes(query) || b.phone.includes(query) || (b.notes && b.notes.toLowerCase().includes(query))
+    );
+  }
+  if (statusFilter === 'PENDIENTE') {
+    list = list.filter(b => b.status === 'Pendiente grupo');
+  } else if (statusFilter === 'ANTI_NO_SHOW') {
+    list = list.filter(b => b.waConfirmed);
+  }
+
   list.sort((a, b) => a.time.localeCompare(b.time));
 
   if (list.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400 text-sm">No hay reservas en este filtro.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400 text-sm">No hay reservas que coincidan con este filtro.</td></tr>';
     return;
   }
 
@@ -199,19 +278,37 @@ function renderBookings() {
             </select>
           </td>
           <td class="py-2.5 px-3">
-            <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${isPending ? 'bg-amber-200 text-amber-900' : 'bg-emerald-100 text-emerald-800'}">
-              ${b.status}
-            </span>
+            <div class="flex flex-wrap items-center gap-1">
+              <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${isPending ? 'bg-amber-200 text-amber-900' : 'bg-emerald-100 text-emerald-800'}">
+                ${b.status}
+              </span>
+              ${
+                b.waConfirmed
+                  ? '<span class="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800" title="Asistencia reconfirmada por WhatsApp">✓ Asiste</span>'
+                  : `<button onclick="sendAntiNoShowWa(${b.id})" class="text-[10px] font-semibold px-1.5 py-0.5 rounded border border-slate-300 hover:border-sky-500 hover:text-sky-700 bg-white" title="Lanzar WhatsApp anti-plantón">Pedir Conf. WA</button>`
+              }
+            </div>
             <span class="block text-[10px] text-slate-400 mt-0.5">Vía ${b.origin}</span>
           </td>
-          <td class="py-2.5 px-3 text-right space-x-1">
-            ${isPending ? `<button onclick="confirmGroup(${b.id})" class="bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-semibold px-2 py-1 rounded">Confirmar</button>` : ''}
+          <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
+            ${isPending ? `<button onclick="confirmGroup(${b.id})" class="bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-semibold px-2 py-1 rounded">Aprobar</button>` : ''}
+            <button onclick="openEditModal(${b.id})" title="Editar reserva" class="text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 text-xs font-semibold px-2 py-1 rounded">Editar</button>
             <button onclick="deleteBooking(${b.id})" title="Cancelar reserva" class="text-slate-400 hover:text-rose-600 text-xs font-bold px-1.5 py-1">✕</button>
           </td>
         </tr>
       `;
     })
     .join('');
+}
+
+function sendAntiNoShowWa(id) {
+  const b = bookings.find(item => item.id === id);
+  if (b) {
+    b.waConfirmed = true;
+    renderShiftSummary();
+    renderBookings();
+    showToast(`Recordatorio anti-plantón enviado a ${b.name} (${b.phone})`);
+  }
 }
 
 function moveBookingZone(id, newZone) {
@@ -233,14 +330,157 @@ function confirmGroup(id) {
 }
 
 function deleteBooking(id) {
+  const removed = bookings.find(item => item.id === id);
   bookings = bookings.filter(item => item.id !== id);
-  renderZones();
-  renderTimeline();
-  renderBookings();
-  showToast('Reserva eliminada');
+  cancelledCount += 1;
+  renderAll();
+
+  if (removed) {
+    const waitingForZone = waitlist.find(w => w.turno === currentTurno && w.zone === removed.zone);
+    if (waitingForZone) {
+      showToast(`Hueco libre en ${removed.zone}: ${waitingForZone.name} (${waitingForZone.pax} pax) está en Lista de Espera`);
+      return;
+    }
+  }
+  showToast('Reserva cancelada');
+}
+
+// ==================== EDICIÓN RÁPIDA DE RESERVA ====================
+function openEditModal(id) {
+  const b = bookings.find(item => item.id === id);
+  if (!b) return;
+  document.getElementById('edit-id').value = b.id;
+  document.getElementById('edit-name').value = b.name;
+  document.getElementById('edit-time').value = b.time;
+  document.getElementById('edit-pax').value = b.pax;
+  document.getElementById('edit-zone').value = b.zone;
+  document.getElementById('edit-notes').value = b.notes || '';
+  document.getElementById('edit-modal').classList.remove('hidden');
+}
+
+function closeEditModal() {
+  document.getElementById('edit-modal').classList.add('hidden');
+}
+
+function saveEditedBooking(e) {
+  e.preventDefault();
+  const id = parseInt(document.getElementById('edit-id').value, 10);
+  const b = bookings.find(item => item.id === id);
+  if (b) {
+    b.name = document.getElementById('edit-name').value.trim();
+    b.time = document.getElementById('edit-time').value;
+    b.pax = parseInt(document.getElementById('edit-pax').value, 10);
+    b.zone = document.getElementById('edit-zone').value;
+    b.notes = document.getElementById('edit-notes').value.trim();
+  }
+  closeEditModal();
+  renderAll();
+  showToast('Reserva actualizada correctamente');
+}
+
+// ==================== LISTA DE ESPERA INTELIGENTE ====================
+function addFormToWaitlist() {
+  const phone = document.getElementById('f-phone').value.replace(/\s+/g, '');
+  const name = document.getElementById('f-name').value.trim();
+  const time = document.getElementById('f-time').value;
+  const pax = parseInt(document.getElementById('f-pax').value, 10);
+  const zone = document.getElementById('f-zone').value;
+  const notes = document.getElementById('f-notes').value.trim();
+
+  if (!phone || !name) {
+    showToast('Rellena al menos teléfono y nombre para añadir a lista de espera');
+    return;
+  }
+
+  waitlist.push({
+    id: Date.now(),
+    turno: currentTurno,
+    time,
+    name,
+    phone,
+    pax,
+    zone,
+    notes
+  });
+
+  document.getElementById('booking-form').reset();
+  document.getElementById('f-time').value = currentTurno === 'Mediodía' ? '14:30' : '21:30';
+  document.getElementById('f-pax').value = 4;
+  document.getElementById('crm-alert').classList.add('hidden');
+
+  renderWaitlist();
+  showToast(`${name} añadido a la lista de espera de ${zone}`);
+}
+
+function renderWaitlist() {
+  const turnoWaitlist = waitlist.filter(w => w.turno === currentTurno);
+  document.getElementById('waitlist-count').textContent = turnoWaitlist.length;
+  const container = document.getElementById('waitlist-container');
+
+  if (turnoWaitlist.length === 0) {
+    container.innerHTML = '<p class="p-4 text-xs text-slate-400 text-center">No hay clientes en lista de espera para este turno.</p>';
+    return;
+  }
+
+  container.innerHTML = turnoWaitlist
+    .map(
+      w => `
+      <div class="p-3 flex flex-wrap items-center justify-between gap-2 hover:bg-amber-50/40">
+        <div>
+          <span class="font-mono font-bold text-xs text-slate-700">${w.time}</span> ·
+          <strong class="text-slate-900">${w.name}</strong>
+          <span class="text-xs font-bold bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded ml-1">${w.pax} pax</span>
+          <span class="text-xs text-slate-600 ml-1">(${w.zone})</span>
+          <div class="text-[11px] text-slate-500 font-mono">${w.phone} ${w.notes ? `· <span class="font-sans text-slate-700">${w.notes}</span>` : ''}</div>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <button onclick="promoteWaitlist(${w.id})" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-2xs">
+            Asignar Mesa + Avisar WA
+          </button>
+          <button onclick="removeWaitlist(${w.id})" class="text-slate-400 hover:text-rose-600 text-xs font-bold px-2 py-1">✕</button>
+        </div>
+      </div>
+    `
+    )
+    .join('');
+}
+
+function promoteWaitlist(id) {
+  const item = waitlist.find(w => w.id === id);
+  if (!item) return;
+
+  bookings.push({
+    id: Date.now(),
+    turno: item.turno,
+    time: item.time,
+    name: item.name,
+    phone: item.phone,
+    pax: item.pax,
+    zone: item.zone,
+    status: 'Confirmada',
+    origin: 'Teléfono',
+    waConfirmed: true,
+    notes: item.notes ? `${item.notes} · Desde espera` : 'Desde lista de espera'
+  });
+
+  waitlist = waitlist.filter(w => w.id !== id);
+  renderAll();
+  showToast(`Mesa asignada a ${item.name} en ${item.zone} y aviso enviado por WhatsApp`);
+}
+
+function removeWaitlist(id) {
+  waitlist = waitlist.filter(w => w.id !== id);
+  renderWaitlist();
 }
 
 // ==================== MEMORIA CRM Y ALTA TELEFÓNICA ====================
+function appendTag(tag) {
+  const input = document.getElementById('f-notes');
+  const current = input.value.trim();
+  if (current.includes(tag)) return;
+  input.value = current ? `${current} · ${tag}` : tag;
+}
+
 function fillTestPhone(phone) {
   const input = document.getElementById('f-phone');
   input.value = phone;
@@ -289,6 +529,7 @@ function addManualBooking(e) {
     zone,
     status: 'Confirmada',
     origin: 'Teléfono',
+    waConfirmed: false,
     notes: customer && customer.visits > 1 ? `Habitual${notes ? ' · ' + notes : ''}` : notes
   });
 
@@ -388,6 +629,45 @@ function quickBookFromCrm(phone) {
 }
 
 // ==================== VISTA STOCK BEBIDAS ====================
+function addStockBatch(e) {
+  e.preventDefault();
+  const name = document.getElementById('st-name').value.trim();
+  const location = document.getElementById('st-location').value.trim();
+  const boxesCount = parseInt(document.getElementById('st-boxes').value, 10);
+  const expiry = document.getElementById('st-expiry').value;
+
+  stockItems.unshift({
+    id: Date.now(),
+    name,
+    location,
+    boxesCount,
+    unitLabel: 'cajas',
+    expiry,
+    daysLeft: calculateDaysLeft(expiry),
+    promoted: false
+  });
+
+  document.getElementById('st-name').value = '';
+  document.getElementById('st-location').value = '';
+  renderStockTable();
+  showToast(`Lote añadido: ${name} (${boxesCount} cajas)`);
+}
+
+function consumeStockBox(id) {
+  const item = stockItems.find(i => i.id === id);
+  if (!item) return;
+
+  if (item.boxesCount > 1) {
+    item.boxesCount -= 1;
+    renderStockTable();
+    showToast(`-1 ${item.unitLabel === 'botellas' ? 'botella' : 'caja'} de ${item.name}`);
+  } else {
+    stockItems = stockItems.filter(i => i.id !== id);
+    renderStockTable();
+    showToast(`Lote agotado y retirado: ${item.name}`);
+  }
+}
+
 function filterStock(mode) {
   stockFilterMode = mode;
   document.getElementById('st-TODOS').className =
@@ -418,7 +698,7 @@ function renderStockTable() {
         <tr class="${urgent ? 'bg-rose-50/70' : warn ? 'bg-amber-50/60' : ''}">
           <td class="py-3 px-4 font-semibold text-slate-900">${item.name}</td>
           <td class="py-3 px-4 text-xs text-slate-600">${item.location}</td>
-          <td class="py-3 px-4 text-center font-bold text-slate-800">${item.qty}</td>
+          <td class="py-3 px-4 text-center font-bold text-slate-800">${item.boxesCount} ${item.unitLabel}</td>
           <td class="py-3 px-4 font-mono text-xs">${item.expiry}</td>
           <td class="py-3 px-4">
             ${
@@ -429,9 +709,12 @@ function renderStockTable() {
                 : `<span class="text-[11px] font-semibold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">OK (${item.daysLeft} d)</span>`
             }
           </td>
-          <td class="py-3 px-4 text-right">
+          <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
+            <button onclick="consumeStockBox(${item.id})" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300" title="Descontar unidad gastada">
+              -1 ${item.unitLabel === 'botellas' ? 'bot.' : 'caja'}
+            </button>
             <button onclick="promoteBeverage(${item.id})" class="text-xs font-semibold px-2.5 py-1 rounded-lg ${item.promoted ? 'bg-emerald-600 text-white' : 'bg-slate-200 hover:bg-slate-300 text-slate-800'}">
-              ${item.promoted ? 'Prioridad en Barra' : 'Dar salida en Barra'}
+              ${item.promoted ? 'Prioridad Barra' : 'Priorizar'}
             </button>
           </td>
         </tr>
@@ -507,7 +790,7 @@ function resetWaChat() {
         { label: 'Exterior', action: 'waChooseExterior()' }
       ]);
     }, 350);
-  } else {
+  } else if (persona === 'grupo') {
     addWaBubble('user', 'Buenas tardes, somos un grupo de 16 personas para comer hoy.');
     setTimeout(() => {
       addWaBubble(
@@ -519,6 +802,42 @@ function resetWaChat() {
         { label: 'La Casona (14:30)', action: "waSubmitGroup('La Casona')" }
       ]);
     }, 350);
+  } else {
+    addWaBubble(
+      'bot',
+      '¡Hola, <strong>Elena</strong>! Te recordamos tu reserva de hoy a las <strong>13:45</strong> para <strong>6 personas</strong> en <strong>Los Toneles</strong>. ¿Confirmas asistencia?'
+    );
+    setTimeout(() => {
+      setWaButtons([
+        { label: 'Sí, asistimos ✓', action: 'waReplyAntiNoShow(true)' },
+        { label: 'Cancelar mesa ✕', action: 'waReplyAntiNoShow(false)' }
+      ]);
+    }, 350);
+  }
+}
+
+function waReplyAntiNoShow(confirmed) {
+  const elenaBooking = bookings.find(b => b.phone === '644555666' && b.turno === 'Mediodía');
+  if (confirmed) {
+    addWaBubble('user', 'Sí, asistimos ✓');
+    if (elenaBooking) {
+      elenaBooking.waConfirmed = true;
+      renderAll();
+    }
+    setTimeout(() => {
+      addWaBubble('bot', '¡Genial, Elena! Mesa reconfirmada. ¡Nos vemos en un rato!');
+      setWaButtons([]);
+      showToast('Elena Navarro reconfirmó asistencia por WhatsApp');
+    }, 300);
+  } else {
+    addWaBubble('user', 'Cancelar mesa ✕');
+    if (elenaBooking) {
+      deleteBooking(elenaBooking.id);
+    }
+    setTimeout(() => {
+      addWaBubble('bot', 'Mesa liberada correctamente. ¡Gracias por avisar con tiempo!');
+      setWaButtons([]);
+    }, 300);
   }
 }
 
@@ -534,6 +853,7 @@ function waConfirmHabitual(zone) {
     zone,
     status: 'Confirmada',
     origin: 'WhatsApp',
+    waConfirmed: true,
     notes: 'Habitual · Atajo WA'
   });
   setTurno('Mediodía');
@@ -584,6 +904,7 @@ function waConfirmNew(zone) {
     zone,
     status: 'Confirmada',
     origin: 'WhatsApp',
+    waConfirmed: true,
     notes: 'Primera visita'
   });
   setTurno('Noche');
@@ -606,6 +927,7 @@ function waSubmitGroup(zone) {
     zone,
     status: 'Pendiente grupo',
     origin: 'WhatsApp',
+    waConfirmed: false,
     notes: 'Grupo grande desde bot'
   });
   setTurno('Mediodía');
