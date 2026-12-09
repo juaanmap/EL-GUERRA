@@ -1,30 +1,34 @@
 [
   {
+    "tenant_id": "el-guerra-granada",
     "phone": "611222333",
     "name": "Carlos Ruiz",
-    "visits": 7,
+    "visits": 12,
     "favZone": "La Casona",
-    "notes": "Mesa tranquila cerca de ventana. Suele venir con familia."
+    "notes": "Alérgico a los frutos secos. Prefiere mesa junto a la ventana."
   },
   {
+    "tenant_id": "el-guerra-granada",
     "phone": "644555666",
     "name": "Elena Navarro",
-    "visits": 5,
+    "visits": 7,
     "favZone": "Los Toneles",
-    "notes": "Tapeo rápido en mesas altas."
+    "notes": "Suele venir con grupo de amigas. Cava de bienvenida."
   },
   {
-    "phone": "677888999",
-    "name": "Familia Morales",
-    "visits": 9,
+    "tenant_id": "el-guerra-granada",
+    "phone": "622333444",
+    "name": "Familia Ortega",
+    "visits": 5,
     "favZone": "Salón Andalucía",
-    "notes": "Celebraciones familiares grandes. Traen carro de bebé."
+    "notes": "Siempre con trona. Mesa cerca de los baños."
   },
   {
-    "phone": "622111000",
-    "name": "Javier Martín",
-    "visits": 4,
+    "tenant_id": "el-guerra-granada",
+    "phone": "677889900",
+    "name": "Lucía Fernández",
+    "visits": 3,
     "favZone": "Terraza",
-    "notes": "Prefiere esquina exterior si hace buen día."
+    "notes": "Viene con perro pequeño."
   }
 ]
