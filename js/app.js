@@ -1,6 +1,17 @@
-// El Guerra · Gestión Integral & CRM — lógica de interfaz.
-// Los datos pasan siempre por Store (js/store.js); app.js nunca toca localStorage.
-const ZONES_CONFIG = APP_CONFIG.zones;
+// ==================== CONEXIÓN SUPABASE ====================
+const SUPABASE_URL = 'https://nhyssrhgrhedwcqptdac.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_hMc13TsLdDUFNP-6szC7YQ_fUz4q5qI';
+const TENANT_ID = 'el-guerra-granada';
+
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// ==================== ESTADO EN MEMORIA ====================
+let ZONES_CONFIG = [
+  { name: 'La Casona', env: 'Interior', capacity: 130, active: true },
+  { name: 'Salón Andalucía', env: 'Interior', capacity: 400, active: true },
+  { name: 'Terraza', env: 'Exterior', capacity: 60, active: true },
+  { name: 'Los Toneles', env: 'Exterior', capacity: 35, active: true }
+];
 
 let customers = [];
 let bookings = [];
@@ -12,46 +23,125 @@ let currentTurno = 'Mediodía';
 let currentZoneFilter = 'TODAS';
 let stockFilterMode = 'TODOS';
 
+// ==================== INICIALIZACIÓN Y REALTIME ====================
 document.addEventListener('DOMContentLoaded', async () => {
-  document.getElementById('service-date').value = new Date().toISOString().split('T')[0];
+  const dateInput = document.getElementById('service-date');
+  dateInput.value = new Date().toISOString().split('T')[0];
+
+  dateInput.addEventListener('change', async () => {
+    cancelledCount = 0;
+    await loadInitialData();
+    renderAll();
+  });
+
   const futureDate = new Date();
   futureDate.setDate(futureDate.getDate() + 30);
-  document.getElementById('st-expiry').value = futureDate.toISOString().split('T')[0];
+  const stExpiry = document.getElementById('st-expiry');
+  if (stExpiry) stExpiry.value = futureDate.toISOString().split('T')[0];
+
   await loadInitialData();
   renderAll();
+  subscribeRealtime();
 });
 
 async function loadInitialData() {
-  try {
-    [customers, bookings, waitlist, stockItems] = await Promise.all([
-      Store.list('customers'), Store.list('bookings'), Store.list('waitlist'), Store.list('stock')
-    ]);
-    cancelledCount = (await Store.getMeta()).cancelledCount || 0;
-    stockItems = stockItems.map(i => ({ ...i, daysLeft: calculateDaysLeft(i.expiry) }));
-  } catch (error) {
-    console.error('Error cargando datos:', error);
-    showToast('Aviso: ejecuta la web con Live Server o GitHub Pages para cargar los JSON.');
+  const selectedDate = document.getElementById('service-date').value;
+
+  const [resZonas, resClientes, resReservas, resEspera, resBebidas] = await Promise.all([
+    db.from('zonas').select('*').eq('tenant_id', TENANT_ID).order('id'),
+    db.from('clientes').select('*').eq('tenant_id', TENANT_ID).order('visitas', { ascending: false }),
+    db.from('reservas').select('*').eq('tenant_id', TENANT_ID).eq('fecha', selectedDate),
+    db.from('lista_espera').select('*').eq('tenant_id', TENANT_ID).eq('fecha', selectedDate),
+    db.from('bebidas').select('*').eq('tenant_id', TENANT_ID).order('caducidad', { ascending: true })
+  ]);
+
+  if (resZonas.error) {
+    console.error('Error conectando a Supabase:', resZonas.error);
+    showToast('Error de conexión con Supabase. Revisa tu ANON KEY.');
+    return;
   }
+
+  if (resZonas.data && resZonas.data.length > 0) {
+    ZONES_CONFIG = resZonas.data.map(z => ({
+      id: z.id,
+      name: z.nombre,
+      env: z.ambiente,
+      capacity: z.aforo_orientativo,
+      active: z.activa
+    }));
+  }
+
+  customers = (resClientes.data || []).map(c => ({
+    id: c.id,
+    phone: c.telefono,
+    name: c.nombre,
+    visits: c.visitas,
+    favZone: c.zona_favorita,
+    notes: c.notas || ''
+  }));
+
+  bookings = (resReservas.data || []).map(r => ({
+    id: r.id,
+    turno: r.turno,
+    time: r.hora,
+    name: r.nombre,
+    phone: r.telefono,
+    pax: r.personas,
+    zone: r.zona,
+    status: r.estado,
+    origin: r.origen,
+    waConfirmed: r.confirmada_wa,
+    notes: r.notas || ''
+  }));
+
+  waitlist = (resEspera.data || []).map(w => ({
+    id: w.id,
+    turno: w.turno,
+    time: w.hora,
+    name: w.nombre,
+    phone: w.telefono,
+    pax: w.personas,
+    zone: w.zona,
+    notes: w.notas || ''
+  }));
+
+  stockItems = (resBebidas.data || []).map(item => ({
+    id: item.id,
+    name: item.nombre,
+    location: item.ubicacion,
+    boxesCount: item.cajas,
+    unitLabel: item.unidad || 'cajas',
+    expiry: item.caducidad,
+    daysLeft: calculateDaysLeft(item.caducidad),
+    promoted: item.prioridad_barra
+  }));
 }
 
-async function persist(...cols) {
-  const map = { customers, bookings, waitlist, stock: stockItems };
-  await Promise.all(cols.map(c => (c === 'meta' ? Store.setMeta({ cancelledCount }) : Store.replaceAll(c, map[c]))));
-}
-
-async function resetDemoData() {
-  if (!confirm('¿Restaurar los datos demo? Se perderán los cambios guardados en este navegador.')) return;
-  await Store.resetDemo();
-  await loadInitialData();
-  renderAll();
-  showToast('Datos demo restaurados');
+function subscribeRealtime() {
+  db.channel('reservas-realtime')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'reservas' }, async () => {
+      await loadInitialData();
+      renderAll();
+      showToast('Sincronizado en tiempo real con la base de datos');
+    })
+    .subscribe();
 }
 
 function calculateDaysLeft(expiryStr) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const exp = new Date(expiryStr + 'T00:00:00');
+  const exp = new Date(expiryStr);
   return Math.max(0, Math.ceil((exp - today) / (1000 * 60 * 60 * 24)));
+}
+
+function escapeHTML(str) {
+  return String(str ?? '').replace(/[&<>"']/g, m => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[m]);
 }
 
 function renderAll() {
@@ -69,11 +159,9 @@ function switchTab(tab) {
   ['servicio', 'crm', 'stock'].forEach(t => {
     document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
     const btn = document.getElementById('tab-' + t);
-    if (t === tab) {
-      btn.className = 'px-3.5 py-1.5 rounded-lg bg-brand-600 text-white shadow transition flex items-center gap-1.5';
-    } else {
-      btn.className = 'px-3.5 py-1.5 rounded-lg text-stone-300 hover:text-white transition flex items-center gap-1.5';
-    }
+    btn.className = t === tab
+      ? 'px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white shadow transition flex items-center gap-1.5'
+      : 'px-3.5 py-1.5 rounded-lg text-slate-300 hover:text-white transition flex items-center gap-1.5';
   });
 }
 
@@ -86,21 +174,17 @@ function renderShiftSummary() {
   const confirmedAntiNoShow = turnoList.filter(b => b.waConfirmed).length;
 
   document.getElementById('shift-summary-bar').innerHTML = `
-    <div class="bg-stone-100 border border-stone-200 px-3 py-1.5 rounded-lg">
-      <span class="text-stone-500">Total turno:</span>
-      <strong class="text-stone-900 ml-1">${totalPax} pax</strong> <span class="text-stone-500">(${turnoList.length} res.)</span>
+    <div class="bg-slate-100 border border-slate-200 px-3 py-1.5 rounded-lg">
+      <span class="text-slate-500">Total turno:</span>
+      <strong class="text-slate-900 ml-1">${totalPax} pax</strong> <span class="text-slate-500">(${turnoList.length} res.)</span>
     </div>
-    <div class="bg-brand-50 border border-brand-200 px-3 py-1.5 rounded-lg text-brand-900">
+    <div class="bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg text-emerald-900">
       <span>WA: <strong>${waCount}</strong> · Tel: <strong>${telCount}</strong></span>
     </div>
     <div class="bg-sky-50 border border-sky-200 px-3 py-1.5 rounded-lg text-sky-900">
       <span>Reconfirmadas: <strong>${confirmedAntiNoShow}/${turnoList.length}</strong></span>
     </div>
-    ${
-      cancelledCount > 0
-        ? `<div class="bg-rose-50 border border-rose-200 px-2.5 py-1.5 rounded-lg text-rose-800">Canceladas: <strong>${cancelledCount}</strong></div>`
-        : ''
-    }
+    ${cancelledCount > 0 ? `<div class="bg-rose-50 border border-rose-200 px-2.5 py-1.5 rounded-lg text-rose-800">Canceladas: <strong>${cancelledCount}</strong></div>` : ''}
   `;
 }
 
@@ -108,32 +192,32 @@ function renderShiftSummary() {
 function setTurno(turno) {
   currentTurno = turno;
   document.getElementById('list-turno-label').textContent = turno;
-  document.getElementById('btn-mediodia').className =
-    turno === 'Mediodía'
-      ? 'px-3 py-1 rounded-md text-xs font-semibold bg-white shadow text-stone-900 transition'
-      : 'px-3 py-1 rounded-md text-xs font-semibold text-stone-600 hover:text-stone-900 transition';
-  document.getElementById('btn-noche').className =
-    turno === 'Noche'
-      ? 'px-3 py-1 rounded-md text-xs font-semibold bg-white shadow text-stone-900 transition'
-      : 'px-3 py-1 rounded-md text-xs font-semibold text-stone-600 hover:text-stone-900 transition';
+  document.getElementById('btn-mediodia').className = turno === 'Mediodía'
+    ? 'px-3 py-1 rounded-md text-xs font-semibold bg-white shadow text-slate-900 transition'
+    : 'px-3 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
+  document.getElementById('btn-noche').className = turno === 'Noche'
+    ? 'px-3 py-1 rounded-md text-xs font-semibold bg-white shadow text-slate-900 transition'
+    : 'px-3 py-1 rounded-md text-xs font-semibold text-slate-600 hover:text-slate-900 transition';
   renderAll();
 }
 
 function setZoneFilter(zone) {
   currentZoneFilter = zone;
   document.querySelectorAll('.filter-btn').forEach(btn => {
-    btn.className =
-      btn.id === 'filter-' + zone
-        ? 'filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-brand-700 text-white'
-        : 'filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200';
+    btn.className = btn.id === 'filter-' + zone
+      ? 'filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-900 text-white'
+      : 'filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200';
   });
   renderBookings();
 }
 
-function toggleZoneActive(zoneName) {
+async function toggleZoneActive(zoneName) {
   const z = ZONES_CONFIG.find(item => item.name === zoneName);
+  if (!z) return;
   z.active = !z.active;
   renderZones();
+
+  await db.from('zonas').update({ activa: z.active }).eq('tenant_id', TENANT_ID).eq('nombre', zoneName);
   showToast(`${zoneName}: ${z.active ? 'Abierta en WhatsApp' : 'Cerrada en WhatsApp'}`);
 }
 
@@ -150,22 +234,22 @@ function renderZones() {
     const pct = Math.min(100, Math.round((pax / z.capacity) * 100));
 
     container.innerHTML += `
-      <div class="bg-white rounded-xl border ${!z.active ? 'border-stone-300 opacity-65' : over ? 'border-amber-400' : 'border-stone-200'} p-3.5 shadow-sm">
+      <div class="bg-white rounded-xl border ${!z.active ? 'border-slate-300 opacity-65' : over ? 'border-amber-400' : 'border-slate-200'} p-3.5 shadow-sm">
         <div class="flex items-start justify-between gap-2">
           <div>
-            <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${z.env === 'Exterior' ? 'bg-sky-100 text-sky-800' : 'bg-stone-100 text-stone-600'}">${z.env}</span>
-            <h3 class="font-bold text-stone-900 text-sm mt-1">${z.name}</h3>
+            <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${z.env === 'Exterior' ? 'bg-sky-100 text-sky-800' : 'bg-slate-100 text-slate-600'}">${escapeHTML(z.env)}</span>
+            <h3 class="font-bold text-slate-900 text-sm mt-1">${escapeHTML(z.name)}</h3>
           </div>
-          <button onclick="toggleZoneActive('${z.name}')" class="text-[11px] font-semibold px-2 py-0.5 rounded border ${z.active ? 'bg-green-50 text-green-800 border-green-300' : 'bg-rose-50 text-rose-700 border-rose-200'}">
+          <button onclick="toggleZoneActive('${escapeHTML(z.name)}')" class="text-[11px] font-semibold px-2 py-0.5 rounded border ${z.active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}">
             ${z.active ? 'Activa' : 'Cerrada'}
           </button>
         </div>
         <div class="mt-3 flex items-baseline justify-between">
-          <span class="text-xl font-black ${over ? 'text-amber-600' : 'text-stone-900'}">${pax} <span class="text-xs font-normal text-stone-400">/ ${z.capacity} orient.</span></span>
+          <span class="text-xl font-black ${over ? 'text-amber-600' : 'text-slate-900'}">${pax} <span class="text-xs font-normal text-slate-400">/ ${z.capacity} orient.</span></span>
           ${over ? '<span class="text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">+Aforo flexible</span>' : ''}
         </div>
-        <div class="w-full bg-stone-100 h-1.5 rounded-full mt-2 overflow-hidden">
-          <div class="h-full ${over ? 'bg-amber-500' : 'bg-brand-500'}" style="width: ${pct}%"></div>
+        <div class="w-full bg-slate-100 h-1.5 rounded-full mt-2 overflow-hidden">
+          <div class="h-full ${over ? 'bg-amber-500' : 'bg-emerald-500'}" style="width: ${pct}%"></div>
         </div>
       </div>
     `;
@@ -173,10 +257,9 @@ function renderZones() {
 }
 
 function renderTimeline() {
-  const slots =
-    currentTurno === 'Mediodía'
-      ? ['13:30', '13:45', '14:00', '14:15', '14:30', '15:00', '15:30']
-      : ['20:30', '21:00', '21:15', '21:30', '21:45', '22:00', '22:30'];
+  const slots = currentTurno === 'Mediodía'
+    ? ['13:30', '13:45', '14:00', '14:15', '14:30', '15:00', '15:30']
+    : ['20:30', '21:00', '21:15', '21:30', '21:45', '22:00', '22:30'];
 
   const turnoBookings = bookings.filter(b => b.turno === currentTurno);
   let maxPax = 0;
@@ -194,18 +277,15 @@ function renderTimeline() {
   document.getElementById('peak-badge').textContent =
     maxPax > 0 ? `Hora punta: ${peakSlot} (${maxPax} pax)` : 'Sin picos registrados';
 
-  const container = document.getElementById('arrival-timeline');
-  container.innerHTML = slotData
-    .map(item => {
-      const isPeak = item.pax === maxPax && maxPax > 0;
-      return `
-        <div class="rounded-lg border ${isPeak ? 'border-amber-400 bg-amber-50' : 'border-stone-200 bg-stone-50'} p-2 text-center">
-          <p class="text-xs font-mono font-bold text-stone-700">${esc(item.time)}</p>
-          <p class="text-sm font-black ${isPeak ? 'text-amber-700' : 'text-stone-900'} mt-0.5">${item.pax} <span class="text-[10px] font-normal">pax</span></p>
-        </div>
-      `;
-    })
-    .join('');
+  document.getElementById('arrival-timeline').innerHTML = slotData.map(item => {
+    const isPeak = item.pax === maxPax && maxPax > 0;
+    return `
+      <div class="rounded-lg border ${isPeak ? 'border-amber-400 bg-amber-50' : 'border-slate-200 bg-slate-50'} p-2 text-center">
+        <p class="text-xs font-mono font-bold text-slate-700">${item.time}</p>
+        <p class="text-sm font-black ${isPeak ? 'text-amber-700' : 'text-slate-900'} mt-0.5">${item.pax} <span class="text-[10px] font-normal">pax</span></p>
+      </div>
+    `;
+  }).join('');
 }
 
 function renderBookings() {
@@ -214,119 +294,101 @@ function renderBookings() {
   const statusFilter = document.getElementById('status-filter')?.value || 'TODOS';
 
   let list = bookings.filter(b => b.turno === currentTurno);
-
-  if (currentZoneFilter !== 'TODAS') {
-    list = list.filter(b => b.zone === currentZoneFilter);
-  }
+  if (currentZoneFilter !== 'TODAS') list = list.filter(b => b.zone === currentZoneFilter);
   if (query) {
-    list = list.filter(
-      b => b.name.toLowerCase().includes(query) || b.phone.includes(query) || (b.notes && b.notes.toLowerCase().includes(query))
+    list = list.filter(b =>
+      b.name.toLowerCase().includes(query) ||
+      b.phone.includes(query) ||
+      (b.notes && b.notes.toLowerCase().includes(query))
     );
   }
-  if (statusFilter === 'PENDIENTE') {
-    list = list.filter(b => b.status === 'Pendiente grupo');
-  } else if (statusFilter === 'ANTI_NO_SHOW') {
-    list = list.filter(b => b.waConfirmed);
-  }
+  if (statusFilter === 'PENDIENTE') list = list.filter(b => b.status === 'Pendiente grupo');
+  else if (statusFilter === 'ANTI_NO_SHOW') list = list.filter(b => b.waConfirmed);
 
   list.sort((a, b) => a.time.localeCompare(b.time));
 
   if (list.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-stone-400 text-sm">No hay reservas que coincidan con este filtro.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400 text-sm">No hay reservas registradas en este turno.</td></tr>';
     return;
   }
 
-  tbody.innerHTML = list
-    .map(b => {
-      const isPending = b.status === 'Pendiente grupo';
-      return `
-        <tr class="${isPending ? 'bg-amber-50/70' : 'hover:bg-stone-50'}">
-          <td class="py-2.5 px-3 font-mono font-bold text-stone-800">${esc(b.time)}</td>
-          <td class="py-2.5 px-3">
-            <div class="font-semibold text-stone-900">${esc(b.name)}</div>
-            <div class="text-xs text-stone-500 font-mono">${esc(b.phone)} ${b.notes ? `· <span class="text-stone-700 font-sans">${esc(b.notes)}</span>` : ''}</div>
-          </td>
-          <td class="py-2.5 px-3 text-center">
-            <span class="inline-block font-bold px-2 py-0.5 rounded bg-stone-100 text-stone-800">${b.pax}</span>
-          </td>
-          <td class="py-2.5 px-3">
-            <select onchange="moveBookingZone(${b.id}, this.value)" class="border border-stone-300 rounded-md px-2 py-1 text-xs font-medium bg-white">
-              ${ZONES_CONFIG.map(z => `<option value="${z.name}" ${b.zone === z.name ? 'selected' : ''}>${z.name}</option>`).join('')}
-            </select>
-          </td>
-          <td class="py-2.5 px-3">
-            <div class="flex flex-wrap items-center gap-1">
-              <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${isPending ? 'bg-amber-200 text-amber-900' : 'bg-brand-100 text-brand-800'}">
-                ${esc(b.status)}
-              </span>
-              ${
-                b.waConfirmed
-                  ? '<span class="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800" title="Asistencia reconfirmada por WhatsApp">✓ Asiste</span>'
-                  : `<button onclick="sendAntiNoShowWa(${b.id})" class="text-[10px] font-semibold px-1.5 py-0.5 rounded border border-stone-300 hover:border-sky-500 hover:text-sky-700 bg-white" title="Lanzar WhatsApp anti-plantón">Pedir Conf. WA</button>`
-              }
-            </div>
-            <span class="block text-[10px] text-stone-400 mt-0.5">Vía ${esc(b.origin)}</span>
-          </td>
-          <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
-            ${isPending ? `<button onclick="confirmGroup(${b.id})" class="bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-semibold px-2 py-1 rounded">Aprobar</button>` : ''}
-            <button onclick="openEditModal(${b.id})" title="Editar reserva" class="text-stone-600 hover:text-stone-900 bg-stone-100 hover:bg-stone-200 text-xs font-semibold px-2 py-1 rounded">Editar</button>
-            <button onclick="deleteBooking(${b.id})" title="Cancelar reserva" class="text-stone-400 hover:text-rose-600 text-xs font-bold px-1.5 py-1">✕</button>
-          </td>
-        </tr>
-      `;
-    })
-    .join('');
+  tbody.innerHTML = list.map(b => {
+    const isPending = b.status === 'Pendiente grupo';
+    return `
+      <tr class="${isPending ? 'bg-amber-50/70' : 'hover:bg-slate-50'}">
+        <td class="py-2.5 px-3 font-mono font-bold text-slate-800">${escapeHTML(b.time)}</td>
+        <td class="py-2.5 px-3">
+          <div class="font-semibold text-slate-900">${escapeHTML(b.name)}</div>
+          <div class="text-xs text-slate-500 font-mono">${escapeHTML(b.phone)} ${b.notes ? `· <span class="text-slate-700 font-sans">${escapeHTML(b.notes)}</span>` : ''}</div>
+        </td>
+        <td class="py-2.5 px-3 text-center">
+          <span class="inline-block font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-800">${b.pax}</span>
+        </td>
+        <td class="py-2.5 px-3">
+          <select onchange="moveBookingZone(${b.id}, this.value)" class="border border-slate-300 rounded-md px-2 py-1 text-xs font-medium bg-white">
+            ${ZONES_CONFIG.map(z => `<option value="${escapeHTML(z.name)}" ${b.zone === z.name ? 'selected' : ''}>${escapeHTML(z.name)}</option>`).join('')}
+          </select>
+        </td>
+        <td class="py-2.5 px-3">
+          <div class="flex flex-wrap items-center gap-1">
+            <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${isPending ? 'bg-amber-200 text-amber-900' : 'bg-emerald-100 text-emerald-800'}">
+              ${escapeHTML(b.status)}
+            </span>
+            ${b.waConfirmed
+              ? '<span class="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">✓ Asiste</span>'
+              : `<button onclick="sendAntiNoShowWa(${b.id})" class="text-[10px] font-semibold px-1.5 py-0.5 rounded border border-slate-300 hover:border-sky-500 hover:text-sky-700 bg-white">Pedir Conf. WA</button>`}
+          </div>
+          <span class="block text-[10px] text-slate-400 mt-0.5">Vía ${escapeHTML(b.origin)}</span>
+        </td>
+        <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
+          ${isPending ? `<button onclick="confirmGroup(${b.id})" class="bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-semibold px-2 py-1 rounded">Aprobar</button>` : ''}
+          <button onclick="openEditModal(${b.id})" class="text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 text-xs font-semibold px-2 py-1 rounded">Editar</button>
+          <button onclick="deleteBooking(${b.id})" class="text-slate-400 hover:text-rose-600 text-xs font-bold px-1.5 py-1">✕</button>
+        </td>
+      </tr>
+    `;
+  }).join('');
 }
 
 async function sendAntiNoShowWa(id) {
-  const b = bookings.find(item => item.id === id);
-  if (b) {
-    b.waConfirmed = true;
-    await persist('bookings');
-    renderShiftSummary();
-    renderBookings();
-    showToast(`Recordatorio anti-plantón enviado a ${b.name} (${b.phone})`);
-  }
+  await db.from('reservas').update({ confirmada_wa: true }).eq('id', id);
+  await loadInitialData();
+  renderAll();
+  showToast('Reserva marcada como reconfirmada');
 }
 
 async function moveBookingZone(id, newZone) {
-  const b = bookings.find(item => item.id === id);
-  if (b) {
-    b.zone = newZone;
-    await persist('bookings');
-    renderZones();
-    showToast(`Reserva de ${b.name} movida a ${newZone}`);
-  }
+  await db.from('reservas').update({ zona: newZone }).eq('id', id);
+  await loadInitialData();
+  renderAll();
+  showToast(`Reserva movida a ${newZone}`);
 }
 
 async function confirmGroup(id) {
-  const b = bookings.find(item => item.id === id);
-  if (b) {
-    b.status = 'Confirmada';
-    await persist('bookings');
-    renderBookings();
-    showToast(`Grupo de ${b.name} confirmado y notificado por WhatsApp`);
-  }
+  await db.from('reservas').update({ estado: 'Confirmada' }).eq('id', id);
+  await loadInitialData();
+  renderAll();
+  showToast('Grupo confirmado en base de datos');
 }
 
 async function deleteBooking(id) {
   const removed = bookings.find(item => item.id === id);
-  bookings = bookings.filter(item => item.id !== id);
+  await db.from('reservas').delete().eq('id', id);
   cancelledCount += 1;
-  await persist('bookings', 'meta');
+  await loadInitialData();
   renderAll();
 
   if (removed) {
-    const waitingForZone = waitlist.find(w => w.turno === currentTurno && w.zone === removed.zone);
-    if (waitingForZone) {
-      showToast(`Hueco libre en ${removed.zone}: ${waitingForZone.name} (${waitingForZone.pax} pax) está en Lista de Espera`);
+    const waiting = waitlist.find(w => w.turno === currentTurno && w.zone === removed.zone);
+    if (waiting) {
+      showToast(`Hueco libre en ${removed.zone}: ${waiting.name} (${waiting.pax} pax) espera mesa`);
       return;
     }
   }
-  showToast('Reserva cancelada');
+  showToast('Reserva eliminada');
 }
 
-// ==================== EDICIÓN RÁPIDA DE RESERVA ====================
+// ==================== EDICIÓN RÁPIDA ====================
 function openEditModal(id) {
   const b = bookings.find(item => item.id === id);
   if (!b) return;
@@ -346,54 +408,45 @@ function closeEditModal() {
 async function saveEditedBooking(e) {
   e.preventDefault();
   const id = parseInt(document.getElementById('edit-id').value, 10);
-  const b = bookings.find(item => item.id === id);
-  const vErr = validateBooking({
-    phone: b ? b.phone : '',
-    name: document.getElementById('edit-name').value.trim(),
-    time: document.getElementById('edit-time').value,
-    pax: parseInt(document.getElementById('edit-pax').value, 10),
-    notes: document.getElementById('edit-notes').value.trim()
-  });
-  if (vErr) { showToast(vErr); return; }
-  if (b) {
-    b.name = document.getElementById('edit-name').value.trim();
-    b.time = document.getElementById('edit-time').value;
-    b.pax = parseInt(document.getElementById('edit-pax').value, 10);
-    b.zone = document.getElementById('edit-zone').value;
-    b.notes = document.getElementById('edit-notes').value.trim();
-  }
-  await persist('bookings');
+  await db.from('reservas').update({
+    nombre: document.getElementById('edit-name').value.trim(),
+    hora: document.getElementById('edit-time').value,
+    personas: parseInt(document.getElementById('edit-pax').value, 10),
+    zona: document.getElementById('edit-zone').value,
+    notas: document.getElementById('edit-notes').value.trim()
+  }).eq('id', id);
+
   closeEditModal();
+  await loadInitialData();
   renderAll();
-  showToast('Reserva actualizada correctamente');
+  showToast('Reserva actualizada en Supabase');
 }
 
-// ==================== LISTA DE ESPERA INTELIGENTE ====================
+// ==================== LISTA DE ESPERA ====================
 async function addFormToWaitlist() {
-  const phone = normPhone(document.getElementById('f-phone').value);
+  const phone = document.getElementById('f-phone').value.replace(/\s+/g, '');
   const name = document.getElementById('f-name').value.trim();
   const time = document.getElementById('f-time').value;
   const pax = parseInt(document.getElementById('f-pax').value, 10);
   const zone = document.getElementById('f-zone').value;
   const notes = document.getElementById('f-notes').value.trim();
-  const vErr = validateBooking({ phone, name, time, pax, notes });
-  if (vErr) { showToast(vErr); return; }
+  const fecha = document.getElementById('service-date').value;
 
   if (!phone || !name) {
-    showToast('Rellena al menos teléfono y nombre para añadir a lista de espera');
+    showToast('Rellena teléfono y nombre para añadir a lista de espera');
     return;
   }
 
-  waitlist.push({
-    id: Date.now(),
-    tenant_id: APP_CONFIG.tenantId,
+  await db.from('lista_espera').insert({
+    tenant_id: TENANT_ID,
+    fecha,
     turno: currentTurno,
-    time,
-    name,
-    phone,
-    pax,
-    zone,
-    notes
+    hora: time,
+    nombre: name,
+    telefono: phone,
+    personas: pax,
+    zona: zone,
+    notas: notes
   });
 
   document.getElementById('booking-form').reset();
@@ -401,9 +454,9 @@ async function addFormToWaitlist() {
   document.getElementById('f-pax').value = 4;
   document.getElementById('crm-alert').classList.add('hidden');
 
-  await persist('waitlist');
-  renderWaitlist();
-  showToast(`${name} añadido a la lista de espera de ${zone}`);
+  await loadInitialData();
+  renderAll();
+  showToast(`${name} añadido a lista de espera`);
 }
 
 function renderWaitlist() {
@@ -412,65 +465,62 @@ function renderWaitlist() {
   const container = document.getElementById('waitlist-container');
 
   if (turnoWaitlist.length === 0) {
-    container.innerHTML = '<p class="p-4 text-xs text-stone-400 text-center">No hay clientes en lista de espera para este turno.</p>';
+    container.innerHTML = '<p class="p-4 text-xs text-slate-400 text-center">No hay clientes en lista de espera para este turno.</p>';
     return;
   }
 
-  container.innerHTML = turnoWaitlist
-    .map(
-      w => `
-      <div class="p-3 flex flex-wrap items-center justify-between gap-2 hover:bg-amber-50/40">
-        <div>
-          <span class="font-mono font-bold text-xs text-stone-700">${esc(w.time)}</span> ·
-          <strong class="text-stone-900">${esc(w.name)}</strong>
-          <span class="text-xs font-bold bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded ml-1">${w.pax} pax</span>
-          <span class="text-xs text-stone-600 ml-1">(${esc(w.zone)})</span>
-          <div class="text-[11px] text-stone-500 font-mono">${esc(w.phone)} ${w.notes ? `· <span class="font-sans text-stone-700">${esc(w.notes)}</span>` : ''}</div>
-        </div>
-        <div class="flex items-center gap-1.5">
-          <button onclick="promoteWaitlist(${w.id})" class="bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm">
-            Asignar Mesa + Avisar WA
-          </button>
-          <button onclick="removeWaitlist(${w.id})" class="text-stone-400 hover:text-rose-600 text-xs font-bold px-2 py-1">✕</button>
-        </div>
+  container.innerHTML = turnoWaitlist.map(w => `
+    <div class="p-3 flex flex-wrap items-center justify-between gap-2 hover:bg-amber-50/40">
+      <div>
+        <span class="font-mono font-bold text-xs text-slate-700">${escapeHTML(w.time)}</span> ·
+        <strong class="text-slate-900">${escapeHTML(w.name)}</strong>
+        <span class="text-xs font-bold bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded ml-1">${w.pax} pax</span>
+        <span class="text-xs text-slate-600 ml-1">(${escapeHTML(w.zone)})</span>
+        <div class="text-[11px] text-slate-500 font-mono">${escapeHTML(w.phone)} ${w.notes ? `· <span class="font-sans text-slate-700">${escapeHTML(w.notes)}</span>` : ''}</div>
       </div>
-    `
-    )
-    .join('');
+      <div class="flex items-center gap-1.5">
+        <button onclick="promoteWaitlist(${w.id})" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
+          Asignar Mesa + WA
+        </button>
+        <button onclick="removeWaitlist(${w.id})" class="text-slate-400 hover:text-rose-600 text-xs font-bold px-2 py-1">✕</button>
+      </div>
+    </div>
+  `).join('');
 }
 
 async function promoteWaitlist(id) {
   const item = waitlist.find(w => w.id === id);
   if (!item) return;
+  const fecha = document.getElementById('service-date').value;
 
-  bookings.push({
-    id: Date.now(),
-    tenant_id: APP_CONFIG.tenantId,
+  await db.from('reservas').insert({
+    tenant_id: TENANT_ID,
+    fecha,
     turno: item.turno,
-    time: item.time,
-    name: item.name,
-    phone: item.phone,
-    pax: item.pax,
-    zone: item.zone,
-    status: 'Confirmada',
-    origin: 'Teléfono',
-    waConfirmed: true,
-    notes: item.notes ? `${esc(item.notes)} · Desde espera` : 'Desde lista de espera'
+    hora: item.time,
+    nombre: item.name,
+    telefono: item.phone,
+    personas: item.pax,
+    zona: item.zone,
+    estado: 'Confirmada',
+    origen: 'Teléfono',
+    confirmada_wa: true,
+    notas: item.notes ? `${item.notes} · Desde espera` : 'Desde lista de espera'
   });
 
-  waitlist = waitlist.filter(w => w.id !== id);
-  await persist('waitlist', 'bookings');
+  await db.from('lista_espera').delete().eq('id', id);
+  await loadInitialData();
   renderAll();
-  showToast(`Mesa asignada a ${item.name} en ${item.zone} y aviso enviado por WhatsApp`);
+  showToast(`Mesa asignada a ${item.name}`);
 }
 
 async function removeWaitlist(id) {
-  waitlist = waitlist.filter(w => w.id !== id);
-  await persist('waitlist');
-  renderWaitlist();
+  await db.from('lista_espera').delete().eq('id', id);
+  await loadInitialData();
+  renderAll();
 }
 
-// ==================== MEMORIA CRM Y ALTA TELEFÓNICA ====================
+// ==================== CRM LLAMADAS Y MEMORIA HABITUALES ====================
 function appendTag(tag) {
   const input = document.getElementById('f-notes');
   const current = input.value.trim();
@@ -485,7 +535,7 @@ function fillTestPhone(phone) {
 }
 
 function lookupCustomer(rawPhone) {
-  const clean = normPhone(rawPhone);
+  const clean = rawPhone.replace(/\s+/g, '');
   const found = customers.find(c => c.phone === clean);
   const alertBox = document.getElementById('crm-alert');
 
@@ -493,7 +543,7 @@ function lookupCustomer(rawPhone) {
     document.getElementById('f-name').value = found.name;
     document.getElementById('f-zone').value = found.favZone;
     alertBox.classList.remove('hidden');
-    alertBox.innerHTML = `<strong>Cliente habitual (${found.visits} visitas)</strong> · Suele reservar en <strong>${esc(found.favZone)}</strong>.<br><span class="text-[11px]">"${esc(found.notes)}"</span>`;
+    alertBox.innerHTML = `<strong>Cliente habitual (${found.visits} visitas)</strong> · Suele reservar en <strong>${escapeHTML(found.favZone)}</strong>.<br><span class="text-[11px]">"${escapeHTML(found.notes)}"</span>`;
   } else {
     alertBox.classList.add('hidden');
   }
@@ -501,36 +551,39 @@ function lookupCustomer(rawPhone) {
 
 async function addManualBooking(e) {
   e.preventDefault();
-  const phone = normPhone(document.getElementById('f-phone').value);
+  const phone = document.getElementById('f-phone').value.replace(/\s+/g, '');
   const name = document.getElementById('f-name').value.trim();
   const time = document.getElementById('f-time').value;
   const pax = parseInt(document.getElementById('f-pax').value, 10);
   const zone = document.getElementById('f-zone').value;
   const notes = document.getElementById('f-notes').value.trim();
-  const vErr = validateBooking({ phone, name, time, pax, notes });
-  if (vErr) { showToast(vErr); return; }
+  const fecha = document.getElementById('service-date').value;
 
-  let customer = customers.find(c => c.phone === phone);
-  if (customer) {
-    customer.visits += 1;
-    customer.favZone = zone;
-  } else {
-    customers.push({ tenant_id: APP_CONFIG.tenantId, phone, name, visits: 1, favZone: zone, notes: notes || 'Sin notas' });
-  }
+  const existing = customers.find(c => c.phone === phone);
+  const newVisits = existing ? existing.visits + 1 : 1;
 
-  bookings.push({
-    id: Date.now(),
-    tenant_id: APP_CONFIG.tenantId,
+  await db.from('clientes').upsert({
+    tenant_id: TENANT_ID,
+    telefono: phone,
+    nombre: name,
+    visitas: newVisits,
+    zona_favorita: zone,
+    notas: notes || (existing ? existing.notes : '')
+  }, { onConflict: 'tenant_id,telefono' });
+
+  await db.from('reservas').insert({
+    tenant_id: TENANT_ID,
+    fecha,
     turno: currentTurno,
-    time,
-    name,
-    phone,
-    pax,
-    zone,
-    status: 'Confirmada',
-    origin: 'Teléfono',
-    waConfirmed: false,
-    notes: customer && customer.visits > 1 ? `Habitual${notes ? ' · ' + notes : ''}` : notes
+    hora: time,
+    nombre: name,
+    telefono: phone,
+    personas: pax,
+    zona: zone,
+    estado: 'Confirmada',
+    origen: 'Teléfono',
+    confirmada_wa: false,
+    notas: newVisits > 1 ? `Habitual (${newVisits}ª)${notes ? ' · ' + notes : ''}` : notes
   });
 
   document.getElementById('booking-form').reset();
@@ -538,18 +591,21 @@ async function addManualBooking(e) {
   document.getElementById('f-pax').value = 4;
   document.getElementById('crm-alert').classList.add('hidden');
 
-  await persist('customers', 'bookings');
+  await loadInitialData();
   renderAll();
-  showToast(`Reserva guardada (${name}) y confirmación enviada por WhatsApp`);
+  showToast(`Reserva de ${name} guardada en Supabase`);
 }
 
 // ==================== PROTOCOLO LLUVIA ====================
-function handleRainToggle() {
+async function handleRainToggle() {
   const exteriorZones = ZONES_CONFIG.filter(z => z.env === 'Exterior');
   const anyActive = exteriorZones.some(z => z.active);
 
   if (anyActive) {
-    exteriorZones.forEach(z => (z.active = false));
+    for (const z of exteriorZones) {
+      await db.from('zonas').update({ activa: false }).eq('tenant_id', TENANT_ID).eq('nombre', z.name);
+    }
+    await loadInitialData();
     renderZones();
 
     const affected = bookings.filter(
@@ -558,22 +614,21 @@ function handleRainToggle() {
 
     if (affected.length > 0) {
       document.getElementById('rain-count').textContent = `${affected.length} reservas`;
-      document.getElementById('rain-affected-list').innerHTML = affected
-        .map(
-          a => `
-          <div class="p-2.5 flex justify-between items-center bg-stone-50">
-            <div><strong>${esc(a.time)} · ${esc(a.name)}</strong> (${a.pax} pax)</div>
-            <span class="text-sky-700 font-semibold">${esc(a.zone)}</span>
-          </div>
-        `
-        )
-        .join('');
+      document.getElementById('rain-affected-list').innerHTML = affected.map(a => `
+        <div class="p-2.5 flex justify-between items-center bg-slate-50">
+          <div><strong>${escapeHTML(a.time)} · ${escapeHTML(a.name)}</strong> (${a.pax} pax)</div>
+          <span class="text-sky-700 font-semibold">${escapeHTML(a.zone)}</span>
+        </div>
+      `).join('');
       document.getElementById('rain-modal').classList.remove('hidden');
     } else {
-      showToast('Exterior cerrado en WhatsApp. Sin reservas afectadas.');
+      showToast('Exterior cerrado en base de datos. Sin reservas afectadas.');
     }
   } else {
-    exteriorZones.forEach(z => (z.active = true));
+    for (const z of exteriorZones) {
+      await db.from('zonas').update({ activa: true }).eq('tenant_id', TENANT_ID).eq('nombre', z.name);
+    }
+    await loadInitialData();
     renderZones();
     showToast('Terraza y Los Toneles reactivados');
   }
@@ -584,54 +639,50 @@ function closeRainModal() {
 }
 
 async function relocateAllTo(targetZone) {
-  bookings.forEach(b => {
-    if (b.turno === currentTurno && (b.zone === 'Terraza' || b.zone === 'Los Toneles')) {
-      b.zone = targetZone;
-      b.notes = b.notes ? `${esc(b.notes)} · Reubicado lluvia` : 'Reubicado lluvia';
-    }
-  });
-  await persist('bookings');
+  const affected = bookings.filter(
+    b => b.turno === currentTurno && (b.zone === 'Terraza' || b.zone === 'Los Toneles')
+  );
+
+  for (const b of affected) {
+    await db.from('reservas').update({
+      zona: targetZone,
+      notas: b.notes ? `${b.notes} · Reubicado lluvia` : 'Reubicado lluvia'
+    }).eq('id', b.id);
+  }
+
   closeRainModal();
-  renderZones();
-  renderBookings();
-  showToast(`Reservas movidas a ${targetZone} y aviso enviado por WhatsApp`);
+  await loadInitialData();
+  renderAll();
+  showToast(`Reservas movidas a ${targetZone}`);
 }
 
 // ==================== VISTA CRM ====================
 function renderCrmTable() {
   const q = (document.getElementById('crm-search')?.value || '').toLowerCase();
-  const filtered = customers.filter(
-    c => c.name.toLowerCase().includes(q) || c.phone.includes(q)
-  );
+  const filtered = customers.filter(c => c.name.toLowerCase().includes(q) || c.phone.includes(q));
 
-  if (filtered.length === 0) {
-    document.getElementById('crm-tbody').innerHTML = '<tr><td colspan="6" class="py-10 text-center text-stone-400 text-sm">Ningún cliente coincide. Los clientes nuevos se guardan solos al crear su primera reserva.</td></tr>';
-    return;
-  }
-  document.getElementById('crm-tbody').innerHTML = filtered
-    .map(
-      c => `
-      <tr class="hover:bg-stone-50">
-        <td class="py-3 px-4 font-semibold text-stone-900">${esc(c.name)}</td>
-        <td class="py-3 px-4 font-mono text-xs text-stone-600">${esc(c.phone)}</td>
-        <td class="py-3 px-4 text-center"><span class="bg-brand-100 text-brand-800 font-bold text-xs px-2 py-0.5 rounded-full">${c.visits}</span></td>
-        <td class="py-3 px-4 font-medium text-stone-700">${esc(c.favZone)}</td>
-        <td class="py-3 px-4 text-xs text-stone-600">${esc(c.notes)}</td>
+  document.getElementById('crm-tbody').innerHTML = filtered.length === 0
+    ? '<tr><td colspan="6" class="py-8 text-center text-slate-400 text-sm">Aún no hay clientes guardados.</td></tr>'
+    : filtered.map(c => `
+      <tr class="hover:bg-slate-50">
+        <td class="py-3 px-4 font-semibold text-slate-900">${escapeHTML(c.name)}</td>
+        <td class="py-3 px-4 font-mono text-xs text-slate-600">${escapeHTML(c.phone)}</td>
+        <td class="py-3 px-4 text-center"><span class="bg-emerald-100 text-emerald-800 font-bold text-xs px-2 py-0.5 rounded-full">${c.visits}</span></td>
+        <td class="py-3 px-4 font-medium text-slate-700">${escapeHTML(c.favZone)}</td>
+        <td class="py-3 px-4 text-xs text-slate-600">${escapeHTML(c.notes)}</td>
         <td class="py-3 px-4 text-right">
-          <button data-phone="${esc(c.phone)}" onclick="quickBookFromCrm(this.dataset.phone)" class="bg-stone-900 hover:bg-stone-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
-            Reservar en ${esc(c.favZone)}
+          <button onclick="quickBookFromCrm('${escapeHTML(c.phone)}')" class="bg-slate-900 hover:bg-slate-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
+            Reservar en ${escapeHTML(c.favZone)}
           </button>
         </td>
       </tr>
-    `
-    )
-    .join('');
+    `).join('');
 }
 
 function quickBookFromCrm(phone) {
   switchTab('servicio');
   fillTestPhone(phone);
-  showToast('Datos cargados en recepción');
+  showToast('Cliente cargado en recepción');
 }
 
 // ==================== VISTA STOCK BEBIDAS ====================
@@ -641,26 +692,22 @@ async function addStockBatch(e) {
   const location = document.getElementById('st-location').value.trim();
   const boxesCount = parseInt(document.getElementById('st-boxes').value, 10);
   const expiry = document.getElementById('st-expiry').value;
-  const vErr = validateStockBatch({ name, location, boxes: boxesCount, expiry });
-  if (vErr) { showToast(vErr); return; }
 
-  stockItems.unshift({
-    id: Date.now(),
-    tenant_id: APP_CONFIG.tenantId,
-    name,
-    location,
-    boxesCount,
-    unitLabel: 'cajas',
-    expiry,
-    daysLeft: calculateDaysLeft(expiry),
-    promoted: false
+  await db.from('bebidas').insert({
+    tenant_id: TENANT_ID,
+    nombre: name,
+    ubicacion: location,
+    cajas: boxesCount,
+    unidad: 'cajas',
+    caducidad: expiry,
+    prioridad_barra: false
   });
 
   document.getElementById('st-name').value = '';
   document.getElementById('st-location').value = '';
-  await persist('stock');
+  await loadInitialData();
   renderStockTable();
-  showToast(`Lote añadido: ${name} (${boxesCount} cajas)`);
+  showToast(`Lote guardado en Supabase: ${name}`);
 }
 
 async function consumeStockBox(id) {
@@ -668,28 +715,23 @@ async function consumeStockBox(id) {
   if (!item) return;
 
   if (item.boxesCount > 1) {
-    item.boxesCount -= 1;
-    await persist('stock');
-    renderStockTable();
-    showToast(`-1 ${item.unitLabel === 'botellas' ? 'botella' : 'caja'} de ${item.name}`);
+    await db.from('bebidas').update({ cajas: item.boxesCount - 1 }).eq('id', id);
   } else {
-    stockItems = stockItems.filter(i => i.id !== id);
-    await persist('stock');
-    renderStockTable();
-    showToast(`Lote agotado y retirado: ${item.name}`);
+    await db.from('bebidas').delete().eq('id', id);
   }
+  await loadInitialData();
+  renderStockTable();
+  showToast('Stock actualizado');
 }
 
 function filterStock(mode) {
   stockFilterMode = mode;
-  document.getElementById('st-TODOS').className =
-    mode === 'TODOS'
-      ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-700 text-white'
-      : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-stone-100 text-stone-700';
-  document.getElementById('st-ALERTA').className =
-    mode === 'ALERTA'
-      ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 text-white'
-      : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-100 text-rose-800';
+  document.getElementById('st-TODOS').className = mode === 'TODOS'
+    ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-white'
+    : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700';
+  document.getElementById('st-ALERTA').className = mode === 'ALERTA'
+    ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600 text-white'
+    : 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-100 text-rose-800';
   renderStockTable();
 }
 
@@ -697,59 +739,50 @@ function renderStockTable() {
   const alertsCount = stockItems.filter(i => i.daysLeft <= 45).length;
   document.getElementById('badge-caducidad').textContent = alertsCount;
 
-  const list =
-    stockFilterMode === 'ALERTA'
-      ? stockItems.filter(i => i.daysLeft <= 45)
-      : stockItems;
+  const list = stockFilterMode === 'ALERTA'
+    ? stockItems.filter(i => i.daysLeft <= 45)
+    : stockItems;
 
-  if (list.length === 0) {
-    document.getElementById('stock-tbody').innerHTML = '<tr><td colspan="6" class="py-10 text-center text-stone-400 text-sm">No hay lotes en este filtro. Registra uno nuevo arriba.</td></tr>';
-    return;
-  }
-  document.getElementById('stock-tbody').innerHTML = list
-    .map(item => {
+  document.getElementById('stock-tbody').innerHTML = list.length === 0
+    ? '<tr><td colspan="6" class="py-8 text-center text-slate-400 text-sm">No hay lotes registrados. Añade el primero arriba.</td></tr>'
+    : list.map(item => {
       const urgent = item.daysLeft <= 20;
       const warn = item.daysLeft > 20 && item.daysLeft <= 45;
       return `
         <tr class="${urgent ? 'bg-rose-50/70' : warn ? 'bg-amber-50/60' : ''}">
-          <td class="py-3 px-4 font-semibold text-stone-900">${esc(item.name)}</td>
-          <td class="py-3 px-4 text-xs text-stone-600">${esc(item.location)}</td>
-          <td class="py-3 px-4 text-center font-bold text-stone-800">${item.boxesCount} ${item.unitLabel}</td>
-          <td class="py-3 px-4 font-mono text-xs">${esc(item.expiry)}</td>
+          <td class="py-3 px-4 font-semibold text-slate-900">${escapeHTML(item.name)}</td>
+          <td class="py-3 px-4 text-xs text-slate-600">${escapeHTML(item.location)}</td>
+          <td class="py-3 px-4 text-center font-bold text-slate-800">${item.boxesCount} ${escapeHTML(item.unitLabel)}</td>
+          <td class="py-3 px-4 font-mono text-xs">${escapeHTML(item.expiry)}</td>
           <td class="py-3 px-4">
-            ${
-              urgent
-                ? `<span class="text-[11px] font-bold bg-rose-200 text-rose-900 px-2 py-0.5 rounded-full">Caduca en ${item.daysLeft} días</span>`
-                : warn
-                ? `<span class="text-[11px] font-bold bg-amber-200 text-amber-900 px-2 py-0.5 rounded-full">Vence en ${item.daysLeft} días</span>`
-                : `<span class="text-[11px] font-semibold bg-green-100 text-green-800 px-2 py-0.5 rounded-full">OK (${item.daysLeft} d)</span>`
-            }
+            ${urgent
+              ? `<span class="text-[11px] font-bold bg-rose-200 text-rose-900 px-2 py-0.5 rounded-full">Caduca en ${item.daysLeft} días</span>`
+              : warn
+              ? `<span class="text-[11px] font-bold bg-amber-200 text-amber-900 px-2 py-0.5 rounded-full">Vence en ${item.daysLeft} días</span>`
+              : `<span class="text-[11px] font-semibold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">OK (${item.daysLeft} d)</span>`}
           </td>
           <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
-            <button onclick="consumeStockBox(${item.id})" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-300" title="Descontar unidad gastada">
-              -1 ${item.unitLabel === 'botellas' ? 'bot.' : 'caja'}
+            <button onclick="consumeStockBox(${item.id})" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300">
+              -1 caja
             </button>
-            <button onclick="promoteBeverage(${item.id})" class="text-xs font-semibold px-2.5 py-1 rounded-lg ${item.promoted ? 'bg-brand-600 text-white' : 'bg-stone-200 hover:bg-stone-300 text-stone-800'}">
+            <button onclick="promoteBeverage(${item.id})" class="text-xs font-semibold px-2.5 py-1 rounded-lg ${item.promoted ? 'bg-emerald-600 text-white' : 'bg-slate-200 hover:bg-slate-300 text-slate-800'}">
               ${item.promoted ? 'Prioridad Barra' : 'Priorizar'}
             </button>
           </td>
         </tr>
       `;
-    })
-    .join('');
+    }).join('');
 }
 
 async function promoteBeverage(id) {
   const item = stockItems.find(i => i.id === id);
-  if (item) {
-    item.promoted = !item.promoted;
-    await persist('stock');
-    renderStockTable();
-    showToast(item.promoted ? `Marcado para salida prioritaria: ${item.name}` : 'Prioridad retirada');
-  }
+  if (!item) return;
+  await db.from('bebidas').update({ prioridad_barra: !item.promoted }).eq('id', id);
+  await loadInitialData();
+  renderStockTable();
 }
 
-// ==================== SIMULADOR WHATSAPP EN VIVO ====================
+// ==================== SIMULADOR WHATSAPP (ESCRIBE EN SUPABASE) ====================
 function openWaSimulator() {
   document.getElementById('wa-modal').classList.remove('hidden');
   resetWaChat();
@@ -762,24 +795,19 @@ function closeWaSimulator() {
 function addWaBubble(sender, text) {
   const body = document.getElementById('wa-chat-body');
   const align = sender === 'user' ? 'justify-end' : 'justify-start';
-  const bg = sender === 'user' ? 'bg-[#DCF8C6] text-stone-900' : 'bg-white text-stone-800';
+  const bg = sender === 'user' ? 'bg-[#DCF8C6] text-slate-900' : 'bg-white text-slate-800';
   body.innerHTML += `
     <div class="flex ${align}">
-      <div class="${bg} px-3 py-2 rounded-xl shadow-sm max-w-[85%] text-xs leading-relaxed">
-        ${text}
-      </div>
+      <div class="${bg} px-3 py-2 rounded-xl shadow-xs max-w-[85%] text-xs leading-relaxed">${text}</div>
     </div>
   `;
   body.scrollTop = body.scrollHeight;
 }
 
 function setWaButtons(buttons) {
-  const area = document.getElementById('wa-buttons-area');
-  area.innerHTML = buttons
-    .map(
-      b => `<button onclick="${b.action}" class="bg-white hover:bg-brand-50 text-brand-800 border border-brand-300 font-semibold text-xs px-3 py-1.5 rounded-full shadow-sm transition">${b.label}</button>`
-    )
-    .join('');
+  document.getElementById('wa-buttons-area').innerHTML = buttons.map(
+    b => `<button onclick="${b.action}" class="bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 font-semibold text-xs px-3 py-1.5 rounded-full transition">${b.label}</button>`
+  ).join('');
 }
 
 function resetWaChat() {
@@ -789,177 +817,56 @@ function resetWaChat() {
   if (persona === 'habitual') {
     addWaBubble('user', 'Hola, buenas! Quería reservar para hoy al mediodía, somos 6.');
     setTimeout(() => {
-      addWaBubble(
-        'bot',
-        '¡Hola de nuevo, <strong>Carlos</strong>! Qué alegría verte por aquí. ¿Miramos mesa de 6 en <strong>La Casona</strong> como siempre, o prefieres cambiar de zona hoy?'
-      );
+      addWaBubble('bot', '¡Hola de nuevo, <strong>Carlos</strong>! ¿Miramos mesa de 6 en <strong>La Casona</strong> como siempre?');
       setWaButtons([
-        { label: 'En La Casona (14:30)', action: "waConfirmHabitual('La Casona')" },
-        { label: 'Cambiar a Terraza', action: "waConfirmHabitual('Terraza')" }
+        { label: 'En La Casona (14:30)', action: "waCreateBooking('Carlos Ruiz', '611222333', 6, 'La Casona', 'Mediodía', '14:30', 'Confirmada')" },
+        { label: 'Cambiar a Terraza', action: "waCreateBooking('Carlos Ruiz', '611222333', 6, 'Terraza', 'Mediodía', '14:30', 'Confirmada')" }
       ]);
-    }, 350);
+    }, 300);
   } else if (persona === 'nuevo') {
     addWaBubble('user', 'Hola, quiero reservar mesa para 4 personas esta noche.');
     setTimeout(() => {
-      addWaBubble('bot', '¡Hola! Encantados de recibirte. ¿Dónde preferís sentaros hoy?');
+      addWaBubble('bot', '¡Hola! Encantados de recibirte en El Guerra. ¿Dónde preferís sentaros?');
       setWaButtons([
-        { label: 'Interior', action: 'waChooseInterior()' },
-        { label: 'Exterior', action: 'waChooseExterior()' }
+        { label: 'La Casona (21:30)', action: "waCreateBooking('Marta Gómez', '600998877', 4, 'La Casona', 'Noche', '21:30', 'Confirmada')" },
+        { label: 'Salón Andalucía (21:30)', action: "waCreateBooking('Marta Gómez', '600998877', 4, 'Salón Andalucía', 'Noche', '21:30', 'Confirmada')" }
       ]);
-    }, 350);
-  } else if (persona === 'grupo') {
+    }, 300);
+  } else {
     addWaBubble('user', 'Buenas tardes, somos un grupo de 16 personas para comer hoy.');
     setTimeout(() => {
-      addWaBubble(
-        'bot',
-        '¡Hola! Al ser un grupo de <strong>16 personas</strong>, dejo vuestra solicitud en manos del encargado para prepararos el montaje ideal. ¿Qué salón preferís?'
-      );
+      addWaBubble('bot', 'Al ser <strong>16 personas</strong>, paso vuestra solicitud al encargado para confirmar montaje:');
       setWaButtons([
-        { label: 'Salón Andalucía (14:30)', action: "waSubmitGroup('Salón Andalucía')" },
-        { label: 'La Casona (14:30)', action: "waSubmitGroup('La Casona')" }
+        { label: 'Salón Andalucía (14:30)', action: "waCreateBooking('Peña Granada', '655443322', 16, 'Salón Andalucía', 'Mediodía', '14:30', 'Pendiente grupo')" }
       ]);
-    }, 350);
-  } else {
-    addWaBubble(
-      'bot',
-      '¡Hola, <strong>Elena</strong>! Te recordamos tu reserva de hoy a las <strong>13:45</strong> para <strong>6 personas</strong> en <strong>Los Toneles</strong>. ¿Confirmas asistencia?'
-    );
-    setTimeout(() => {
-      setWaButtons([
-        { label: 'Sí, asistimos ✓', action: 'waReplyAntiNoShow(true)' },
-        { label: 'Cancelar mesa ✕', action: 'waReplyAntiNoShow(false)' }
-      ]);
-    }, 350);
-  }
-}
-
-async function waReplyAntiNoShow(confirmed) {
-  const elenaBooking = bookings.find(b => b.phone === '644555666' && b.turno === 'Mediodía');
-  if (confirmed) {
-    addWaBubble('user', 'Sí, asistimos ✓');
-    if (elenaBooking) {
-      elenaBooking.waConfirmed = true;
-      await persist('bookings');
-      renderAll();
-    }
-    setTimeout(() => {
-      addWaBubble('bot', '¡Genial, Elena! Mesa reconfirmada. ¡Nos vemos en un rato!');
-      setWaButtons([]);
-      showToast('Elena Navarro reconfirmó asistencia por WhatsApp');
-    }, 300);
-  } else {
-    addWaBubble('user', 'Cancelar mesa ✕');
-    if (elenaBooking) {
-      await deleteBooking(elenaBooking.id);
-    }
-    setTimeout(() => {
-      addWaBubble('bot', 'Mesa liberada correctamente. ¡Gracias por avisar con tiempo!');
-      setWaButtons([]);
     }, 300);
   }
 }
 
-async function waConfirmHabitual(zone) {
-  addWaBubble('user', `En ${zone} a las 14:30 perfecto.`);
-  bookings.push({
-    id: Date.now(),
-    tenant_id: APP_CONFIG.tenantId,
-    turno: 'Mediodía',
-    time: '14:30',
-    name: 'Carlos Ruiz',
-    phone: '611222333',
-    pax: 6,
-    zone,
-    status: 'Confirmada',
-    origin: 'WhatsApp',
-    waConfirmed: true,
-    notes: 'Habitual · Atajo WA'
+async function waCreateBooking(name, phone, pax, zone, turno, time, status) {
+  addWaBubble('user', `${zone} a las ${time}.`);
+  const fecha = document.getElementById('service-date').value;
+
+  await db.from('reservas').insert({
+    tenant_id: TENANT_ID,
+    fecha,
+    turno,
+    hora: time,
+    nombre: name,
+    telefono: phone,
+    personas: pax,
+    zona: zone,
+    estado: status,
+    origen: 'WhatsApp',
+    confirmada_wa: status === 'Confirmada',
+    notas: 'Vía WhatsApp'
   });
-  await persist('bookings');
-  setTurno('Mediodía');
-  setTimeout(() => {
-    addWaBubble('bot', `¡Listo, Carlos! Reserva confirmada para <strong>6 personas</strong> hoy a las <strong>14:30</strong> en <strong>${zone}</strong>.`);
-    setWaButtons([]);
-    showToast('Nueva reserva recibida desde WhatsApp');
-  }, 300);
-}
 
-function waChooseInterior() {
-  addWaBubble('user', 'Interior');
-  setTimeout(() => {
-    addWaBubble('bot', 'Genial. En interior tenemos dos ambientes: ¿alguna preferencia?');
-    setWaButtons([
-      { label: 'La Casona (21:30)', action: "waConfirmNew('La Casona')" },
-      { label: 'Salón Andalucía (21:30)', action: "waConfirmNew('Salón Andalucía')" }
-    ]);
-  }, 300);
-}
-
-function waChooseExterior() {
-  addWaBubble('user', 'Exterior');
-  const extActive = ZONES_CONFIG.find(z => z.name === 'Terraza').active;
-  setTimeout(() => {
-    if (!extActive) {
-      addWaBubble('bot', 'Hoy tenemos el exterior cerrado por previsión de lluvia. ¿Te buscamos sitio en Interior?');
-      setWaButtons([{ label: 'Ver Interior', action: 'waChooseInterior()' }]);
-    } else {
-      addWaBubble('bot', 'En exterior puedes elegir entre mesas bajas en Terraza o mesas altas en Los Toneles:');
-      setWaButtons([
-        { label: 'Terraza (21:30)', action: "waConfirmNew('Terraza')" },
-        { label: 'Los Toneles (21:30)', action: "waConfirmNew('Los Toneles')" }
-      ]);
-    }
-  }, 300);
-}
-
-async function waConfirmNew(zone) {
-  addWaBubble('user', `${zone} a las 21:30.`);
-  bookings.push({
-    id: Date.now(),
-    tenant_id: APP_CONFIG.tenantId,
-    turno: 'Noche',
-    time: '21:30',
-    name: 'Marta Gómez',
-    phone: '600998877',
-    pax: 4,
-    zone,
-    status: 'Confirmada',
-    origin: 'WhatsApp',
-    waConfirmed: true,
-    notes: 'Primera visita'
-  });
-  await persist('bookings');
-  setTurno('Noche');
-  setTimeout(() => {
-    addWaBubble('bot', `¡Confirmada! Mesa para <strong>4 personas</strong> esta noche a las <strong>21:30</strong> en <strong>${zone}</strong>.`);
-    setWaButtons([]);
-    showToast('Reserva nocturna añadida desde WhatsApp');
-  }, 300);
-}
-
-async function waSubmitGroup(zone) {
-  addWaBubble('user', `${zone} a las 14:30.`);
-  bookings.push({
-    id: Date.now(),
-    tenant_id: APP_CONFIG.tenantId,
-    turno: 'Mediodía',
-    time: '14:30',
-    name: 'Peña Granada',
-    phone: '655443322',
-    pax: 16,
-    zone,
-    status: 'Pendiente grupo',
-    origin: 'WhatsApp',
-    waConfirmed: false,
-    notes: 'Grupo grande desde bot'
-  });
-  await persist('bookings');
-  setTurno('Mediodía');
-  setTimeout(() => {
-    addWaBubble('bot', `Recibido. He pasado vuestra solicitud de <strong>16 personas</strong> en <strong>${zone}</strong> al encargado. En breve os confirmamos por aquí.`);
-    setWaButtons([]);
-    showToast('Grupo pendiente recibido desde WhatsApp');
-  }, 300);
+  setTurno(turno);
+  setWaButtons([]);
+  addWaBubble('bot', status === 'Confirmada'
+    ? `¡Confirmada! Mesa para <strong>${pax} personas</strong> a las <strong>${time}</strong> en <strong>${zone}</strong>.`
+    : `Recibido. Tu grupo de <strong>${pax} personas</strong> queda pendiente de confirmación del encargado.`);
 }
 
 // ==================== IMPRESIÓN A4 ====================
@@ -971,51 +878,42 @@ function preparePrint() {
   const totalPax = turnoList.reduce((acc, b) => acc + b.pax, 0);
   document.getElementById('print-total-pax').textContent = totalPax;
 
-  const container = document.getElementById('print-zones-container');
-  container.innerHTML = ZONES_CONFIG.map(z => {
-    const zList = turnoList
-      .filter(b => b.zone === z.name)
-      .sort((a, b) => a.time.localeCompare(b.time));
+  document.getElementById('print-zones-container').innerHTML = ZONES_CONFIG.map(z => {
+    const zList = turnoList.filter(b => b.zone === z.name).sort((a, b) => a.time.localeCompare(b.time));
     const zPax = zList.reduce((acc, b) => acc + b.pax, 0);
 
     return `
       <div class="zone-print-block border border-black rounded p-3">
         <div class="flex justify-between items-center border-b border-black pb-1.5 mb-2">
-          <h2 class="font-black text-base uppercase">${z.name} (${z.env})</h2>
+          <h2 class="font-black text-base uppercase">${escapeHTML(z.name)} (${escapeHTML(z.env)})</h2>
           <span class="font-bold text-sm">${zList.length} reservas · ${zPax} personas</span>
         </div>
-        ${
-          zList.length === 0
-            ? '<p class="text-xs italic py-2">Sin reservas asignadas en este turno.</p>'
-            : `<table class="w-full text-xs border-collapse">
-                <thead>
-                  <tr class="border-b border-black text-left">
-                    <th class="py-1 w-16">MESA Nº</th>
-                    <th class="py-1 w-16">HORA</th>
-                    <th class="py-1">NOMBRE</th>
-                    <th class="py-1 w-14 text-center">PAX</th>
-                    <th class="py-1 w-28">TELÉFONO</th>
-                    <th class="py-1">NOTAS</th>
+        ${zList.length === 0
+          ? '<p class="text-xs italic py-2">Sin reservas asignadas en este turno.</p>'
+          : `<table class="w-full text-xs border-collapse">
+              <thead>
+                <tr class="border-b border-black text-left">
+                  <th class="py-1 w-16">MESA Nº</th>
+                  <th class="py-1 w-16">HORA</th>
+                  <th class="py-1">NOMBRE</th>
+                  <th class="py-1 w-14 text-center">PAX</th>
+                  <th class="py-1 w-28">TELÉFONO</th>
+                  <th class="py-1">NOTAS</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-300">
+                ${zList.map(r => `
+                  <tr>
+                    <td class="py-2 pr-2"><div class="border border-black h-5 w-12"></div></td>
+                    <td class="py-2 font-bold">${escapeHTML(r.time)}</td>
+                    <td class="py-2 font-semibold">${escapeHTML(r.name)}</td>
+                    <td class="py-2 text-center font-bold">${r.pax}</td>
+                    <td class="py-2 font-mono">${escapeHTML(r.phone)}</td>
+                    <td class="py-2">${escapeHTML(r.notes || '')}</td>
                   </tr>
-                </thead>
-                <tbody class="divide-y divide-gray-300">
-                  ${zList
-                    .map(
-                      r => `
-                    <tr>
-                      <td class="py-2 pr-2"><div class="border border-black h-5 w-12"></div></td>
-                      <td class="py-2 font-bold">${esc(r.time)}</td>
-                      <td class="py-2 font-semibold">${esc(r.name)}</td>
-                      <td class="py-2 text-center font-bold">${r.pax}</td>
-                      <td class="py-2 font-mono">${esc(r.phone)}</td>
-                      <td class="py-2">${esc(r.notes || '')}</td>
-                    </tr>
-                  `
-                    )
-                    .join('')}
-                </tbody>
-              </table>`
-        }
+                `).join('')}
+              </tbody>
+            </table>`}
       </div>
     `;
   }).join('');
