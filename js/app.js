@@ -1,3 +1,4 @@
+
 // ==================== CONEXIÓN SUPABASE ====================
 const SUPABASE_URL = 'https://nhyssrhgrhedwcqptdac.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5oeXNzcmhncmhlZHdjcXB0ZGFjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MzU5NjUsImV4cCI6MjExMjQxMTk2NX0.uAv7nhGm0j8--3ICr2KoSadn5RrwRFoxtCQiz6vA5kE';
@@ -23,7 +24,7 @@ let currentTurno = 'Mediodía';
 let currentZoneFilter = 'TODAS';
 let stockFilterMode = 'TODOS';
 
-// ==================== INICIALIZACIÓN Y REALTIME ====================
+// ==================== AUTENTICACIÓN SEGURA ====================
 document.addEventListener('DOMContentLoaded', async () => {
   const dateInput = document.getElementById('service-date');
   if (dateInput) {
@@ -40,11 +41,52 @@ document.addEventListener('DOMContentLoaded', async () => {
   const stExpiry = document.getElementById('st-expiry');
   if (stExpiry) stExpiry.value = futureDate.toISOString().split('T')[0];
 
+  // Comprobar si ya hay sesión activa
+  const { data: { session } } = await db.auth.getSession();
+  if (session) {
+    unlockApp();
+  }
+});
+
+async function handleLogin(e) {
+  e.preventDefault();
+  const email = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value;
+  const errEl = document.getElementById('login-error');
+  const btn = document.getElementById('login-btn');
+
+  btn.disabled = true;
+  btn.textContent = 'Verificando...';
+  errEl.classList.add('hidden');
+
+  const { error } = await db.auth.signInWithPassword({ email, password });
+
+  btn.disabled = false;
+  btn.textContent = 'Entrar al Panel';
+
+  if (error) {
+    errEl.textContent = 'Credenciales incorrectas o usuario no autorizado.';
+    errEl.classList.remove('hidden');
+    return;
+  }
+
+  unlockApp();
+}
+
+async function handleLogout() {
+  await db.auth.signOut();
+  document.getElementById('auth-screen').classList.remove('hidden');
+  document.getElementById('login-password').value = '';
+}
+
+async function unlockApp() {
+  document.getElementById('auth-screen').classList.add('hidden');
   await loadInitialData();
   renderAll();
   subscribeRealtime();
-});
+}
 
+// ==================== CARGA DE DATOS Y REALTIME ====================
 async function loadInitialData() {
   const selectedDate = document.getElementById('service-date').value;
 
@@ -57,8 +99,7 @@ async function loadInitialData() {
   ]);
 
   if (resZonas.error) {
-    console.error('Error conectando a Supabase:', resZonas.error);
-    showToast('Error Supabase: ' + resZonas.error.message, true);
+    showToast('Error cargando datos: ' + resZonas.error.message, true);
     return;
   }
 
@@ -74,10 +115,10 @@ async function loadInitialData() {
 
   customers = (resClientes.data || []).map(c => ({
     id: c.id,
-    phone: c.telefono,
-    name: c.nombre,
-    visits: c.visitas,
-    favZone: c.zona_favorita,
+    phone: c.telefono || '',
+    name: c.nombre || 'Sin nombre',
+    visits: c.visitas || 1,
+    favZone: c.zona_favorita || 'La Casona',
     notes: c.notas || ''
   }));
 
@@ -85,8 +126,8 @@ async function loadInitialData() {
     id: r.id,
     turno: r.turno,
     time: r.hora,
-    name: r.nombre,
-    phone: r.telefono,
+    name: r.nombre || 'Cliente sin nombre',
+    phone: r.telefono || '',
     pax: r.personas,
     zone: r.zona,
     status: r.estado,
@@ -99,8 +140,8 @@ async function loadInitialData() {
     id: w.id,
     turno: w.turno,
     time: w.hora,
-    name: w.nombre,
-    phone: w.telefono,
+    name: w.nombre || 'Cliente sin nombre',
+    phone: w.telefono || '',
     pax: w.personas,
     zone: w.zona,
     notes: w.notas || ''
@@ -154,6 +195,27 @@ function renderAll() {
   renderStockTable();
 }
 
+// ==================== LIMPIEZA AUTOMÁTICA DE FORMULARIO ====================
+function clearBookingForm() {
+  const form = document.getElementById('booking-form');
+  if (form) form.reset();
+
+  document.getElementById('f-phone').value = '';
+  document.getElementById('f-name').value = '';
+  document.getElementById('f-time').value = currentTurno === 'Mediodía' ? '14:30' : '21:30';
+  document.getElementById('f-pax').value = '4';
+  document.getElementById('f-zone').value = 'La Casona';
+  document.getElementById('f-notes').value = '';
+
+  const alertBox = document.getElementById('crm-alert');
+  if (alertBox) {
+    alertBox.innerHTML = '';
+    alertBox.classList.add('hidden');
+  }
+
+  document.getElementById('f-phone').focus();
+}
+
 // ==================== NAVEGACIÓN ENTRE PESTAÑAS ====================
 function switchTab(tab) {
   ['servicio', 'crm', 'stock'].forEach(t => {
@@ -198,6 +260,7 @@ function setTurno(turno) {
   document.getElementById('btn-noche').className = turno === 'Noche'
     ? 'px-3 py-1 rounded-md text-xs font-semibold bg-white shadow text-stone-900 transition'
     : 'px-3 py-1 rounded-md text-xs font-semibold text-stone-600 hover:text-stone-900 transition';
+  document.getElementById('f-time').value = turno === 'Mediodía' ? '14:30' : '21:30';
   renderAll();
 }
 
@@ -318,7 +381,7 @@ function renderBookings() {
       <tr class="${isPending ? 'bg-amber-50/70' : 'hover:bg-stone-50'}">
         <td class="py-2.5 px-3 font-mono font-bold text-stone-800">${escapeHTML(b.time)}</td>
         <td class="py-2.5 px-3">
-          <div class="font-semibold text-stone-900">${escapeHTML(b.name)}</div>
+          <div class="font-bold text-stone-900 text-sm">${escapeHTML(b.name)}</div>
           <div class="text-xs text-stone-500 font-mono">${escapeHTML(b.phone)} ${b.notes ? `· <span class="text-stone-700 font-sans">${escapeHTML(b.notes)}</span>` : ''}</div>
         </td>
         <td class="py-2.5 px-3 text-center">
@@ -368,7 +431,7 @@ async function confirmGroup(id) {
   await db.from('reservas').update({ estado: 'Confirmada' }).eq('id', id);
   await loadInitialData();
   renderAll();
-  showToast('Grupo confirmado en base de datos');
+  showToast('Grupo confirmado');
 }
 
 async function deleteBooking(id) {
@@ -419,7 +482,7 @@ async function saveEditedBooking(e) {
   closeEditModal();
   await loadInitialData();
   renderAll();
-  showToast('Reserva actualizada en Supabase');
+  showToast('Reserva actualizada');
 }
 
 // ==================== LISTA DE ESPERA ====================
@@ -454,11 +517,7 @@ async function addFormToWaitlist() {
     return;
   }
 
-  document.getElementById('booking-form').reset();
-  document.getElementById('f-time').value = currentTurno === 'Mediodía' ? '14:30' : '21:30';
-  document.getElementById('f-pax').value = 4;
-  document.getElementById('crm-alert').classList.add('hidden');
-
+  clearBookingForm();
   await loadInitialData();
   renderAll();
   showToast(`${name} añadido a lista de espera`);
@@ -533,12 +592,6 @@ function appendTag(tag) {
   input.value = current ? `${current} · ${tag}` : tag;
 }
 
-function fillTestPhone(phone) {
-  const input = document.getElementById('f-phone');
-  input.value = phone;
-  lookupCustomer(phone);
-}
-
 function lookupCustomer(rawPhone) {
   const clean = rawPhone.replace(/\s+/g, '');
   const found = customers.find(c => c.phone === clean);
@@ -564,6 +617,11 @@ async function addManualBooking(e) {
   const notes = document.getElementById('f-notes').value.trim();
   const fecha = document.getElementById('service-date').value;
 
+  if (!phone || !name) {
+    showToast('Debes escribir teléfono y nombre del cliente', true);
+    return;
+  }
+
   const existing = customers.find(c => c.phone === phone);
   const newVisits = existing ? existing.visits + 1 : 1;
 
@@ -577,7 +635,6 @@ async function addManualBooking(e) {
   }, { onConflict: 'tenant_id,telefono' });
 
   if (errCliente) {
-    console.error('Error guardando cliente:', errCliente);
     showToast('Error cliente: ' + errCliente.message, true);
     return;
   }
@@ -598,19 +655,16 @@ async function addManualBooking(e) {
   });
 
   if (errReserva) {
-    console.error('Error guardando reserva:', errReserva);
     showToast('Error reserva: ' + errReserva.message, true);
     return;
   }
 
-  document.getElementById('booking-form').reset();
-  document.getElementById('f-time').value = currentTurno === 'Mediodía' ? '14:30' : '21:30';
-  document.getElementById('f-pax').value = 4;
-  document.getElementById('crm-alert').classList.add('hidden');
+  // Limpia todos los campos automáticamente para la siguiente reserva
+  clearBookingForm();
 
   await loadInitialData();
   renderAll();
-  showToast(`Reserva de ${name} guardada en Supabase`);
+  showToast(`Reserva de ${name} añadida`);
 }
 
 // ==================== PROTOCOLO LLUVIA ====================
@@ -698,7 +752,9 @@ function renderCrmTable() {
 
 function quickBookFromCrm(phone) {
   switchTab('servicio');
-  fillTestPhone(phone);
+  const input = document.getElementById('f-phone');
+  input.value = phone;
+  lookupCustomer(phone);
   showToast('Cliente cargado en recepción');
 }
 
@@ -729,7 +785,7 @@ async function addStockBatch(e) {
   document.getElementById('st-location').value = '';
   await loadInitialData();
   renderStockTable();
-  showToast(`Lote guardado en Supabase: ${name}`);
+  showToast(`Lote guardado: ${name}`);
 }
 
 async function consumeStockBox(id) {
@@ -804,17 +860,21 @@ async function promoteBeverage(id) {
   renderStockTable();
 }
 
-// ==================== SIMULADOR WHATSAPP (FLUJO COMPLETO + SUPABASE) ====================
-let waDraft = {
-  name: '',
-  phone: '',
-  pax: 4,
-  turno: 'Mediodía',
-  time: '14:30',
-  zone: 'La Casona',
-  status: 'Confirmada',
-  notes: 'Vía WhatsApp'
-};
+// ==================== SIMULADOR WHATSAPP (CON NOMBRE REAL Y LIMPIEZA) ====================
+let waDraft = null;
+
+function resetWaDraft() {
+  waDraft = {
+    name: '',
+    phone: '',
+    pax: 4,
+    turno: currentTurno,
+    time: currentTurno === 'Mediodía' ? '14:30' : '21:30',
+    zone: 'La Casona',
+    status: 'Confirmada',
+    notes: 'Vía WhatsApp'
+  };
+}
 
 function openWaSimulator() {
   document.getElementById('wa-modal').classList.remove('hidden');
@@ -822,6 +882,7 @@ function openWaSimulator() {
 }
 
 function closeWaSimulator() {
+  resetWaDraft();
   document.getElementById('wa-modal').classList.add('hidden');
 }
 
@@ -847,61 +908,54 @@ function setWaButtons(buttons) {
 }
 
 function resetWaChat() {
+  resetWaDraft();
   const persona = document.getElementById('wa-persona').value;
   document.getElementById('wa-chat-body').innerHTML = '';
 
-  if (persona === 'habitual') {
-    waDraft = {
-      name: 'Carlos Ruiz',
-      phone: '611222333',
-      pax: 6,
-      turno: 'Mediodía',
-      time: '14:30',
-      zone: 'La Casona',
-      status: 'Confirmada',
-      notes: 'Habitual · Vía WhatsApp'
-    };
+  if (persona === 'nuevo') {
+    waDraft.turno = 'Noche';
+    waDraft.time = '21:30';
+    addWaBubble('user', 'Hola, quiero reservar una mesa para esta noche.');
+    setTimeout(() => {
+      addWaBubble('bot', '¡Hola! Bienvenido a <strong>El Guerra</strong>. Para anotar la reserva, dime tu <strong>nombre y teléfono</strong>:');
+      document.getElementById('wa-buttons-area').innerHTML = `
+        <form onsubmit="waSubmitIdentity(event)" class="w-full flex gap-1.5">
+          <input type="text" id="wa-input-name" required placeholder="Tu nombre" class="flex-1 border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+          <input type="tel" id="wa-input-phone" required placeholder="Teléfono" class="w-28 border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs font-mono bg-white" />
+          <button type="submit" class="bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-lg text-xs">Enviar</button>
+        </form>
+      `;
+    }, 200);
+
+  } else if (persona === 'habitual') {
+    const habitual = customers[0] || { name: 'Carlos Ruiz', phone: '611222333', favZone: 'La Casona' };
+    waDraft.name = habitual.name;
+    waDraft.phone = habitual.phone;
+    waDraft.pax = 6;
+    waDraft.turno = 'Mediodía';
+    waDraft.time = '14:30';
+    waDraft.zone = habitual.favZone;
+    waDraft.notes = 'Habitual · Vía WhatsApp';
+
     addWaBubble('user', 'Hola, buenas! Quería reservar para hoy al mediodía, somos 6.');
     setTimeout(() => {
-      addWaBubble('bot', '¡Hola de nuevo, <strong>Carlos</strong>! Qué alegría verte por aquí. Tu salón habitual es <strong>La Casona</strong>. ¿Dónde prefieres sentarte hoy?');
+      addWaBubble('bot', `¡Hola de nuevo, <strong>${escapeHTML(waDraft.name)}</strong>! Tu salón habitual es <strong>${escapeHTML(waDraft.zone)}</strong>. ¿Dónde prefieres sentarte hoy?`);
       setWaButtons([
-        { label: 'La Casona (14:30)', action: "waSelectZone('La Casona')" },
+        { label: `${waDraft.zone} (14:30)`, action: `waSelectZone('${escapeHTML(waDraft.zone)}')` },
         { label: 'Cambiar a Terraza', action: "waSelectZone('Terraza')" }
       ]);
-    }, 250);
-
-  } else if (persona === 'nuevo') {
-    waDraft = {
-      name: 'Marta Gómez',
-      phone: '600998877',
-      pax: 4,
-      turno: 'Noche',
-      time: '21:30',
-      zone: 'La Casona',
-      status: 'Confirmada',
-      notes: 'Cliente nueva · Vía WhatsApp'
-    };
-    addWaBubble('user', 'Hola, quiero reservar mesa para esta noche.');
-    setTimeout(() => {
-      addWaBubble('bot', '¡Hola, <strong>Marta</strong>! Bienvenida a <strong>El Guerra</strong>. ¿Para cuántas personas sería la mesa?');
-      setWaButtons([
-        { label: '2 personas', action: 'waSelectPax(2)' },
-        { label: '4 personas', action: 'waSelectPax(4)' },
-        { label: '6 personas', action: 'waSelectPax(6)' }
-      ]);
-    }, 250);
+    }, 200);
 
   } else if (persona === 'grupo') {
-    waDraft = {
-      name: 'Peña Granada',
-      phone: '655443322',
-      pax: 16,
-      turno: 'Mediodía',
-      time: '14:30',
-      zone: 'Salón Andalucía',
-      status: 'Pendiente grupo',
-      notes: 'Grupo grande desde bot WA'
-    };
+    waDraft.name = 'Peña Granada';
+    waDraft.phone = '655443322';
+    waDraft.pax = 16;
+    waDraft.turno = 'Mediodía';
+    waDraft.time = '14:30';
+    waDraft.zone = 'Salón Andalucía';
+    waDraft.status = 'Pendiente grupo';
+    waDraft.notes = 'Grupo grande desde bot WA';
+
     addWaBubble('user', 'Buenas tardes, somos un grupo de 16 personas para comer hoy.');
     setTimeout(() => {
       addWaBubble('bot', 'Al ser un grupo de <strong>16 personas</strong>, preparamos un montaje especial sujeto a revisión del encargado. ¿Qué salón preferís?');
@@ -909,23 +963,37 @@ function resetWaChat() {
         { label: 'Salón Andalucía (14:30)', action: "waSelectZone('Salón Andalucía')" },
         { label: 'La Casona (14:30)', action: "waSelectZone('La Casona')" }
       ]);
-    }, 250);
+    }, 200);
 
   } else if (persona === 'anti_no_show') {
-    addWaBubble('bot', '📅 <strong>Recordatorio El Guerra:</strong> Hola, te recordamos tu reserva de hoy en nuestro restaurante. Para evitar mesas vacías, por favor confírmanos si asistís:');
-    setTimeout(() => {
-      setWaButtons([
-        { label: '✅ Sí, asistimos', action: 'waSimulateAntiNoShow(true)' },
-        { label: '❌ Cancelar mesa', action: 'waSimulateAntiNoShow(false)' }
-      ]);
-    }, 250);
+    addWaBubble('bot', '📅 <strong>Recordatorio El Guerra:</strong> Hola, te recordamos tu reserva de hoy. Para evitar mesas vacías, por favor confírmanos si asistís:');
+    setWaButtons([
+      { label: '✅ Sí, asistimos', action: 'waSimulateAntiNoShow(true)' },
+      { label: '❌ Cancelar mesa', action: 'waSimulateAntiNoShow(false)' }
+    ]);
 
   } else if (persona === 'aviso_lluvia') {
-    addWaBubble('bot', '🌧️ <strong>Aviso Meteorológico El Guerra:</strong> Hola, debido a la previsión de lluvia en Granada hemos cerrado las zonas exteriores y hemos trasladado tu mesa a <strong>Salón Andalucía (Interior)</strong> manteniendo tu misma hora. Responde si necesitas cualquier ajuste.');
+    addWaBubble('bot', '🌧️ <strong>Aviso Meteorológico El Guerra:</strong> Hola, debido a la lluvia en Granada hemos cerrado las zonas exteriores y trasladado tu mesa a <strong>Salón Andalucía (Interior)</strong> manteniendo tu hora.');
     setWaButtons([
       { label: '👍 Perfecto, gracias', action: "addWaBubble('user', 'Perfecto, gracias por avisar tan rápido!')" }
     ]);
   }
+}
+
+function waSubmitIdentity(e) {
+  e.preventDefault();
+  waDraft.name = document.getElementById('wa-input-name').value.trim();
+  waDraft.phone = document.getElementById('wa-input-phone').value.replace(/\s+/g, '');
+
+  addWaBubble('user', `Soy ${escapeHTML(waDraft.name)} (${escapeHTML(waDraft.phone)}).`);
+  setTimeout(() => {
+    addWaBubble('bot', `Encantado, <strong>${escapeHTML(waDraft.name)}</strong>. ¿Para cuántas personas sería la mesa?`);
+    setWaButtons([
+      { label: '2 personas', action: 'waSelectPax(2)' },
+      { label: '4 personas', action: 'waSelectPax(4)' },
+      { label: '6 personas', action: 'waSelectPax(6)' }
+    ]);
+  }, 200);
 }
 
 function waSelectPax(pax) {
@@ -938,7 +1006,7 @@ function waSelectPax(pax) {
       { label: '21:30', action: "waSelectTime('21:30')" },
       { label: '22:00', action: "waSelectTime('22:00')" }
     ]);
-  }, 250);
+  }, 200);
 }
 
 function waSelectTime(time) {
@@ -951,7 +1019,7 @@ function waSelectTime(time) {
       { label: 'Salón Andalucía', action: "waSelectZone('Salón Andalucía')" },
       { label: 'Terraza (Exterior)', action: "waSelectZone('Terraza')" }
     ]);
-  }, 250);
+  }, 200);
 }
 
 function waSelectZone(zone) {
@@ -972,9 +1040,9 @@ function waSelectZone(zone) {
 
     setWaButtons([
       { label: '✅ Añadir Reserva', action: 'waConfirmAndSaveDraft()', primary: true },
-      { label: '🔄 Empezar de nuevo', action: 'resetWaChat()', primary: false }
+      { label: '🔄 Nueva simulación', action: 'resetWaChat()', primary: false }
     ]);
-  }, 250);
+  }, 200);
 }
 
 async function waConfirmAndSaveDraft() {
@@ -996,20 +1064,32 @@ async function waConfirmAndSaveDraft() {
   });
 
   if (error) {
-    showToast('Error guardando reserva desde WhatsApp: ' + error.message, true);
+    showToast('Error guardando reserva WhatsApp: ' + error.message, true);
     return;
   }
 
-  setTurno(waDraft.turno);
+  const savedName = waDraft.name;
+  const savedTime = waDraft.time;
+  const savedZone = waDraft.zone;
+  const savedTurno = waDraft.turno;
+  const savedStatus = waDraft.status;
+
+  // Resetea el borrador de WhatsApp para que quede limpio para la siguiente
+  resetWaDraft();
+
+  setTurno(savedTurno);
   await loadInitialData();
   renderAll();
-  setWaButtons([]);
 
-  addWaBubble('bot', waDraft.status === 'Confirmada'
-    ? `✅ <strong>¡Reserva añadida y confirmada!</strong> Te esperamos a las <strong>${waDraft.time}</strong> en <strong>${waDraft.zone}</strong>.`
-    : `⏳ <strong>Solicitud añadida como Pendiente de Grupo.</strong> El encargado la revisará en sala.`);
+  addWaBubble('bot', savedStatus === 'Confirmada'
+    ? `✅ <strong>¡Reserva de ${escapeHTML(savedName)} añadida!</strong> Te esperamos a las <strong>${savedTime}</strong> en <strong>${escapeHTML(savedZone)}</strong>.`
+    : `⏳ <strong>Solicitud de ${escapeHTML(savedName)} añadida como Pendiente de Grupo.</strong>`);
 
-  showToast(`Reserva de ${waDraft.name} añadida desde WhatsApp`);
+  setWaButtons([
+    { label: '+ Generar otra reserva WA', action: 'resetWaChat()', primary: true }
+  ]);
+
+  showToast(`Reserva de ${savedName} añadida desde WhatsApp`);
 }
 
 async function waSimulateAntiNoShow(confirmed) {

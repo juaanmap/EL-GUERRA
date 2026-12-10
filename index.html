@@ -12,6 +12,31 @@
 </head>
 <body class="bg-stone-100 text-stone-800 font-sans antialiased">
 
+  <!-- ==================== PANTALLA DE ACCESO SEGURO (LOGIN) ==================== -->
+  <div id="auth-screen" class="fixed inset-0 bg-stone-900 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 border-t-4 border-brand-600 space-y-5">
+      <div class="text-center space-y-2">
+        <img src="img/logo.png" alt="El Guerra" class="h-16 w-auto mx-auto object-contain" />
+        <h1 class="font-bold text-lg text-stone-900">El Guerra · Acceso Sala y CRM</h1>
+        <p class="text-xs text-stone-500">Introduce tus credenciales de personal autorizado</p>
+      </div>
+      <form onsubmit="handleLogin(event)" class="space-y-3.5">
+        <div>
+          <label class="block text-xs font-semibold text-stone-700 mb-1">Correo electrónico</label>
+          <input type="email" id="login-email" required placeholder="recepcion@elguerra.es" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-700 mb-1">Contraseña</label>
+          <input type="password" id="login-password" required placeholder="••••••••" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+        <p id="login-error" class="hidden text-xs text-rose-600 font-semibold text-center"></p>
+        <button type="submit" id="login-btn" class="w-full bg-stone-900 hover:bg-stone-800 text-white font-bold py-2.5 rounded-lg text-sm shadow transition">
+          Entrar al Panel
+        </button>
+      </form>
+    </div>
+  </div>
+
   <!-- BARRA SUPERIOR DE NAVEGACIÓN -->
   <header class="no-print bg-white text-stone-800 border-b-4 border-brand-500 shadow-sm sticky top-0 z-30">
     <div class="max-w-7xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-3">
@@ -33,11 +58,12 @@
       </nav>
 
       <div class="flex items-center gap-2">
-        <button onclick="openWaSimulator()" class="flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow transition">
+        <button onclick="openWaSimulator()" class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow transition">
           <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
           WhatsApp en Vivo
         </button>
         <button onclick="preparePrint()" class="bg-stone-800 hover:bg-stone-700 text-white text-xs font-semibold px-3 py-2 rounded-lg transition">Imprimir A4</button>
+        <button onclick="handleLogout()" title="Cerrar sesión" class="bg-stone-100 hover:bg-rose-100 text-stone-700 hover:text-rose-800 border border-stone-300 text-xs font-semibold px-2.5 py-2 rounded-lg transition">Salir</button>
       </div>
     </div>
   </header>
@@ -48,7 +74,6 @@
     <!-- ==================== VISTA 1: SERVICIO & SALAS ==================== -->
     <section id="view-servicio" class="space-y-5">
 
-      <!-- Barra de control de Turno, Fecha, Resumen Cierre y Protocolo Lluvia -->
       <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-4 flex flex-wrap items-center justify-between gap-4">
         <div class="flex flex-wrap items-center gap-3">
           <div>
@@ -64,10 +89,8 @@
           </div>
         </div>
 
-        <!-- Resumen vivo de cierre de turno -->
         <div id="shift-summary-bar" class="flex flex-wrap items-center gap-2 text-xs"></div>
 
-        <!-- Control de Lluvia / Exterior -->
         <div class="flex flex-wrap items-center gap-2 bg-stone-50 border border-stone-200 px-3 py-2 rounded-xl">
           <span class="text-xs font-semibold text-stone-600">Clima:</span>
           <button id="btn-lluvia" onclick="handleRainToggle()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-100 text-sky-800 border border-sky-300 hover:bg-sky-200 transition">
@@ -76,10 +99,8 @@
         </div>
       </div>
 
-      <!-- Tarjetas de los 4 Salones -->
       <div id="zone-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
 
-      <!-- Curva de llegadas para Cocina y Barra -->
       <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-4">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
@@ -91,22 +112,13 @@
         <div id="arrival-timeline" class="grid grid-cols-4 sm:grid-cols-7 gap-2"></div>
       </div>
 
-      <!-- Cuerpo: Formulario Teléfono/Espera + Listado Unificado + Lista de Espera -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
 
         <!-- Entrada rápida por teléfono o lista de espera -->
         <div class="lg:col-span-4 bg-white rounded-xl shadow-sm border border-stone-200 p-4">
           <div class="flex items-center justify-between mb-3">
             <h2 class="font-bold text-stone-800 text-base">Nueva Reserva / Espera</h2>
-            <span class="text-[11px] bg-stone-100 text-stone-600 px-2 py-0.5 rounded font-medium">+ CRM Llamadas</span>
-          </div>
-
-          <div class="mb-3 p-2.5 bg-stone-50 rounded-lg border border-stone-200">
-            <p class="text-[11px] font-semibold text-stone-500 mb-1.5">Probar memoria de cliente habitual:</p>
-            <div class="flex flex-wrap gap-1.5">
-              <button type="button" onclick="fillTestPhone('611222333')" class="text-[11px] bg-white border border-stone-300 hover:border-brand-500 px-2 py-1 rounded font-mono">611 222 333 (Casona)</button>
-              <button type="button" onclick="fillTestPhone('644555666')" class="text-[11px] bg-white border border-stone-300 hover:border-brand-500 px-2 py-1 rounded font-mono">644 555 666 (Toneles)</button>
-            </div>
+            <button type="button" onclick="clearBookingForm()" class="text-[11px] text-stone-500 hover:text-stone-800 underline">Limpiar campos</button>
           </div>
 
           <form id="booking-form" onsubmit="addManualBooking(event)" class="space-y-3">
@@ -118,7 +130,7 @@
 
             <div>
               <label class="block text-xs font-semibold text-stone-700 mb-1">Nombre *</label>
-              <input type="text" id="f-name" maxlength="80" required placeholder="Nombre y apellido" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <input type="text" id="f-name" maxlength="80" required placeholder="Nombre y apellido" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-brand-500" />
             </div>
 
             <div class="grid grid-cols-2 gap-2.5">
@@ -157,7 +169,7 @@
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-              <button type="submit" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 px-3 rounded-lg text-xs shadow transition">
+              <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-3 rounded-lg text-xs shadow transition">
                 + Añadir Reserva
               </button>
               <button type="button" onclick="addFormToWaitlist()" class="w-full bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 font-semibold py-2.5 px-3 rounded-lg text-xs transition">
@@ -170,7 +182,6 @@
         <!-- Columna derecha: Reservas activas + Lista de espera -->
         <div class="lg:col-span-8 space-y-5">
 
-          <!-- Listado de reservas -->
           <div class="bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden">
             <div class="p-4 border-b border-stone-200 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
@@ -183,7 +194,7 @@
 
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div class="flex flex-wrap gap-1.5">
-                  <button onclick="setZoneFilter('TODAS')" id="filter-TODAS" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-brand-700 text-white">Todas</button>
+                  <button onclick="setZoneFilter('TODAS')" id="filter-TODAS" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-900 text-white">Todas</button>
                   <button onclick="setZoneFilter('La Casona')" id="filter-La Casona" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-100 text-stone-700">Casona</button>
                   <button onclick="setZoneFilter('Salón Andalucía')" id="filter-Salón Andalucía" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-100 text-stone-700">Andalucía</button>
                   <button onclick="setZoneFilter('Terraza')" id="filter-Terraza" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-100 text-stone-700">Terraza</button>
@@ -215,7 +226,6 @@
             </div>
           </div>
 
-          <!-- Lista de espera inteligente -->
           <div class="bg-white rounded-xl shadow-sm border border-amber-200 overflow-hidden">
             <div class="p-3.5 bg-amber-50/80 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2">
@@ -259,7 +269,6 @@
 
     <!-- ==================== VISTA 3: STOCK & CADUCIDADES BEBIDAS ==================== -->
     <section id="view-stock" class="hidden space-y-4">
-      <!-- Alta rápida de lotes nuevos -->
       <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-4">
         <h2 class="font-bold text-stone-800 text-sm mb-3">Registrar Nuevo Lote de Bebida</h2>
         <form onsubmit="addStockBatch(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
@@ -279,7 +288,7 @@
             <label class="block text-[11px] font-bold uppercase text-stone-500 mb-1">Fecha Caducidad *</label>
             <input type="date" id="st-expiry" required class="w-full border border-stone-300 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
           </div>
-          <button type="submit" class="w-full bg-brand-600 hover:bg-brand-500 text-white font-semibold py-2 px-3 rounded-lg text-xs shadow transition">
+          <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 px-3 rounded-lg text-xs shadow transition">
             + Añadir Lote
           </button>
         </form>
@@ -291,7 +300,7 @@
           <p class="text-xs text-stone-500">Descuenta cajas consumidas en barra y prioriza lotes próximos a vencer.</p>
         </div>
         <div class="flex gap-2">
-          <button onclick="filterStock('TODOS')" id="st-TODOS" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-brand-700 text-white">Todos los lotes</button>
+          <button onclick="filterStock('TODOS')" id="st-TODOS" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-stone-900 text-white">Todos los lotes</button>
           <button onclick="filterStock('ALERTA')" id="st-ALERTA" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-100 text-rose-800">Próximos a caducar</button>
         </div>
       </div>
@@ -320,32 +329,32 @@
     <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-stone-300">
       <div class="bg-[#075E54] text-white px-4 py-3 flex items-center justify-between">
         <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-full bg-brand-400 text-stone-950 font-black flex items-center justify-center text-sm">EG</div>
+          <div class="w-9 h-9 rounded-full bg-emerald-400 text-stone-950 font-black flex items-center justify-center text-sm">EG</div>
           <div>
             <p class="font-bold text-sm leading-tight">El Guerra · Reservas</p>
-            <p class="text-[11px] text-brand-200">API Oficial WhatsApp Business · En línea</p>
+            <p class="text-[11px] text-emerald-200">API Oficial WhatsApp Business · En línea</p>
           </div>
         </div>
         <button onclick="closeWaSimulator()" class="text-white/80 hover:text-white text-lg font-bold px-2">&times;</button>
       </div>
 
       <div class="bg-stone-100 px-3 py-2 border-b border-stone-200 flex items-center justify-between gap-2 text-xs">
-        <span class="font-semibold text-stone-600">Simular como:</span>
+        <span class="font-semibold text-stone-600">Simular flujo:</span>
         <select id="wa-persona" onchange="resetWaChat()" class="border border-slate-300 rounded px-2 py-1 bg-white font-medium">
-          <option value="habitual">1. Habitual (Memoria CRM)</option>
-          <option value="nuevo">2. Cliente Nuevo (Paso a paso)</option>
+          <option value="nuevo">1. Cliente Nuevo (Pide nombre + datos)</option>
+          <option value="habitual">2. Habitual (Memoria CRM)</option>
           <option value="grupo">3. Grupo Grande (16 pax)</option>
           <option value="anti_no_show">4. Mensaje Anti-Plantón</option>
           <option value="aviso_lluvia">5. Aviso Lluvia / Reubicación</option>
         </select>
       </div>
 
-      <div id="wa-chat-body" class="p-4 h-80 overflow-y-auto space-y-2.5 bg-[#ECE5DD] text-sm"></div>
+      <div id="wa-chat-body" class="p-4 h-72 overflow-y-auto space-y-2.5 bg-[#ECE5DD] text-sm"></div>
       <div id="wa-buttons-area" class="p-3 bg-stone-50 border-t border-stone-200 flex flex-wrap gap-1.5 justify-center"></div>
     </div>
   </div>
 
-  <!-- ==================== MODAL 2: PROTOCOLO LLUVIA / REUBICACIÓN ==================== -->
+  <!-- ==================== MODAL 2: PROTOCOLO LLUVIA ==================== -->
   <div id="rain-modal" class="no-print hidden fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-stone-300">
       <div class="bg-sky-800 text-white px-5 py-3.5 flex items-center justify-between">
@@ -360,16 +369,16 @@
         <div class="flex flex-wrap justify-end gap-2 pt-2">
           <button onclick="closeRainModal()" class="px-3.5 py-2 rounded-lg text-xs font-semibold text-stone-600 hover:bg-stone-100">Cancelar</button>
           <button onclick="relocateAllTo('La Casona')" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-stone-800 hover:bg-stone-700 text-white">Mover todas a La Casona</button>
-          <button onclick="relocateAllTo('Salón Andalucía')" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-brand-600 hover:bg-brand-500 text-white">Mover a Salón Andalucía + Avisar WA</button>
+          <button onclick="relocateAllTo('Salón Andalucía')" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Mover a Salón Andalucía + Avisar WA</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ==================== MODAL 3: EDICIÓN RÁPIDA DE RESERVA ==================== -->
+  <!-- ==================== MODAL 3: EDICIÓN RÁPIDA ==================== -->
   <div id="edit-modal" class="no-print hidden fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-stone-300">
-      <div class="bg-brand-700 text-white px-5 py-3.5 flex items-center justify-between">
+      <div class="bg-stone-900 text-white px-5 py-3.5 flex items-center justify-between">
         <h3 class="font-bold text-base">Editar Reserva</h3>
         <button onclick="closeEditModal()" class="text-white/80 hover:text-white text-lg font-bold">&times;</button>
       </div>
@@ -404,7 +413,7 @@
         </div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" onclick="closeEditModal()" class="px-4 py-2 rounded-lg text-xs font-semibold text-stone-600 hover:bg-stone-100">Cancelar</button>
-          <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-brand-600 hover:bg-brand-500 text-white">Guardar Cambios</button>
+          <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Guardar Cambios</button>
         </div>
       </form>
     </div>
@@ -429,7 +438,7 @@
   </section>
 
   <!-- TOAST -->
-  <div id="toast" class="no-print fixed bottom-4 right-4 bg-brand-700 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-xl opacity-0 pointer-events-none transition-opacity duration-300 z-50"></div>
+  <div id="toast" class="no-print fixed bottom-4 right-4 bg-stone-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-xl opacity-0 pointer-events-none transition-opacity duration-300 z-50"></div>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="js/app.js"></script>
