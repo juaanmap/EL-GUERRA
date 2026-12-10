@@ -24,6 +24,7 @@ let currentZoneFilter = 'TODAS';
 let stockFilterMode = 'TODOS';
 let currentUserRole = 'sala';
 let currentUserEmail = '';
+let realtimeChannel = null;
 
 // ==================== AUTENTICACIÓN SEGURA ====================
 document.addEventListener('DOMContentLoaded', async () => {
@@ -31,7 +32,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   const dateInput = document.getElementById('service-date');
   if (dateInput) {
-    dateInput.value = new Date().toISOString().split('T')[0];
+    dateInput.value = getLocalDateString();
     dateInput.addEventListener('change', async () => {
       cancelledCount = 0;
       await loadInitialData();
@@ -39,10 +40,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
-  const futureDate = new Date();
-  futureDate.setDate(futureDate.getDate() + 30);
   const stExpiry = document.getElementById('st-expiry');
-  if (stExpiry) stExpiry.value = futureDate.toISOString().split('T')[0];
+  if (stExpiry) stExpiry.value = getLocalDateString(30);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      closeWaSimulator();
+      closeRainModal();
+      closeEditModal();
+    }
+  });
 
   const { data: { session } } = await db.auth.getSession();
   if (session) {
@@ -76,6 +83,19 @@ async function handleLogin(e) {
 }
 
 async function handleLogout() {
+  if (realtimeChannel) {
+    await db.removeChannel(realtimeChannel);
+    realtimeChannel = null;
+  }
+
+  customers = [];
+  bookings = [];
+  stockItems = [];
+  waitlist = [];
+  cancelledCount = 0;
+  currentUserRole = 'sala';
+  currentUserEmail = '';
+
   await db.auth.signOut();
   document.getElementById('auth-screen').classList.remove('hidden');
   document.getElementById('force-password-modal').classList.add('hidden');
@@ -216,7 +236,7 @@ async function loadInitialData() {
   bookings = (resReservas.data || []).map(r => ({
     id: r.id,
     turno: r.turno,
-    time: r.hora,
+    time: normalizeTime(r.hora),
     name: r.nombre || 'Cliente sin nombre',
     phone: r.telefono || '',
     pax: r.personas,
@@ -230,7 +250,7 @@ async function loadInitialData() {
   waitlist = (resEspera.data || []).map(w => ({
     id: w.id,
     turno: w.turno,
-    time: w.hora,
+    time: normalizeTime(w.hora),
     name: w.nombre || 'Cliente sin nombre',
     phone: w.telefono || '',
     pax: w.personas,
@@ -251,19 +271,56 @@ async function loadInitialData() {
 }
 
 function subscribeRealtime() {
-  db.channel('reservas-realtime')
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'reservas' }, async () => {
-      await loadInitialData();
-      renderAll();
-    })
+  if (realtimeChannel) {
+    db.removeChannel(realtimeChannel);
+    realtimeChannel = null;
+  }
+
+  realtimeChannel = db
+    .channel(`reservas-${TENANT_ID}`)
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'reservas',
+        filter: `tenant_id=eq.${TENANT_ID}`
+      },
+      async () => {
+        await loadInitialData();
+        renderAll();
+      }
+    )
     .subscribe();
 }
 
+function getLocalDateString(offsetDays = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function normalizeTime(timeStr) {
+  return String(timeStr || '').trim().slice(0, 5);
+}
+
 function calculateDaysLeft(expiryStr) {
+  if (!expiryStr) return 0;
+  const cleanDate = String(expiryStr).slice(0, 10);
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const exp = new Date(expiryStr);
+  const exp = new Date(`${cleanDate}T00:00:00`);
+  if (Number.isNaN(exp.getTime())) return 0;
   return Math.max(0, Math.ceil((exp - today) / (1000 * 60 * 60 * 24)));
+}
+
+function sanitizeCSVCell(value) {
+  const str = String(value ?? '');
+  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  return `"${safe.replace(/"/g, '""')}"`;
 }
 
 function escapeHTML(str) {
@@ -436,7 +493,9 @@ function renderTimeline() {
   let peakSlot = '—';
 
   const slotData = slots.map(s => {
-    const pax = turnoBookings.filter(b => b.time === s).reduce((acc, b) => acc + b.pax, 0);
+    const pax = turnoBookings
+      .filter(b => normalizeTime(b.time) === s)
+      .reduce((acc, b) => acc + b.pax, 0);
     if (pax > maxPax) {
       maxPax = pax;
       peakSlot = s;
@@ -1385,12 +1444,13 @@ async function saveZoneCapacity(zoneId, zoneName) {
 }
 
 function downloadCSV(filename, rows) {
-  const csvContent = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
+  const csvContent = '\uFEFF' + rows.map(r => r.map(v => sanitizeCSVCell(v)).join(';')).join('\n');
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
   link.download = filename;
   link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 }
 
 function exportClientesCSV() {
@@ -1402,7 +1462,7 @@ function exportClientesCSV() {
     ['Nombre', 'Teléfono', 'Visitas', 'Salón Favorito', 'Notas'],
     ...customers.map(c => [c.name, c.phone, c.visits, c.favZone, c.notes])
   ];
-  downloadCSV(`clientes_el_guerra_${new Date().toISOString().split('T')[0]}.csv`, rows);
+  downloadCSV(`clientes_el_guerra_${getLocalDateString()}.csv`, rows);
   showToast('Fichero de clientes descargado');
 }
 
