@@ -17,7 +17,6 @@ let customers = [];
 let bookings = [];
 let stockItems = [];
 let waitlist = [];
-let cancelledCount = 0;
 
 let currentTurno = 'Mediodía';
 let currentZoneFilter = 'TODAS';
@@ -34,7 +33,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (dateInput) {
     dateInput.value = getLocalDateString();
     dateInput.addEventListener('change', async () => {
-      cancelledCount = 0;
       await loadInitialData();
       renderAll();
     });
@@ -51,11 +49,38 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   });
 
+  db.auth.onAuthStateChange((event) => {
+    if (event === 'SIGNED_OUT') {
+      clearLocalSessionState();
+    }
+  });
+
   const { data: { session } } = await db.auth.getSession();
   if (session) {
     await unlockApp();
   }
 });
+
+async function clearLocalSessionState() {
+  if (realtimeChannel) {
+    await db.removeChannel(realtimeChannel);
+    realtimeChannel = null;
+  }
+
+  customers = [];
+  bookings = [];
+  stockItems = [];
+  waitlist = [];
+  currentUserRole = 'sala';
+  currentUserEmail = '';
+
+  const authScreen = document.getElementById('auth-screen');
+  const forceModal = document.getElementById('force-password-modal');
+  const passInput = document.getElementById('login-password');
+  if (authScreen) authScreen.classList.remove('hidden');
+  if (forceModal) forceModal.classList.add('hidden');
+  if (passInput) passInput.value = '';
+}
 
 async function handleLogin(e) {
   e.preventDefault();
@@ -83,23 +108,8 @@ async function handleLogin(e) {
 }
 
 async function handleLogout() {
-  if (realtimeChannel) {
-    await db.removeChannel(realtimeChannel);
-    realtimeChannel = null;
-  }
-
-  customers = [];
-  bookings = [];
-  stockItems = [];
-  waitlist = [];
-  cancelledCount = 0;
-  currentUserRole = 'sala';
-  currentUserEmail = '';
-
+  await clearLocalSessionState();
   await db.auth.signOut();
-  document.getElementById('auth-screen').classList.remove('hidden');
-  document.getElementById('force-password-modal').classList.add('hidden');
-  document.getElementById('login-password').value = '';
 }
 
 async function unlockApp() {
@@ -108,11 +118,15 @@ async function unlockApp() {
 
   currentUserEmail = user.email || '';
 
-  const { data: perfil } = await db
+  const { data: perfil, error } = await db
     .from('perfiles')
     .select('rol, debe_cambiar_password')
     .eq('id', user.id)
     .maybeSingle();
+
+  if (error) {
+    showToast('Error cargando perfil: ' + error.message, true);
+  }
 
   currentUserRole = perfil?.rol || 'sala';
   document.getElementById('auth-screen').classList.add('hidden');
@@ -209,8 +223,15 @@ async function loadInitialData() {
     db.from('bebidas').select('*').eq('tenant_id', TENANT_ID).order('caducidad', { ascending: true })
   ]);
 
-  if (resZonas.error) {
-    showToast('Error cargando datos: ' + resZonas.error.message, true);
+  const firstError =
+    resZonas.error ||
+    resClientes.error ||
+    resReservas.error ||
+    resEspera.error ||
+    resBebidas.error;
+
+  if (firstError) {
+    showToast('Error cargando datos: ' + firstError.message, true);
     return;
   }
 
@@ -294,6 +315,7 @@ function subscribeRealtime() {
     .subscribe();
 }
 
+// ==================== HELPERS DE FECHA, VALIDACIÓN Y SEGURIDAD ====================
 function getLocalDateString(offsetDays = 0) {
   const d = new Date();
   d.setDate(d.getDate() + offsetDays);
@@ -305,6 +327,10 @@ function getLocalDateString(offsetDays = 0) {
 
 function normalizeTime(timeStr) {
   return String(timeStr || '').trim().slice(0, 5);
+}
+
+function isValidPhone(phone) {
+  return /^\+?\d{9,15}$/.test(String(phone || '').replace(/\s+/g, ''));
 }
 
 function calculateDaysLeft(expiryStr) {
@@ -393,7 +419,10 @@ function switchTab(tab) {
 
 // ==================== RESUMEN DE CIERRE DE TURNO ====================
 function renderShiftSummary() {
-  const turnoList = bookings.filter(b => b.turno === currentTurno);
+  const allTurno = bookings.filter(b => b.turno === currentTurno);
+  const turnoList = allTurno.filter(b => b.status !== 'Cancelada');
+  const cancelledTurno = allTurno.filter(b => b.status === 'Cancelada').length;
+
   const totalPax = turnoList.reduce((sum, b) => sum + b.pax, 0);
   const waCount = turnoList.filter(b => b.origin === 'WhatsApp').length;
   const telCount = turnoList.filter(b => b.origin === 'Teléfono').length;
@@ -410,7 +439,7 @@ function renderShiftSummary() {
     <div class="bg-sky-50 border border-sky-200 px-3 py-1.5 rounded-lg text-sky-900">
       <span>Reconfirmadas: <strong>${confirmedAntiNoShow}/${turnoList.length}</strong></span>
     </div>
-    ${cancelledCount > 0 ? `<div class="bg-rose-50 border border-rose-200 px-2.5 py-1.5 rounded-lg text-rose-800">Canceladas: <strong>${cancelledCount}</strong></div>` : ''}
+    ${cancelledTurno > 0 ? `<div class="bg-rose-50 border border-rose-200 px-2.5 py-1.5 rounded-lg text-rose-800">Canceladas: <strong>${cancelledTurno}</strong></div>` : ''}
   `;
 }
 
@@ -441,10 +470,24 @@ function setZoneFilter(zone) {
 async function toggleZoneActive(zoneName) {
   const z = ZONES_CONFIG.find(item => item.name === zoneName);
   if (!z) return;
-  z.active = !z.active;
+
+  const newState = !z.active;
+  z.active = newState;
   renderZones();
 
-  await db.from('zonas').update({ activa: z.active }).eq('tenant_id', TENANT_ID).eq('nombre', zoneName);
+  const { error } = await db
+    .from('zonas')
+    .update({ activa: newState })
+    .eq('tenant_id', TENANT_ID)
+    .eq('nombre', zoneName);
+
+  if (error) {
+    z.active = !newState;
+    renderZones();
+    showToast('Sin permisos o error al cambiar salón: ' + error.message, true);
+    return;
+  }
+
   showToast(`${zoneName}: ${z.active ? 'Abierta en WhatsApp' : 'Cerrada en WhatsApp'}`);
 }
 
@@ -454,7 +497,7 @@ function renderZones() {
 
   ZONES_CONFIG.forEach(z => {
     const pax = bookings
-      .filter(b => b.turno === currentTurno && b.zone === z.name)
+      .filter(b => b.turno === currentTurno && b.zone === z.name && b.status !== 'Cancelada')
       .reduce((sum, b) => sum + b.pax, 0);
 
     const over = pax > z.capacity;
@@ -488,7 +531,7 @@ function renderTimeline() {
     ? ['13:30', '13:45', '14:00', '14:15', '14:30', '15:00', '15:30']
     : ['20:30', '21:00', '21:15', '21:30', '21:45', '22:00', '22:30'];
 
-  const turnoBookings = bookings.filter(b => b.turno === currentTurno);
+  const turnoBookings = bookings.filter(b => b.turno === currentTurno && b.status !== 'Cancelada');
   let maxPax = 0;
   let peakSlot = '—';
 
@@ -523,6 +566,15 @@ function renderBookings() {
   const statusFilter = document.getElementById('status-filter')?.value || 'TODOS';
 
   let list = bookings.filter(b => b.turno === currentTurno);
+
+  if (statusFilter === 'CANCELADA') {
+    list = list.filter(b => b.status === 'Cancelada');
+  } else {
+    list = list.filter(b => b.status !== 'Cancelada');
+    if (statusFilter === 'PENDIENTE') list = list.filter(b => b.status === 'Pendiente grupo');
+    else if (statusFilter === 'ANTI_NO_SHOW') list = list.filter(b => b.waConfirmed);
+  }
+
   if (currentZoneFilter !== 'TODAS') list = list.filter(b => b.zone === currentZoneFilter);
   if (query) {
     list = list.filter(b =>
@@ -531,48 +583,57 @@ function renderBookings() {
       (b.notes && b.notes.toLowerCase().includes(query))
     );
   }
-  if (statusFilter === 'PENDIENTE') list = list.filter(b => b.status === 'Pendiente grupo');
-  else if (statusFilter === 'ANTI_NO_SHOW') list = list.filter(b => b.waConfirmed);
 
   list.sort((a, b) => a.time.localeCompare(b.time));
 
   if (list.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-stone-400 text-sm">No hay reservas registradas en este turno.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-stone-400 text-sm">No hay reservas registradas con este filtro.</td></tr>';
     return;
   }
 
   tbody.innerHTML = list.map(b => {
     const isPending = b.status === 'Pendiente grupo';
+    const isCancelled = b.status === 'Cancelada';
+    const statusBadgeClass = isCancelled
+      ? 'bg-rose-100 text-rose-800'
+      : isPending
+      ? 'bg-amber-200 text-amber-900'
+      : 'bg-emerald-100 text-emerald-800';
+
     return `
-      <tr class="${isPending ? 'bg-amber-50/70' : 'hover:bg-stone-50'}">
+      <tr class="${isCancelled ? 'bg-rose-50/40 opacity-75' : isPending ? 'bg-amber-50/70' : 'hover:bg-stone-50'}">
         <td class="py-2.5 px-3 font-mono font-bold text-stone-800">${escapeHTML(b.time)}</td>
         <td class="py-2.5 px-3">
-          <div class="font-bold text-stone-900 text-sm">${escapeHTML(b.name)}</div>
+          <div class="font-bold text-stone-900 text-sm ${isCancelled ? 'line-through' : ''}">${escapeHTML(b.name)}</div>
           <div class="text-xs text-stone-500 font-mono">${escapeHTML(b.phone)} ${b.notes ? `· <span class="text-stone-700 font-sans">${escapeHTML(b.notes)}</span>` : ''}</div>
         </td>
         <td class="py-2.5 px-3 text-center">
           <span class="inline-block font-bold px-2 py-0.5 rounded bg-stone-100 text-stone-800">${b.pax}</span>
         </td>
         <td class="py-2.5 px-3">
-          <select onchange="moveBookingZone(${b.id}, this.value)" class="border border-stone-300 rounded-md px-2 py-1 text-xs font-medium bg-white">
+          <select ${isCancelled ? 'disabled' : ''} onchange="moveBookingZone(${b.id}, this.value)" class="border border-stone-300 rounded-md px-2 py-1 text-xs font-medium bg-white">
             ${ZONES_CONFIG.map(z => `<option value="${escapeHTML(z.name)}" ${b.zone === z.name ? 'selected' : ''}>${escapeHTML(z.name)}</option>`).join('')}
           </select>
         </td>
         <td class="py-2.5 px-3">
           <div class="flex flex-wrap items-center gap-1">
-            <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${isPending ? 'bg-amber-200 text-amber-900' : 'bg-emerald-100 text-emerald-800'}">
+            <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${statusBadgeClass}">
               ${escapeHTML(b.status)}
             </span>
-            ${b.waConfirmed
-              ? '<span class="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">✓ Asiste</span>'
-              : `<button type="button" onclick="sendAntiNoShowWa(${b.id})" class="text-[10px] font-semibold px-1.5 py-0.5 rounded border border-stone-300 hover:border-sky-500 hover:text-sky-700 bg-white">Pedir Conf. WA</button>`}
+            ${!isCancelled
+              ? (b.waConfirmed
+                  ? '<span class="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">✓ Asiste</span>'
+                  : `<button type="button" onclick="sendAntiNoShowWa(${b.id})" class="text-[10px] font-semibold px-1.5 py-0.5 rounded border border-stone-300 hover:border-sky-500 hover:text-sky-700 bg-white">Pedir Conf. WA</button>`)
+              : ''}
           </div>
           <span class="block text-[10px] text-stone-400 mt-0.5">Vía ${escapeHTML(b.origin)}</span>
         </td>
         <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
-          ${isPending ? `<button type="button" onclick="confirmGroup(${b.id})" class="bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-semibold px-2 py-1 rounded">Aprobar</button>` : ''}
-          <button type="button" onclick="openEditModal(${b.id})" class="text-stone-600 hover:text-stone-900 bg-stone-100 hover:bg-stone-200 text-xs font-semibold px-2 py-1 rounded">Editar</button>
-          <button type="button" onclick="deleteBooking(${b.id})" class="text-stone-400 hover:text-rose-600 text-xs font-bold px-1.5 py-1">✕</button>
+          ${isCancelled
+            ? `<button type="button" onclick="restoreBooking(${b.id})" class="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold px-2 py-1 rounded">Reactivar</button>`
+            : `${isPending ? `<button type="button" onclick="confirmGroup(${b.id})" class="bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-semibold px-2 py-1 rounded">Aprobar</button>` : ''}
+               <button type="button" onclick="openEditModal(${b.id})" class="text-stone-600 hover:text-stone-900 bg-stone-100 hover:bg-stone-200 text-xs font-semibold px-2 py-1 rounded">Editar</button>
+               <button type="button" onclick="deleteBooking(${b.id})" title="Cancelar reserva" class="text-stone-400 hover:text-rose-600 text-xs font-bold px-1.5 py-1">✕</button>`}
         </td>
       </tr>
     `;
@@ -580,21 +641,35 @@ function renderBookings() {
 }
 
 async function sendAntiNoShowWa(id) {
-  await db.from('reservas').update({ confirmada_wa: true }).eq('id', id);
+  const { error } = await db.from('reservas').update({ confirmada_wa: true }).eq('id', id);
+  if (error) {
+    showToast('Error al reconfirmar: ' + error.message, true);
+    return;
+  }
   await loadInitialData();
   renderAll();
   showToast('Reserva marcada como reconfirmada');
 }
 
 async function moveBookingZone(id, newZone) {
-  await db.from('reservas').update({ zona: newZone }).eq('id', id);
+  const { error } = await db.from('reservas').update({ zona: newZone }).eq('id', id);
+  if (error) {
+    showToast('Error moviendo reserva: ' + error.message, true);
+    await loadInitialData();
+    renderAll();
+    return;
+  }
   await loadInitialData();
   renderAll();
   showToast(`Reserva movida a ${newZone}`);
 }
 
 async function confirmGroup(id) {
-  await db.from('reservas').update({ estado: 'Confirmada' }).eq('id', id);
+  const { error } = await db.from('reservas').update({ estado: 'Confirmada' }).eq('id', id);
+  if (error) {
+    showToast('Error confirmando grupo: ' + error.message, true);
+    return;
+  }
   await loadInitialData();
   renderAll();
   showToast('Grupo confirmado');
@@ -602,8 +677,16 @@ async function confirmGroup(id) {
 
 async function deleteBooking(id) {
   const removed = bookings.find(item => item.id === id);
-  await db.from('reservas').delete().eq('id', id);
-  cancelledCount += 1;
+  const { error } = await db
+    .from('reservas')
+    .update({ estado: 'Cancelada' })
+    .eq('id', id);
+
+  if (error) {
+    showToast('Error al cancelar reserva: ' + error.message, true);
+    return;
+  }
+
   await loadInitialData();
   renderAll();
 
@@ -614,7 +697,23 @@ async function deleteBooking(id) {
       return;
     }
   }
-  showToast('Reserva eliminada');
+  showToast('Reserva marcada como cancelada');
+}
+
+async function restoreBooking(id) {
+  const { error } = await db
+    .from('reservas')
+    .update({ estado: 'Confirmada' })
+    .eq('id', id);
+
+  if (error) {
+    showToast('Error al reactivar reserva: ' + error.message, true);
+    return;
+  }
+
+  await loadInitialData();
+  renderAll();
+  showToast('Reserva reactivada');
 }
 
 // ==================== EDICIÓN RÁPIDA ====================
@@ -637,13 +736,18 @@ function closeEditModal() {
 async function saveEditedBooking(e) {
   e.preventDefault();
   const id = parseInt(document.getElementById('edit-id').value, 10);
-  await db.from('reservas').update({
+  const { error } = await db.from('reservas').update({
     nombre: document.getElementById('edit-name').value.trim(),
     hora: document.getElementById('edit-time').value,
     personas: parseInt(document.getElementById('edit-pax').value, 10),
     zona: document.getElementById('edit-zone').value,
     notas: document.getElementById('edit-notes').value.trim()
   }).eq('id', id);
+
+  if (error) {
+    showToast('Error actualizando reserva: ' + error.message, true);
+    return;
+  }
 
   closeEditModal();
   await loadInitialData();
@@ -663,6 +767,11 @@ async function addFormToWaitlist() {
 
   if (!phone || !name) {
     showToast('Rellena teléfono y nombre para añadir a lista de espera', true);
+    return;
+  }
+
+  if (!isValidPhone(phone)) {
+    showToast('Introduce un teléfono válido (9 a 15 dígitos)', true);
     return;
   }
 
@@ -723,7 +832,7 @@ async function promoteWaitlist(id) {
   if (!item) return;
   const fecha = document.getElementById('service-date').value;
 
-  await db.from('reservas').insert({
+  const { error: insertError } = await db.from('reservas').insert({
     tenant_id: TENANT_ID,
     fecha,
     turno: item.turno,
@@ -738,14 +847,27 @@ async function promoteWaitlist(id) {
     notas: item.notes ? `${item.notes} · Desde espera` : 'Desde lista de espera'
   });
 
-  await db.from('lista_espera').delete().eq('id', id);
+  if (insertError) {
+    showToast('Error asignando mesa: ' + insertError.message, true);
+    return;
+  }
+
+  const { error: deleteError } = await db.from('lista_espera').delete().eq('id', id);
+  if (deleteError) {
+    showToast('Mesa creada, pero no se quitó de espera: ' + deleteError.message, true);
+  }
+
   await loadInitialData();
   renderAll();
   showToast(`Mesa asignada a ${item.name}`);
 }
 
 async function removeWaitlist(id) {
-  await db.from('lista_espera').delete().eq('id', id);
+  const { error } = await db.from('lista_espera').delete().eq('id', id);
+  if (error) {
+    showToast('Error quitando de lista de espera: ' + error.message, true);
+    return;
+  }
   await loadInitialData();
   renderAll();
 }
@@ -791,6 +913,11 @@ async function addManualBooking(e) {
 
   if (!phone || !name) {
     showToast('Debes escribir teléfono y nombre del cliente', true);
+    return;
+  }
+
+  if (!isValidPhone(phone)) {
+    showToast('Introduce un teléfono válido (9 a 15 dígitos)', true);
     return;
   }
 
@@ -845,13 +972,25 @@ async function handleRainToggle() {
 
   if (anyActive) {
     for (const z of exteriorZones) {
-      await db.from('zonas').update({ activa: false }).eq('tenant_id', TENANT_ID).eq('nombre', z.name);
+      const { error } = await db
+        .from('zonas')
+        .update({ activa: false })
+        .eq('tenant_id', TENANT_ID)
+        .eq('nombre', z.name);
+
+      if (error) {
+        showToast('Error cerrando exterior: ' + error.message, true);
+        return;
+      }
     }
     await loadInitialData();
     renderZones();
 
     const affected = bookings.filter(
-      b => b.turno === currentTurno && (b.zone === 'Terraza' || b.zone === 'Los Toneles')
+      b =>
+        b.turno === currentTurno &&
+        b.status !== 'Cancelada' &&
+        (b.zone === 'Terraza' || b.zone === 'Los Toneles')
     );
 
     if (affected.length > 0) {
@@ -868,7 +1007,16 @@ async function handleRainToggle() {
     }
   } else {
     for (const z of exteriorZones) {
-      await db.from('zonas').update({ activa: true }).eq('tenant_id', TENANT_ID).eq('nombre', z.name);
+      const { error } = await db
+        .from('zonas')
+        .update({ activa: true })
+        .eq('tenant_id', TENANT_ID)
+        .eq('nombre', z.name);
+
+      if (error) {
+        showToast('Error reactivando exterior: ' + error.message, true);
+        return;
+      }
     }
     await loadInitialData();
     renderZones();
@@ -882,14 +1030,22 @@ function closeRainModal() {
 
 async function relocateAllTo(targetZone) {
   const affected = bookings.filter(
-    b => b.turno === currentTurno && (b.zone === 'Terraza' || b.zone === 'Los Toneles')
+    b =>
+      b.turno === currentTurno &&
+      b.status !== 'Cancelada' &&
+      (b.zone === 'Terraza' || b.zone === 'Los Toneles')
   );
 
   for (const b of affected) {
-    await db.from('reservas').update({
+    const { error } = await db.from('reservas').update({
       zona: targetZone,
       notas: b.notes ? `${b.notes} · Reubicado lluvia` : 'Reubicado lluvia'
     }).eq('id', b.id);
+
+    if (error) {
+      showToast('Error reubicando reservas: ' + error.message, true);
+      return;
+    }
   }
 
   closeRainModal();
@@ -963,11 +1119,15 @@ async function consumeStockBox(id) {
   const item = stockItems.find(i => i.id === id);
   if (!item) return;
 
-  if (item.boxesCount > 1) {
-    await db.from('bebidas').update({ cajas: item.boxesCount - 1 }).eq('id', id);
-  } else {
-    await db.from('bebidas').delete().eq('id', id);
+  const { error } = item.boxesCount > 1
+    ? await db.from('bebidas').update({ cajas: item.boxesCount - 1 }).eq('id', id)
+    : await db.from('bebidas').delete().eq('id', id);
+
+  if (error) {
+    showToast('Error actualizando stock: ' + error.message, true);
+    return;
   }
+
   await loadInitialData();
   renderStockTable();
   showToast('Stock actualizado');
@@ -1026,7 +1186,17 @@ function renderStockTable() {
 async function promoteBeverage(id) {
   const item = stockItems.find(i => i.id === id);
   if (!item) return;
-  await db.from('bebidas').update({ prioridad_barra: !item.promoted }).eq('id', id);
+
+  const { error } = await db
+    .from('bebidas')
+    .update({ prioridad_barra: !item.promoted })
+    .eq('id', id);
+
+  if (error) {
+    showToast('Error actualizando prioridad: ' + error.message, true);
+    return;
+  }
+
   await loadInitialData();
   renderStockTable();
 }
@@ -1154,8 +1324,16 @@ function resetWaChat() {
 
 function waSubmitIdentity(e) {
   e.preventDefault();
-  waDraft.name = document.getElementById('wa-input-name').value.trim();
-  waDraft.phone = document.getElementById('wa-input-phone').value.replace(/\s+/g, '');
+  const name = document.getElementById('wa-input-name').value.trim();
+  const phone = document.getElementById('wa-input-phone').value.replace(/\s+/g, '');
+
+  if (!isValidPhone(phone)) {
+    showToast('Introduce un teléfono válido (9 a 15 dígitos)', true);
+    return;
+  }
+
+  waDraft.name = name;
+  waDraft.phone = phone;
 
   addWaBubble('user', `Soy ${escapeHTML(waDraft.name)} (${escapeHTML(waDraft.phone)}).`);
   setTimeout(() => {
@@ -1283,7 +1461,7 @@ function preparePrint() {
   document.getElementById('print-date').textContent = document.getElementById('service-date').value;
   document.getElementById('print-turno').textContent = currentTurno;
 
-  const turnoList = bookings.filter(b => b.turno === currentTurno);
+  const turnoList = bookings.filter(b => b.turno === currentTurno && b.status !== 'Cancelada');
   const totalPax = turnoList.reduce((acc, b) => acc + b.pax, 0);
   document.getElementById('print-total-pax').textContent = totalPax;
 
