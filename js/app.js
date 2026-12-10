@@ -1,4 +1,3 @@
-
 // ==================== CONEXIÓN SUPABASE ====================
 const SUPABASE_URL = 'https://nhyssrhgrhedwcqptdac.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5oeXNzcmhncmhlZHdjcXB0ZGFjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MzU5NjUsImV4cCI6MjExMjQxMTk2NX0.uAv7nhGm0j8--3ICr2KoSadn5RrwRFoxtCQiz6vA5kE';
@@ -8,10 +7,10 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 // ==================== ESTADO EN MEMORIA ====================
 let ZONES_CONFIG = [
-  { name: 'La Casona', env: 'Interior', capacity: 130, active: true },
-  { name: 'Salón Andalucía', env: 'Interior', capacity: 400, active: true },
-  { name: 'Terraza', env: 'Exterior', capacity: 60, active: true },
-  { name: 'Los Toneles', env: 'Exterior', capacity: 35, active: true }
+  { id: 1, name: 'La Casona', env: 'Interior', capacity: 130, active: true },
+  { id: 2, name: 'Salón Andalucía', env: 'Interior', capacity: 400, active: true },
+  { id: 3, name: 'Terraza', env: 'Exterior', capacity: 60, active: true },
+  { id: 4, name: 'Los Toneles', env: 'Exterior', capacity: 35, active: true }
 ];
 
 let customers = [];
@@ -23,9 +22,13 @@ let cancelledCount = 0;
 let currentTurno = 'Mediodía';
 let currentZoneFilter = 'TODAS';
 let stockFilterMode = 'TODOS';
+let currentUserRole = 'sala';
+let currentUserEmail = '';
 
 // ==================== AUTENTICACIÓN SEGURA ====================
 document.addEventListener('DOMContentLoaded', async () => {
+  applySavedTheme();
+
   const dateInput = document.getElementById('service-date');
   if (dateInput) {
     dateInput.value = new Date().toISOString().split('T')[0];
@@ -41,10 +44,9 @@ document.addEventListener('DOMContentLoaded', async () => {
   const stExpiry = document.getElementById('st-expiry');
   if (stExpiry) stExpiry.value = futureDate.toISOString().split('T')[0];
 
-  // Comprobar si ya hay sesión activa
   const { data: { session } } = await db.auth.getSession();
   if (session) {
-    unlockApp();
+    await unlockApp();
   }
 });
 
@@ -70,12 +72,13 @@ async function handleLogin(e) {
     return;
   }
 
-  unlockApp();
+  await unlockApp();
 }
 
 async function handleLogout() {
   await db.auth.signOut();
   document.getElementById('auth-screen').classList.remove('hidden');
+  document.getElementById('force-password-modal').classList.add('hidden');
   document.getElementById('login-password').value = '';
 }
 
@@ -83,7 +86,7 @@ async function unlockApp() {
   const { data: { user } } = await db.auth.getUser();
   if (!user) return;
 
-  currentUserEmail = user.email;
+  currentUserEmail = user.email || '';
 
   const { data: perfil } = await db
     .from('perfiles')
@@ -92,11 +95,8 @@ async function unlockApp() {
     .maybeSingle();
 
   currentUserRole = perfil?.rol || 'sala';
-
-  // Ocultar pantalla de login
   document.getElementById('auth-screen').classList.add('hidden');
 
-  // Si tiene clave temporal, bloquear pantalla y pedir contraseña nueva
   if (perfil?.debe_cambiar_password) {
     document.getElementById('force-password-modal').classList.remove('hidden');
     return;
@@ -120,8 +120,8 @@ async function handleForcePasswordChange(e) {
     return;
   }
 
-  if (p1.toLowerCase() === 'juanma') {
-    errEl.textContent = 'Elige una contraseña distinta a la clave temporal.';
+  if (p1.length < 8) {
+    errEl.textContent = 'La contraseña debe tener al menos 8 caracteres.';
     errEl.classList.remove('hidden');
     return;
   }
@@ -129,7 +129,6 @@ async function handleForcePasswordChange(e) {
   btn.disabled = true;
   btn.textContent = 'Actualizando clave...';
 
-  // 1. Actualizar contraseña en Supabase Auth
   const { data: { user }, error: authError } = await db.auth.updateUser({ password: p1 });
 
   if (authError) {
@@ -140,11 +139,18 @@ async function handleForcePasswordChange(e) {
     return;
   }
 
-  // 2. Desactivar el aviso de primer acceso en la tabla perfiles
-  await db
+  const { error: perfilError } = await db
     .from('perfiles')
     .update({ debe_cambiar_password: false })
     .eq('id', user.id);
+
+  if (perfilError) {
+    btn.disabled = false;
+    btn.textContent = 'Guardar contraseña y entrar';
+    errEl.textContent = 'Clave cambiada, pero no se pudo actualizar el perfil: ' + perfilError.message;
+    errEl.classList.remove('hidden');
+    return;
+  }
 
   document.getElementById('force-password-modal').classList.add('hidden');
   showToast('Contraseña actualizada correctamente');
@@ -165,6 +171,7 @@ async function initializePanelData() {
   await loadInitialData();
   renderAll();
   if (currentUserRole === 'superadmin') {
+    renderAdminZones();
     await loadAdminUsers();
   }
   subscribeRealtime();
@@ -291,6 +298,9 @@ function clearBookingForm() {
   document.getElementById('f-zone').value = 'La Casona';
   document.getElementById('f-notes').value = '';
 
+  const crmNotesInput = document.getElementById('f-crm-notes');
+  if (crmNotesInput) crmNotesInput.value = '';
+
   const alertBox = document.getElementById('crm-alert');
   if (alertBox) {
     alertBox.innerHTML = '';
@@ -400,7 +410,7 @@ function renderZones() {
             <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${z.env === 'Exterior' ? 'bg-sky-100 text-sky-800' : 'bg-stone-100 text-stone-600'}">${escapeHTML(z.env)}</span>
             <h3 class="font-bold text-stone-900 text-sm mt-1">${escapeHTML(z.name)}</h3>
           </div>
-          <button onclick="toggleZoneActive('${escapeHTML(z.name)}')" class="text-[11px] font-semibold px-2 py-0.5 rounded border ${z.active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}">
+          <button type="button" data-zone="${escapeHTML(z.name)}" onclick="toggleZoneActive(this.dataset.zone)" class="text-[11px] font-semibold px-2 py-0.5 rounded border ${z.active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}">
             ${z.active ? 'Activa' : 'Cerrada'}
           </button>
         </div>
@@ -496,14 +506,14 @@ function renderBookings() {
             </span>
             ${b.waConfirmed
               ? '<span class="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">✓ Asiste</span>'
-              : `<button onclick="sendAntiNoShowWa(${b.id})" class="text-[10px] font-semibold px-1.5 py-0.5 rounded border border-stone-300 hover:border-sky-500 hover:text-sky-700 bg-white">Pedir Conf. WA</button>`}
+              : `<button type="button" onclick="sendAntiNoShowWa(${b.id})" class="text-[10px] font-semibold px-1.5 py-0.5 rounded border border-stone-300 hover:border-sky-500 hover:text-sky-700 bg-white">Pedir Conf. WA</button>`}
           </div>
           <span class="block text-[10px] text-stone-400 mt-0.5">Vía ${escapeHTML(b.origin)}</span>
         </td>
         <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
-          ${isPending ? `<button onclick="confirmGroup(${b.id})" class="bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-semibold px-2 py-1 rounded">Aprobar</button>` : ''}
-          <button onclick="openEditModal(${b.id})" class="text-stone-600 hover:text-stone-900 bg-stone-100 hover:bg-stone-200 text-xs font-semibold px-2 py-1 rounded">Editar</button>
-          <button onclick="deleteBooking(${b.id})" class="text-stone-400 hover:text-rose-600 text-xs font-bold px-1.5 py-1">✕</button>
+          ${isPending ? `<button type="button" onclick="confirmGroup(${b.id})" class="bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-semibold px-2 py-1 rounded">Aprobar</button>` : ''}
+          <button type="button" onclick="openEditModal(${b.id})" class="text-stone-600 hover:text-stone-900 bg-stone-100 hover:bg-stone-200 text-xs font-semibold px-2 py-1 rounded">Editar</button>
+          <button type="button" onclick="deleteBooking(${b.id})" class="text-stone-400 hover:text-rose-600 text-xs font-bold px-1.5 py-1">✕</button>
         </td>
       </tr>
     `;
@@ -640,10 +650,10 @@ function renderWaitlist() {
         <div class="text-[11px] text-stone-500 font-mono">${escapeHTML(w.phone)} ${w.notes ? `· <span class="font-sans text-stone-700">${escapeHTML(w.notes)}</span>` : ''}</div>
       </div>
       <div class="flex items-center gap-1.5">
-        <button onclick="promoteWaitlist(${w.id})" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
+        <button type="button" onclick="promoteWaitlist(${w.id})" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
           Asignar Mesa + WA
         </button>
-        <button onclick="removeWaitlist(${w.id})" class="text-stone-400 hover:text-rose-600 text-xs font-bold px-2 py-1">✕</button>
+        <button type="button" onclick="removeWaitlist(${w.id})" class="text-stone-400 hover:text-rose-600 text-xs font-bold px-2 py-1">✕</button>
       </div>
     </div>
   `).join('');
@@ -697,6 +707,10 @@ function lookupCustomer(rawPhone) {
   if (found) {
     document.getElementById('f-name').value = found.name;
     document.getElementById('f-zone').value = found.favZone;
+    const crmNotesInput = document.getElementById('f-crm-notes');
+    if (crmNotesInput && !crmNotesInput.value) {
+      crmNotesInput.value = found.notes || '';
+    }
     alertBox.classList.remove('hidden');
     alertBox.innerHTML = `<strong>Cliente habitual (${found.visits} visitas)</strong> · Suele reservar en <strong>${escapeHTML(found.favZone)}</strong>.<br><span class="text-[11px]">"${escapeHTML(found.notes)}"</span>`;
   } else {
@@ -712,6 +726,8 @@ async function addManualBooking(e) {
   const pax = parseInt(document.getElementById('f-pax').value, 10);
   const zone = document.getElementById('f-zone').value;
   const notes = document.getElementById('f-notes').value.trim();
+  const crmNotesInput = document.getElementById('f-crm-notes');
+  const permanentNotes = crmNotesInput ? crmNotesInput.value.trim() : '';
   const fecha = document.getElementById('service-date').value;
 
   if (!phone || !name) {
@@ -721,6 +737,7 @@ async function addManualBooking(e) {
 
   const existing = customers.find(c => c.phone === phone);
   const newVisits = existing ? existing.visits + 1 : 1;
+  const mergedPermanentNotes = permanentNotes !== '' ? permanentNotes : (existing ? existing.notes : '');
 
   const { error: errCliente } = await db.from('clientes').upsert({
     tenant_id: TENANT_ID,
@@ -728,7 +745,7 @@ async function addManualBooking(e) {
     nombre: name,
     visitas: newVisits,
     zona_favorita: zone,
-    notas: notes || (existing ? existing.notes : '')
+    notas: mergedPermanentNotes
   }, { onConflict: 'tenant_id,telefono' });
 
   if (errCliente) {
@@ -756,9 +773,7 @@ async function addManualBooking(e) {
     return;
   }
 
-  // Limpia todos los campos automáticamente para la siguiente reserva
   clearBookingForm();
-
   await loadInitialData();
   renderAll();
   showToast(`Reserva de ${name} añadida`);
@@ -839,7 +854,7 @@ function renderCrmTable() {
         <td class="py-3 px-4 font-medium text-stone-700">${escapeHTML(c.favZone)}</td>
         <td class="py-3 px-4 text-xs text-stone-600">${escapeHTML(c.notes)}</td>
         <td class="py-3 px-4 text-right">
-          <button onclick="quickBookFromCrm('${escapeHTML(c.phone)}')" class="bg-stone-900 hover:bg-stone-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
+          <button type="button" data-phone="${escapeHTML(c.phone)}" onclick="quickBookFromCrm(this.dataset.phone)" class="bg-stone-900 hover:bg-stone-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
             Reservar en ${escapeHTML(c.favZone)}
           </button>
         </td>
@@ -937,10 +952,10 @@ function renderStockTable() {
               : `<span class="text-[11px] font-semibold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">OK (${item.daysLeft} d)</span>`}
           </td>
           <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
-            <button onclick="consumeStockBox(${item.id})" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-300">
+            <button type="button" onclick="consumeStockBox(${item.id})" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-300">
               -1 caja
             </button>
-            <button onclick="promoteBeverage(${item.id})" class="text-xs font-semibold px-2.5 py-1 rounded-lg ${item.promoted ? 'bg-emerald-600 text-white' : 'bg-stone-200 hover:bg-stone-300 text-stone-800'}">
+            <button type="button" onclick="promoteBeverage(${item.id})" class="text-xs font-semibold px-2.5 py-1 rounded-lg ${item.promoted ? 'bg-emerald-600 text-white' : 'bg-stone-200 hover:bg-stone-300 text-stone-800'}">
               ${item.promoted ? 'Prioridad Barra' : 'Priorizar'}
             </button>
           </td>
@@ -1000,7 +1015,8 @@ function setWaButtons(buttons) {
     const style = b.primary
       ? 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-700'
       : 'bg-white hover:bg-emerald-50 text-emerald-800 border-emerald-300';
-    return `<button onclick="${b.action}" class="${style} border font-semibold text-xs px-3 py-1.5 rounded-full transition">${b.label}</button>`;
+    const zoneAttr = b.zone ? ` data-zone="${escapeHTML(b.zone)}"` : '';
+    return `<button type="button"${zoneAttr} onclick="${b.action}" class="${style} border font-semibold text-xs px-3 py-1.5 rounded-full transition">${b.label}</button>`;
   }).join('');
 }
 
@@ -1038,8 +1054,8 @@ function resetWaChat() {
     setTimeout(() => {
       addWaBubble('bot', `¡Hola de nuevo, <strong>${escapeHTML(waDraft.name)}</strong>! Tu salón habitual es <strong>${escapeHTML(waDraft.zone)}</strong>. ¿Dónde prefieres sentarte hoy?`);
       setWaButtons([
-        { label: `${waDraft.zone} (14:30)`, action: `waSelectZone('${escapeHTML(waDraft.zone)}')` },
-        { label: 'Cambiar a Terraza', action: "waSelectZone('Terraza')" }
+        { label: `${waDraft.zone} (14:30)`, action: 'waSelectZoneFromBtn(this)', zone: waDraft.zone },
+        { label: 'Cambiar a Terraza', action: 'waSelectZoneFromBtn(this)', zone: 'Terraza' }
       ]);
     }, 200);
 
@@ -1057,8 +1073,8 @@ function resetWaChat() {
     setTimeout(() => {
       addWaBubble('bot', 'Al ser un grupo de <strong>16 personas</strong>, preparamos un montaje especial sujeto a revisión del encargado. ¿Qué salón preferís?');
       setWaButtons([
-        { label: 'Salón Andalucía (14:30)', action: "waSelectZone('Salón Andalucía')" },
-        { label: 'La Casona (14:30)', action: "waSelectZone('La Casona')" }
+        { label: 'Salón Andalucía (14:30)', action: 'waSelectZoneFromBtn(this)', zone: 'Salón Andalucía' },
+        { label: 'La Casona (14:30)', action: 'waSelectZoneFromBtn(this)', zone: 'La Casona' }
       ]);
     }, 200);
 
@@ -1112,16 +1128,21 @@ function waSelectTime(time) {
   setTimeout(() => {
     addWaBubble('bot', '¿Dónde preferís sentaros hoy?');
     setWaButtons([
-      { label: 'La Casona (Interior)', action: "waSelectZone('La Casona')" },
-      { label: 'Salón Andalucía', action: "waSelectZone('Salón Andalucía')" },
-      { label: 'Terraza (Exterior)', action: "waSelectZone('Terraza')" }
+      { label: 'La Casona (Interior)', action: 'waSelectZoneFromBtn(this)', zone: 'La Casona' },
+      { label: 'Salón Andalucía', action: 'waSelectZoneFromBtn(this)', zone: 'Salón Andalucía' },
+      { label: 'Terraza (Exterior)', action: 'waSelectZoneFromBtn(this)', zone: 'Terraza' }
     ]);
   }, 200);
 }
 
+function waSelectZoneFromBtn(btn) {
+  const zone = btn?.dataset?.zone || 'La Casona';
+  waSelectZone(zone);
+}
+
 function waSelectZone(zone) {
   waDraft.zone = zone;
-  addWaBubble('user', `En ${zone}.`);
+  addWaBubble('user', `En ${escapeHTML(zone)}.`);
 
   setTimeout(() => {
     addWaBubble('bot', `
@@ -1171,15 +1192,13 @@ async function waConfirmAndSaveDraft() {
   const savedTurno = waDraft.turno;
   const savedStatus = waDraft.status;
 
-  // Resetea el borrador de WhatsApp para que quede limpio para la siguiente
   resetWaDraft();
-
   setTurno(savedTurno);
   await loadInitialData();
   renderAll();
 
   addWaBubble('bot', savedStatus === 'Confirmada'
-    ? `✅ <strong>¡Reserva de ${escapeHTML(savedName)} añadida!</strong> Te esperamos a las <strong>${savedTime}</strong> en <strong>${escapeHTML(savedZone)}</strong>.`
+    ? `✅ <strong>¡Reserva de ${escapeHTML(savedName)} añadida!</strong> Te esperamos a las <strong>${escapeHTML(savedTime)}</strong> en <strong>${escapeHTML(savedZone)}</strong>.`
     : `⏳ <strong>Solicitud de ${escapeHTML(savedName)} añadida como Pendiente de Grupo.</strong>`);
 
   setWaButtons([
@@ -1190,17 +1209,14 @@ async function waConfirmAndSaveDraft() {
 }
 
 async function waSimulateAntiNoShow(confirmed) {
-  const target = bookings.find(b => b.turno === currentTurno && !b.waConfirmed) || bookings[0];
   if (confirmed) {
     addWaBubble('user', '✅ Sí, asistimos');
-    if (target) await sendAntiNoShowWa(target.id);
-    addWaBubble('bot', '¡Estupendo! Hemos marcado tu mesa como reconfirmada en sala.');
+    addWaBubble('bot', '¡Estupendo! Confirmación registrada en la simulación (sin modificar reservas reales de sala).');
   } else {
     addWaBubble('user', '❌ Cancelar mesa');
-    if (target) await deleteBooking(target.id);
-    addWaBubble('bot', 'Mesa cancelada y liberada para lista de espera. ¡Gracias por avisar!');
+    addWaBubble('bot', 'Cancelación simulada en el chat (no se ha borrado ninguna reserva real del cuadrante).');
   }
-  setWaButtons([]);
+  setWaButtons([{ label: '🔄 Probar otro mensaje', action: 'resetWaChat()', primary: false }]);
 }
 
 // ==================== IMPRESIÓN A4 ====================
@@ -1255,17 +1271,44 @@ function preparePrint() {
   setTimeout(() => window.print(), 150);
 }
 
-// ==================== UTILIDADES ====================
-function showToast(msg, isError = false) {
-  const t = document.getElementById('toast');
-  if (!t) return;
-  t.textContent = msg;
-  t.style.backgroundColor = isError ? '#be123c' : '#1c1917';
-  t.style.color = '#ffffff';
-  t.classList.remove('opacity-0');
-  setTimeout(() => t.classList.add('opacity-0'), 3500);
+// ==================== AJUSTES SUPERADMIN: USUARIOS, TEMA, CLAVE, AFOROS Y CSV ====================
+async function loadAdminUsers() {
+  const tbody = document.getElementById('admin-users-tbody');
+  if (!tbody) return;
+
+  const { data, error } = await db
+    .from('perfiles')
+    .select('id, email, rol, tenant_id, debe_cambiar_password, created_at')
+    .order('created_at');
+
+  if (error) {
+    tbody.innerHTML = `<tr><td colspan="4" class="py-4 px-4 text-xs text-rose-600">No se pudieron cargar los usuarios: ${escapeHTML(error.message)}</td></tr>`;
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="4" class="py-4 px-4 text-xs text-stone-400">No hay perfiles registrados.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = data.map(u => `
+    <tr class="hover:bg-stone-50">
+      <td class="py-3 px-4 font-medium text-stone-900">${escapeHTML(u.email)}</td>
+      <td class="py-3 px-4 font-mono text-xs text-stone-500">${escapeHTML(u.tenant_id)}</td>
+      <td class="py-3 px-4">
+        <span class="text-xs font-bold px-2 py-0.5 rounded-full ${u.rol === 'superadmin' ? 'bg-amber-100 text-amber-900' : 'bg-stone-100 text-stone-700'}">
+          ${escapeHTML(String(u.rol || 'sala').toUpperCase())}
+        </span>
+      </td>
+      <td class="py-3 px-4 text-right text-xs text-stone-500">
+        ${u.debe_cambiar_password
+          ? '<span class="text-amber-700 font-semibold">Pendiente cambio clave</span>'
+          : '<span class="text-emerald-700 font-semibold">Clave activa</span>'}
+      </td>
+    </tr>
+  `).join('');
 }
-// ==================== AJUSTES SUPERADMIN: TEMA, CLAVE, AFOROS Y CSV ====================
+
 function applySavedTheme() {
   const isDark = localStorage.getItem('elguerra_dark_mode') === 'true';
   document.body.classList.toggle('dark-mode', isDark);
@@ -1313,7 +1356,7 @@ function renderAdminZones() {
       </div>
       <div class="flex items-center gap-2">
         <input type="number" id="cap-zone-${z.id}" value="${z.capacity}" min="1" max="2000" class="w-full border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-white" />
-        <button onclick="saveZoneCapacity(${z.id}, '${escapeHTML(z.name)}')" class="bg-stone-900 hover:bg-stone-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg whitespace-nowrap">
+        <button type="button" data-zone-id="${z.id}" data-zone-name="${escapeHTML(z.name)}" onclick="saveZoneCapacity(Number(this.dataset.zoneId), this.dataset.zoneName)" class="bg-stone-900 hover:bg-stone-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg whitespace-nowrap">
           Guardar
         </button>
       </div>
@@ -1375,4 +1418,15 @@ function exportReservasCSV() {
   ];
   downloadCSV(`reservas_el_guerra_${fecha}.csv`, rows);
   showToast('Cuadrante de reservas descargado');
+}
+
+// ==================== UTILIDADES ====================
+function showToast(msg, isError = false) {
+  const t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.style.backgroundColor = isError ? '#be123c' : '#1c1917';
+  t.style.color = '#ffffff';
+  t.classList.remove('opacity-0');
+  setTimeout(() => t.classList.add('opacity-0'), 3500);
 }

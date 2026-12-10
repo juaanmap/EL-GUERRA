@@ -1,5 +1,18 @@
-/* Estilos complementarios y reglas de impresión A4 */
+/* ==================== VARIABLES DE MARCA (EL GUERRA) ==================== */
+:root {
+  --brand-50: 254 242 242;
+  --brand-100: 254 226 226;
+  --brand-200: 254 202 202;
+  --brand-300: 252 165 165;
+  --brand-400: 248 113 113;
+  --brand-500: 185 28 28;
+  --brand-600: 153 27 27;
+  --brand-700: 127 29 29;
+  --brand-800: 105 24 24;
+  --brand-900: 69 10 10;
+}
 
+/* ==================== REGLAS DE IMPRESIÓN A4 ==================== */
 @media print {
   .no-print {
     display: none !important;
@@ -14,11 +27,16 @@
     color: #000000 !important;
   }
 
+  .print-logo {
+    filter: grayscale(100%) contrast(135%);
+  }
+
   .zone-print-block {
     break-inside: avoid;
     page-break-inside: avoid;
   }
 }
+
 /* ==================== MODO OSCURO (TURNO NOCHE) ==================== */
 body.dark-mode {
   background-color: #0c0a09;
