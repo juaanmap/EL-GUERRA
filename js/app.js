@@ -215,8 +215,9 @@ async function initializePanelData() {
 async function loadInitialData() {
   const selectedDate = document.getElementById('service-date').value;
 
-  const [resZonas, resClientes, resReservas, resEspera, resBebidas] = await Promise.all([
+  const [resZonas, resCierres, resClientes, resReservas, resEspera, resBebidas] = await Promise.all([
     db.from('zonas').select('*').eq('tenant_id', TENANT_ID).order('id'),
+    db.from('cierres_zona').select('zona_nombre, cerrada').eq('tenant_id', TENANT_ID).eq('fecha', selectedDate),
     db.from('clientes').select('*').eq('tenant_id', TENANT_ID).order('visitas', { ascending: false }),
     db.from('reservas').select('*').eq('tenant_id', TENANT_ID).eq('fecha', selectedDate),
     db.from('lista_espera').select('*').eq('tenant_id', TENANT_ID).eq('fecha', selectedDate),
@@ -225,6 +226,7 @@ async function loadInitialData() {
 
   const firstError =
     resZonas.error ||
+    resCierres.error ||
     resClientes.error ||
     resReservas.error ||
     resEspera.error ||
@@ -235,14 +237,22 @@ async function loadInitialData() {
     return;
   }
 
+  const closuresMap = new Map();
+  (resCierres.data || []).forEach(c => {
+    closuresMap.set(c.zona_nombre, c.cerrada);
+  });
+
   if (resZonas.data && resZonas.data.length > 0) {
-    ZONES_CONFIG = resZonas.data.map(z => ({
-      id: z.id,
-      name: z.nombre,
-      env: z.ambiente,
-      capacity: z.aforo_orientativo,
-      active: z.activa
-    }));
+    ZONES_CONFIG = resZonas.data.map(z => {
+      const closedToday = closuresMap.has(z.nombre) ? closuresMap.get(z.nombre) : !z.activa;
+      return {
+        id: z.id,
+        name: z.nombre,
+        env: z.ambiente,
+        capacity: z.aforo_orientativo,
+        active: !closedToday
+      };
+    });
   }
 
   customers = (resClientes.data || []).map(c => ({
@@ -471,24 +481,31 @@ async function toggleZoneActive(zoneName) {
   const z = ZONES_CONFIG.find(item => item.name === zoneName);
   if (!z) return;
 
+  const selectedDate = document.getElementById('service-date').value;
   const newState = !z.active;
   z.active = newState;
   renderZones();
 
   const { error } = await db
-    .from('zonas')
-    .update({ activa: newState })
-    .eq('tenant_id', TENANT_ID)
-    .eq('nombre', zoneName);
+    .from('cierres_zona')
+    .upsert(
+      {
+        tenant_id: TENANT_ID,
+        fecha: selectedDate,
+        zona_nombre: zoneName,
+        cerrada: !newState
+      },
+      { onConflict: 'tenant_id,fecha,zona_nombre' }
+    );
 
   if (error) {
     z.active = !newState;
     renderZones();
-    showToast('Sin permisos o error al cambiar salón: ' + error.message, true);
+    showToast('Error al cambiar estado del salón: ' + error.message, true);
     return;
   }
 
-  showToast(`${zoneName}: ${z.active ? 'Abierta en WhatsApp' : 'Cerrada en WhatsApp'}`);
+  showToast(`${zoneName}: ${z.active ? 'Abierta' : 'Cerrada'} para el ${selectedDate}`);
 }
 
 function renderZones() {
@@ -524,6 +541,18 @@ function renderZones() {
       </div>
     `;
   });
+
+  const rainBtn = document.getElementById('btn-lluvia');
+  if (rainBtn) {
+    const anyExteriorActive = ZONES_CONFIG.some(z => z.env === 'Exterior' && z.active);
+    if (anyExteriorActive) {
+      rainBtn.textContent = 'Modo Lluvia (Cerrar Exterior)';
+      rainBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-100 text-sky-800 border border-sky-300 hover:bg-sky-200 transition';
+    } else {
+      rainBtn.textContent = 'Reactivar Exterior (Solo este día)';
+      rainBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200 transition';
+    }
+  }
 }
 
 function renderTimeline() {
@@ -921,41 +950,20 @@ async function addManualBooking(e) {
     return;
   }
 
-  const existing = customers.find(c => c.phone === phone);
-  const newVisits = existing ? existing.visits + 1 : 1;
-  const mergedPermanentNotes = permanentNotes !== '' ? permanentNotes : (existing ? existing.notes : '');
-
-  const { error: errCliente } = await db.from('clientes').upsert({
-    tenant_id: TENANT_ID,
-    telefono: phone,
-    nombre: name,
-    visitas: newVisits,
-    zona_favorita: zone,
-    notas: mergedPermanentNotes
-  }, { onConflict: 'tenant_id,telefono' });
-
-  if (errCliente) {
-    showToast('Error cliente: ' + errCliente.message, true);
-    return;
-  }
-
-  const { error: errReserva } = await db.from('reservas').insert({
-    tenant_id: TENANT_ID,
-    fecha,
-    turno: currentTurno,
-    hora: time,
-    nombre: name,
-    telefono: phone,
-    personas: pax,
-    zona: zone,
-    estado: 'Confirmada',
-    origen: 'Teléfono',
-    confirmada_wa: false,
-    notas: newVisits > 1 ? `Habitual (${newVisits}ª)${notes ? ' · ' + notes : ''}` : notes
+  const { error } = await db.rpc('crear_reserva_con_cliente', {
+    p_fecha: fecha,
+    p_turno: currentTurno,
+    p_hora: time,
+    p_nombre: name,
+    p_telefono: phone,
+    p_personas: pax,
+    p_zona: zone,
+    p_notas_reserva: notes,
+    p_notas_crm: permanentNotes
   });
 
-  if (errReserva) {
-    showToast('Error reserva: ' + errReserva.message, true);
+  if (error) {
+    showToast('Error al guardar reserva: ' + error.message, true);
     return;
   }
 
@@ -965,27 +973,32 @@ async function addManualBooking(e) {
   showToast(`Reserva de ${name} añadida`);
 }
 
-// ==================== PROTOCOLO LLUVIA ====================
+// ==================== PROTOCOLO LLUVIA (POR FECHA) ====================
 async function handleRainToggle() {
+  const selectedDate = document.getElementById('service-date').value;
   const exteriorZones = ZONES_CONFIG.filter(z => z.env === 'Exterior');
   const anyActive = exteriorZones.some(z => z.active);
 
+  const rows = exteriorZones.map(z => ({
+    tenant_id: TENANT_ID,
+    fecha: selectedDate,
+    zona_nombre: z.name,
+    cerrada: anyActive
+  }));
+
+  const { error } = await db
+    .from('cierres_zona')
+    .upsert(rows, { onConflict: 'tenant_id,fecha,zona_nombre' });
+
+  if (error) {
+    showToast('Error actualizando estado de exterior: ' + error.message, true);
+    return;
+  }
+
+  await loadInitialData();
+  renderZones();
+
   if (anyActive) {
-    for (const z of exteriorZones) {
-      const { error } = await db
-        .from('zonas')
-        .update({ activa: false })
-        .eq('tenant_id', TENANT_ID)
-        .eq('nombre', z.name);
-
-      if (error) {
-        showToast('Error cerrando exterior: ' + error.message, true);
-        return;
-      }
-    }
-    await loadInitialData();
-    renderZones();
-
     const affected = bookings.filter(
       b =>
         b.turno === currentTurno &&
@@ -1003,24 +1016,10 @@ async function handleRainToggle() {
       `).join('');
       document.getElementById('rain-modal').classList.remove('hidden');
     } else {
-      showToast('Exterior cerrado. Sin reservas afectadas.');
+      showToast(`Exterior cerrado para el ${selectedDate}. Sin reservas afectadas.`);
     }
   } else {
-    for (const z of exteriorZones) {
-      const { error } = await db
-        .from('zonas')
-        .update({ activa: true })
-        .eq('tenant_id', TENANT_ID)
-        .eq('nombre', z.name);
-
-      if (error) {
-        showToast('Error reactivando exterior: ' + error.message, true);
-        return;
-      }
-    }
-    await loadInitialData();
-    renderZones();
-    showToast('Terraza y Los Toneles reactivados');
+    showToast(`Terraza y Los Toneles reactivados para el ${selectedDate}`);
   }
 }
 
