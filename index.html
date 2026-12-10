@@ -76,6 +76,9 @@
         <button onclick="switchTab('crm')" id="tab-crm" class="px-3.5 py-1.5 rounded-lg text-stone-300 hover:text-white transition flex items-center gap-1.5">Clientes CRM</button>
         <button onclick="switchTab('stock')" id="tab-stock" class="px-3.5 py-1.5 rounded-lg text-stone-300 hover:text-white transition flex items-center gap-1.5">
           Stock Bebidas
+        <button onclick="switchTab('admin')" id="tab-admin" class="hidden px-3.5 py-1.5 rounded-lg text-amber-300 hover:text-white transition flex items-center gap-1.5">
+          ★ Superadmin
+        </button>
           <span id="badge-caducidad" class="bg-rose-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
         </button>
       </nav>
@@ -344,6 +347,93 @@
         </table>
       </div>
     </section>
+  <!-- ==================== VISTA 4: PANEL SUPERADMIN ==================== -->
+    <section id="view-admin" class="hidden space-y-5">
+      <!-- Cabecera Superadmin -->
+      <div class="bg-stone-900 text-white rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 border border-stone-700">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-widest bg-amber-500 text-stone-950 px-2 py-0.5 rounded">Control Total</span>
+          <h2 class="font-bold text-lg mt-1">Centro de Mando — El Guerra</h2>
+          <p class="text-xs text-stone-400">Ajustes rápidos de interfaz, seguridad, salones y copias de datos.</p>
+        </div>
+        <div id="admin-user-badge" class="text-xs bg-stone-800 border border-stone-700 px-3 py-2 rounded-lg font-mono text-amber-300"></div>
+      </div>
+
+      <!-- Fila 1: Apariencia, Exportación y Cambio de Contraseña -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+
+        <!-- Tarjeta 1: Tema Claro / Oscuro -->
+        <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-4 flex flex-col justify-between space-y-3">
+          <div>
+            <h3 class="font-bold text-stone-800 text-sm">Apariencia de Pantalla</h3>
+            <p class="text-xs text-stone-500 mt-1">Alterna entre modo día y modo noche para evitar deslumbramientos en barra.</p>
+          </div>
+          <button onclick="toggleDarkMode()" id="btn-theme-toggle" class="w-full bg-stone-900 hover:bg-stone-800 text-white font-semibold py-2.5 px-3 rounded-lg text-xs transition">
+            🌙 Activar Modo Oscuro
+          </button>
+        </div>
+
+        <!-- Tarjeta 2: Copias de Seguridad CSV -->
+        <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-4 flex flex-col justify-between space-y-3">
+          <div>
+            <h3 class="font-bold text-stone-800 text-sm">Copia de Seguridad (Excel / CSV)</h3>
+            <p class="text-xs text-stone-500 mt-1">Descarga al instante tu base de clientes o el cuadrante del día.</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="exportClientesCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 px-2.5 rounded-lg text-xs transition">
+              📥 Clientes CRM
+            </button>
+            <button onclick="exportReservasCSV()" class="bg-sky-700 hover:bg-sky-800 text-white font-semibold py-2 px-2.5 rounded-lg text-xs transition">
+              📥 Reservas Hoy
+            </button>
+          </div>
+        </div>
+
+        <!-- Tarjeta 3: Cambiar Contraseña -->
+        <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-4 space-y-2.5">
+          <h3 class="font-bold text-stone-800 text-sm">Cambiar mi Contraseña</h3>
+          <form onsubmit="handleAdminPasswordUpdate(event)" class="space-y-2">
+            <input type="password" id="admin-new-pass" minlength="8" required placeholder="Nueva contraseña (mín. 8 car.)" class="w-full border border-stone-300 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500" />
+            <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-2 px-3 rounded-lg text-xs transition">
+              Actualizar Contraseña
+            </button>
+          </form>
+        </div>
+
+      </div>
+
+      <!-- Fila 2: Configuración de Aforos de los 4 Salones -->
+      <div class="bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden">
+        <div class="p-4 border-b border-stone-200 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-stone-800 text-base">Configuración de Salones y Aforos Orientativos</h3>
+            <p class="text-xs text-stone-500">Modifica la capacidad máxima de cada salón directamente en la base de datos.</p>
+          </div>
+        </div>
+        <div id="admin-zones-grid" class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+      </div>
+
+      <!-- Fila 3: Control de Equipo y Roles -->
+      <div class="bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden">
+        <div class="p-4 border-b border-stone-200">
+          <h3 class="font-bold text-stone-800 text-base">Usuarios y Permisos del Equipo</h3>
+          <p class="text-xs text-stone-500">Asigna nivel Superadmin o Sala / Recepción a cada cuenta registrada.</p>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-stone-50 border-b border-stone-200 text-[11px] font-bold uppercase text-stone-500">
+                <th class="py-3 px-4">Correo del Usuario</th>
+                <th class="py-3 px-4">Restaurante</th>
+                <th class="py-3 px-4">Rol Actual</th>
+                <th class="py-3 px-4 text-right">Cambiar Nivel</th>
+              </tr>
+            </thead>
+            <tbody id="admin-users-tbody" class="divide-y divide-stone-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section> 
 
   </main>
 

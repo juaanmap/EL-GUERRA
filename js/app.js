@@ -1252,3 +1252,114 @@ function showToast(msg, isError = false) {
   t.classList.remove('opacity-0');
   setTimeout(() => t.classList.add('opacity-0'), 3500);
 }
+// ==================== AJUSTES SUPERADMIN: TEMA, CLAVE, AFOROS Y CSV ====================
+function applySavedTheme() {
+  const isDark = localStorage.getItem('elguerra_dark_mode') === 'true';
+  document.body.classList.toggle('dark-mode', isDark);
+  const btn = document.getElementById('btn-theme-toggle');
+  if (btn) {
+    btn.textContent = isDark ? '☀️ Cambiar a Modo Claro' : '🌙 Activar Modo Oscuro';
+  }
+}
+
+function toggleDarkMode() {
+  const isDark = !document.body.classList.contains('dark-mode');
+  document.body.classList.toggle('dark-mode', isDark);
+  localStorage.setItem('elguerra_dark_mode', isDark);
+  const btn = document.getElementById('btn-theme-toggle');
+  if (btn) {
+    btn.textContent = isDark ? '☀️ Cambiar a Modo Claro' : '🌙 Activar Modo Oscuro';
+  }
+  showToast(isDark ? 'Modo oscuro activado' : 'Modo claro activado');
+}
+
+async function handleAdminPasswordUpdate(e) {
+  e.preventDefault();
+  const input = document.getElementById('admin-new-pass');
+  const newPassword = input.value;
+
+  const { error } = await db.auth.updateUser({ password: newPassword });
+  if (error) {
+    showToast('Error al cambiar contraseña: ' + error.message, true);
+    return;
+  }
+
+  input.value = '';
+  showToast('Contraseña actualizada con éxito');
+}
+
+function renderAdminZones() {
+  const grid = document.getElementById('admin-zones-grid');
+  if (!grid) return;
+
+  grid.innerHTML = ZONES_CONFIG.map(z => `
+    <div class="border border-stone-200 rounded-xl p-3 bg-stone-50 space-y-2">
+      <div class="flex items-center justify-between">
+        <strong class="text-sm text-stone-900">${escapeHTML(z.name)}</strong>
+        <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${z.env === 'Exterior' ? 'bg-sky-100 text-sky-800' : 'bg-stone-200 text-stone-700'}">${escapeHTML(z.env)}</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <input type="number" id="cap-zone-${z.id}" value="${z.capacity}" min="1" max="2000" class="w-full border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-white" />
+        <button onclick="saveZoneCapacity(${z.id}, '${escapeHTML(z.name)}')" class="bg-stone-900 hover:bg-stone-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg whitespace-nowrap">
+          Guardar
+        </button>
+      </div>
+    </div>
+  `).join('');
+}
+
+async function saveZoneCapacity(zoneId, zoneName) {
+  const newCap = parseInt(document.getElementById(`cap-zone-${zoneId}`).value, 10);
+  if (!newCap || newCap < 1) return;
+
+  const { error } = await db
+    .from('zonas')
+    .update({ aforo_orientativo: newCap })
+    .eq('id', zoneId);
+
+  if (error) {
+    showToast('Error guardando aforo: ' + error.message, true);
+    return;
+  }
+
+  await loadInitialData();
+  renderAll();
+  renderAdminZones();
+  showToast(`Aforo de ${zoneName} actualizado a ${newCap} pax`);
+}
+
+function downloadCSV(filename, rows) {
+  const csvContent = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(';')).join('\n');
+  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = filename;
+  link.click();
+}
+
+function exportClientesCSV() {
+  if (customers.length === 0) {
+    showToast('No hay clientes para exportar', true);
+    return;
+  }
+  const rows = [
+    ['Nombre', 'Teléfono', 'Visitas', 'Salón Favorito', 'Notas'],
+    ...customers.map(c => [c.name, c.phone, c.visits, c.favZone, c.notes])
+  ];
+  downloadCSV(`clientes_el_guerra_${new Date().toISOString().split('T')[0]}.csv`, rows);
+  showToast('Fichero de clientes descargado');
+}
+
+function exportReservasCSV() {
+  const fecha = document.getElementById('service-date').value;
+  if (bookings.length === 0) {
+    showToast('No hay reservas en esta fecha para exportar', true);
+    return;
+  }
+  const rows = [
+    ['Fecha', 'Turno', 'Hora', 'Cliente', 'Teléfono', 'Comensales', 'Salón', 'Estado', 'Origen', 'Notas'],
+    ...bookings.map(b => [fecha, b.turno, b.time, b.name, b.phone, b.pax, b.zone, b.status, b.origin, b.notes])
+  ];
+  downloadCSV(`reservas_el_guerra_${fecha}.csv`, rows);
+  showToast('Cuadrante de reservas descargado');
+}
