@@ -1,0 +1,22 @@
+{
+  "name": "El Guerra · Gestión Integral & CRM",
+  "short_name": "El Guerra",
+  "description": "Panel de reservas, salones, CRM y control de bebidas para El Guerra (Granada).",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#1c1917",
+  "theme_color": "#1c1917",
+  "lang": "es",
+  "icons": [
+    {
+      "src": "img/logo.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "img/logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

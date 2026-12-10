@@ -59,8 +59,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   if (session) {
     await unlockApp();
   }
-});
 
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+});
 async function clearLocalSessionState() {
   if (realtimeChannel) {
     await db.removeChannel(realtimeChannel);
@@ -1545,23 +1548,28 @@ async function loadAdminUsers() {
   `).join('');
 }
 
+function updateThemeButtons(isDark) {
+  const adminBtn = document.getElementById('btn-theme-toggle');
+  if (adminBtn) {
+    adminBtn.textContent = isDark ? '☀️ Cambiar a Modo Claro' : '🌙 Activar Modo Oscuro';
+  }
+  const headerBtn = document.getElementById('btn-header-theme');
+  if (headerBtn) {
+    headerBtn.textContent = isDark ? '☀️' : '🌙';
+  }
+}
+
 function applySavedTheme() {
   const isDark = localStorage.getItem('elguerra_dark_mode') === 'true';
   document.body.classList.toggle('dark-mode', isDark);
-  const btn = document.getElementById('btn-theme-toggle');
-  if (btn) {
-    btn.textContent = isDark ? '☀️ Cambiar a Modo Claro' : '🌙 Activar Modo Oscuro';
-  }
+  updateThemeButtons(isDark);
 }
 
 function toggleDarkMode() {
   const isDark = !document.body.classList.contains('dark-mode');
   document.body.classList.toggle('dark-mode', isDark);
   localStorage.setItem('elguerra_dark_mode', isDark);
-  const btn = document.getElementById('btn-theme-toggle');
-  if (btn) {
-    btn.textContent = isDark ? '☀️ Cambiar a Modo Claro' : '🌙 Activar Modo Oscuro';
-  }
+  updateThemeButtons(isDark);
   showToast(isDark ? 'Modo oscuro activado' : 'Modo claro activado');
 }
 

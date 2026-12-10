@@ -80,3 +80,44 @@ body.dark-mode .border-stone-200,
 body.dark-mode .border-stone-300 {
   border-color: #292524 !important;
 }
+body.dark-mode .bg-amber-50,
+body.dark-mode .bg-amber-50\/70,
+body.dark-mode .bg-amber-50\/80,
+body.dark-mode .bg-amber-50\/60 {
+  background-color: #2c2112 !important;
+  color: #fde68a !important;
+  border-color: #78350f !important;
+}
+
+body.dark-mode .bg-emerald-50,
+body.dark-mode .bg-emerald-50\/70 {
+  background-color: #0d281f !important;
+  color: #a7f3d0 !important;
+  border-color: #065f46 !important;
+}
+
+body.dark-mode .bg-sky-50 {
+  background-color: #0e2433 !important;
+  color: #bae6fd !important;
+  border-color: #075985 !important;
+}
+
+body.dark-mode .bg-rose-50,
+body.dark-mode .bg-rose-50\/70,
+body.dark-mode .bg-rose-50\/40 {
+  background-color: #2f1419 !important;
+  color: #fecdd3 !important;
+  border-color: #881337 !important;
+}
+
+body.dark-mode .text-amber-950,
+body.dark-mode .text-amber-900,
+body.dark-mode .text-amber-800 {
+  color: #fcd34d !important;
+}
+
+body.dark-mode .text-emerald-900,
+body.dark-mode .text-sky-900,
+body.dark-mode .text-rose-800 {
+  color: #f5f5f4 !important;
+}

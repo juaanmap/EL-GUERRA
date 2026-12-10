@@ -8,6 +8,11 @@
   <script>
     tailwind.config = { theme: { extend: { colors: { brand: Object.fromEntries([50,100,200,300,400,500,600,700,800,900].map(n => [n, `rgb(var(--brand-${n}) / <alpha-value>)`])) } } } };
   </script>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#1c1917" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="apple-touch-icon" href="img/logo.png" />
   <link rel="stylesheet" href="css/styles.css" />
 </head>
 <body class="bg-stone-100 text-stone-800 font-sans antialiased">
@@ -83,6 +88,7 @@
         <button type="button" onclick="switchTab('admin')" id="tab-admin" class="hidden px-3.5 py-1.5 rounded-lg text-amber-300 hover:text-white transition flex items-center gap-1.5">
           ★ Superadmin
         </button>
+        <button type="button" onclick="toggleDarkMode()" id="btn-header-theme" title="Cambiar tema claro/oscuro" class="bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-300 text-xs font-semibold px-2.5 py-2 rounded-lg transition">🌙</button>
       </nav>
 
       <div class="flex items-center gap-2">
