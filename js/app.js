@@ -64,6 +64,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 });
+
 async function clearLocalSessionState() {
   if (realtimeChannel) {
     await db.removeChannel(realtimeChannel);
@@ -257,6 +258,7 @@ async function loadInitialData() {
       };
     });
   }
+  syncZoneSelects();
 
   customers = (resClientes.data || []).map(c => ({
     id: c.id,
@@ -302,6 +304,27 @@ async function loadInitialData() {
     daysLeft: calculateDaysLeft(item.caducidad),
     promoted: item.prioridad_barra
   }));
+}
+
+function syncZoneSelects() {
+  const formSelect = document.getElementById('f-zone');
+  const editSelect = document.getElementById('edit-zone');
+
+  if (formSelect) {
+    const prev = formSelect.value;
+    formSelect.innerHTML = ZONES_CONFIG.map(z =>
+      `<option value="${escapeHTML(z.name)}">${escapeHTML(z.name)} (${escapeHTML(z.env)})</option>`
+    ).join('');
+    if (prev && ZONES_CONFIG.some(z => z.name === prev)) formSelect.value = prev;
+  }
+
+  if (editSelect) {
+    const prevEdit = editSelect.value;
+    editSelect.innerHTML = ZONES_CONFIG.map(z =>
+      `<option value="${escapeHTML(z.name)}">${escapeHTML(z.name)}</option>`
+    ).join('');
+    if (prevEdit && ZONES_CONFIG.some(z => z.name === prevEdit)) editSelect.value = prevEdit;
+  }
 }
 
 function subscribeRealtime() {
@@ -912,10 +935,37 @@ function appendTag(tag) {
   input.value = current ? `${current} · ${tag}` : tag;
 }
 
-function lookupCustomer(rawPhone) {
+async function lookupCustomer(rawPhone) {
   const clean = rawPhone.replace(/\s+/g, '');
-  const found = customers.find(c => c.phone === clean);
   const alertBox = document.getElementById('crm-alert');
+  if (!alertBox) return;
+
+  if (clean.length < 9) {
+    alertBox.classList.add('hidden');
+    return;
+  }
+
+  let found = customers.find(c => c.phone === clean);
+
+  if (!found && isValidPhone(clean)) {
+    const { data } = await db
+      .from('clientes')
+      .select('id, telefono, nombre, visitas, zona_favorita, notas')
+      .eq('tenant_id', TENANT_ID)
+      .eq('telefono', clean)
+      .maybeSingle();
+
+    if (data) {
+      found = {
+        id: data.id,
+        phone: data.telefono || '',
+        name: data.nombre || 'Sin nombre',
+        visits: data.visitas || 1,
+        favZone: data.zona_favorita || 'La Casona',
+        notes: data.notas || ''
+      };
+    }
+  }
 
   if (found) {
     document.getElementById('f-name').value = found.name;
