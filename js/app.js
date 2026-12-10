@@ -80,9 +80,93 @@ async function handleLogout() {
 }
 
 async function unlockApp() {
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) return;
+
+  currentUserEmail = user.email;
+
+  const { data: perfil } = await db
+    .from('perfiles')
+    .select('rol, debe_cambiar_password')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  currentUserRole = perfil?.rol || 'sala';
+
+  // Ocultar pantalla de login
   document.getElementById('auth-screen').classList.add('hidden');
+
+  // Si tiene clave temporal, bloquear pantalla y pedir contraseña nueva
+  if (perfil?.debe_cambiar_password) {
+    document.getElementById('force-password-modal').classList.remove('hidden');
+    return;
+  }
+
+  await initializePanelData();
+}
+
+async function handleForcePasswordChange(e) {
+  e.preventDefault();
+  const p1 = document.getElementById('new-pass-1').value;
+  const p2 = document.getElementById('new-pass-2').value;
+  const errEl = document.getElementById('new-pass-error');
+  const btn = document.getElementById('new-pass-btn');
+
+  errEl.classList.add('hidden');
+
+  if (p1 !== p2) {
+    errEl.textContent = 'Las contraseñas no coinciden.';
+    errEl.classList.remove('hidden');
+    return;
+  }
+
+  if (p1.toLowerCase() === 'juanma') {
+    errEl.textContent = 'Elige una contraseña distinta a la clave temporal.';
+    errEl.classList.remove('hidden');
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Actualizando clave...';
+
+  // 1. Actualizar contraseña en Supabase Auth
+  const { data: { user }, error: authError } = await db.auth.updateUser({ password: p1 });
+
+  if (authError) {
+    btn.disabled = false;
+    btn.textContent = 'Guardar contraseña y entrar';
+    errEl.textContent = 'Error: ' + authError.message;
+    errEl.classList.remove('hidden');
+    return;
+  }
+
+  // 2. Desactivar el aviso de primer acceso en la tabla perfiles
+  await db
+    .from('perfiles')
+    .update({ debe_cambiar_password: false })
+    .eq('id', user.id);
+
+  document.getElementById('force-password-modal').classList.add('hidden');
+  showToast('Contraseña actualizada correctamente');
+  await initializePanelData();
+}
+
+async function initializePanelData() {
+  const adminTab = document.getElementById('tab-admin');
+  if (adminTab) {
+    adminTab.classList.toggle('hidden', currentUserRole !== 'superadmin');
+  }
+
+  const badge = document.getElementById('admin-user-badge');
+  if (badge) {
+    badge.textContent = `${currentUserEmail} · ROL: ${currentUserRole.toUpperCase()}`;
+  }
+
   await loadInitialData();
   renderAll();
+  if (currentUserRole === 'superadmin') {
+    await loadAdminUsers();
+  }
   subscribeRealtime();
 }
 
