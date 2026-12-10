@@ -302,13 +302,26 @@ function clearBookingForm() {
 
 // ==================== NAVEGACIÓN ENTRE PESTAÑAS ====================
 function switchTab(tab) {
-  ['servicio', 'crm', 'stock'].forEach(t => {
-    document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+  ['servicio', 'crm', 'stock', 'admin'].forEach(t => {
+    const view = document.getElementById('view-' + t);
     const btn = document.getElementById('tab-' + t);
+    if (!view || !btn) return;
+
+    view.classList.toggle('hidden', t !== tab);
+    if (t === 'admin' && currentUserRole !== 'superadmin') {
+      btn.classList.add('hidden');
+      return;
+    }
+
     btn.className = t === tab
       ? 'px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white shadow transition flex items-center gap-1.5'
-      : 'px-3.5 py-1.5 rounded-lg text-stone-300 hover:text-white transition flex items-center gap-1.5';
+      : `px-3.5 py-1.5 rounded-lg ${t === 'admin' ? 'text-amber-300' : 'text-stone-300'} hover:text-white transition flex items-center gap-1.5`;
   });
+
+  if (tab === 'admin' && currentUserRole === 'superadmin') {
+    renderAdminZones();
+    loadAdminUsers();
+  }
 }
 
 // ==================== RESUMEN DE CIERRE DE TURNO ====================
