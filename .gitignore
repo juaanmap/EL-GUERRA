@@ -4,3 +4,4 @@ Thumbs.db
 .env.local
 *.log
 node_modules/
+js/config.js

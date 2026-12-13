@@ -1,7 +1,5 @@
 // ==================== CONEXIÓN SUPABASE ====================
-const SUPABASE_URL = 'https://nhyssrhgrhedwcqptdac.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5oeXNzcmhncmhlZHdjcXB0ZGFjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MzU5NjUsImV4cCI6MjExMjQxMTk2NX0.uAv7nhGm0j8--3ICr2KoSadn5RrwRFoxtCQiz6vA5kE';
-const TENANT_ID = 'el-guerra-granada';
+const { SUPABASE_URL, SUPABASE_ANON_KEY, TENANT_ID } = window.ELGUERRA_CONFIG;
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -86,12 +84,51 @@ async function clearLocalSessionState() {
   if (passInput) passInput.value = '';
 }
 
+// Rate limiting simple: max 5 intentos fallidos por email cada 15 min
+function checkRateLimit(email) {
+  const key = `rl:${email.toLowerCase()}`;
+  const data = JSON.parse(localStorage.getItem(key) || '{"count":0,"reset":0}');
+  const now = Date.now();
+  if (now > data.reset) {
+    data.count = 0;
+    data.reset = now + 15 * 60 * 1000; // 15 min
+  }
+  if (data.count >= 5) {
+    const waitMin = Math.ceil((data.reset - now) / 60000);
+    return { allowed: false, waitMin };
+  }
+  return { allowed: true };
+}
+
+function recordFailedAttempt(email) {
+  const key = `rl:${email.toLowerCase()}`;
+  const data = JSON.parse(localStorage.getItem(key) || '{"count":0,"reset":0}');
+  const now = Date.now();
+  if (now > data.reset) {
+    data.count = 0;
+    data.reset = now + 15 * 60 * 1000;
+  }
+  data.count++;
+  localStorage.setItem(key, JSON.stringify(data));
+}
+
+function clearRateLimit(email) {
+  localStorage.removeItem(`rl:${email.toLowerCase()}`);
+}
+
 async function handleLogin(e) {
   e.preventDefault();
   const email = document.getElementById('login-email').value.trim();
   const password = document.getElementById('login-password').value;
   const errEl = document.getElementById('login-error');
   const btn = document.getElementById('login-btn');
+
+  const rl = checkRateLimit(email);
+  if (!rl.allowed) {
+    errEl.textContent = `Demasiados intentos. Espera ${rl.waitMin} min.`;
+    errEl.classList.remove('hidden');
+    return;
+  }
 
   btn.disabled = true;
   btn.textContent = 'Verificando...';
@@ -103,11 +140,13 @@ async function handleLogin(e) {
   btn.textContent = 'Entrar al Panel';
 
   if (error) {
+    recordFailedAttempt(email);
     errEl.textContent = 'Credenciales incorrectas o usuario no autorizado.';
     errEl.classList.remove('hidden');
     return;
   }
 
+  clearRateLimit(email);
   await unlockApp();
 }
 
@@ -373,8 +412,8 @@ function calculateDaysLeft(expiryStr) {
   if (!expiryStr) return 0;
   const cleanDate = String(expiryStr).slice(0, 10);
   const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const exp = new Date(`${cleanDate}T00:00:00`);
+  today.setHours(12, 0, 0, 0); // mediodía local: evita cruce de medianoche / DST
+  const exp = new Date(`${cleanDate}T12:00:00`);
   if (Number.isNaN(exp.getTime())) return 0;
   return Math.max(0, Math.ceil((exp - today) / (1000 * 60 * 60 * 24)));
 }
@@ -696,78 +735,127 @@ function renderBookings() {
 }
 
 async function sendAntiNoShowWa(id) {
+  const booking = bookings.find(b => b.id === id);
+  if (!booking) return;
+  const oldWaConfirmed = booking.waConfirmed;
+  booking.waConfirmed = true;
+  renderBookings();
+
   const { error } = await db.from('reservas').update({ confirmada_wa: true }).eq('id', id);
   if (error) {
+    booking.waConfirmed = oldWaConfirmed;
+    renderBookings();
     showToast('Error al reconfirmar: ' + error.message, true);
     return;
   }
-  await loadInitialData();
-  renderAll();
   showToast('Reserva marcada como reconfirmada');
 }
 
 async function moveBookingZone(id, newZone) {
+  // Optimistic update
+  const booking = bookings.find(b => b.id === id);
+  if (!booking) return;
+  const oldZone = booking.zone;
+  booking.zone = newZone;
+  renderBookings();
+  renderZones();
+  renderTimeline();
+
   const { error } = await db.from('reservas').update({ zona: newZone }).eq('id', id);
   if (error) {
+    booking.zone = oldZone; // revert
+    renderBookings();
+    renderZones();
+    renderTimeline();
     showToast('Error moviendo reserva: ' + error.message, true);
-    await loadInitialData();
-    renderAll();
     return;
   }
-  await loadInitialData();
-  renderAll();
   showToast(`Reserva movida a ${newZone}`);
 }
 
 async function confirmGroup(id) {
+  const booking = bookings.find(b => b.id === id);
+  if (!booking) return;
+  const oldStatus = booking.status;
+  booking.status = 'Confirmada';
+  renderBookings();
+  renderZones();
+  renderTimeline();
+  renderShiftSummary();
+
   const { error } = await db.from('reservas').update({ estado: 'Confirmada' }).eq('id', id);
   if (error) {
+    booking.status = oldStatus;
+    renderBookings();
+    renderZones();
+    renderTimeline();
+    renderShiftSummary();
     showToast('Error confirmando grupo: ' + error.message, true);
     return;
   }
-  await loadInitialData();
-  renderAll();
   showToast('Grupo confirmado');
 }
 
 async function deleteBooking(id) {
-  const removed = bookings.find(item => item.id === id);
+  const booking = bookings.find(b => b.id === id);
+  if (!booking) return;
+  const oldStatus = booking.status;
+  booking.status = 'Cancelada';
+  renderBookings();
+  renderZones();
+  renderTimeline();
+  renderShiftSummary();
+  renderWaitlist();
+
   const { error } = await db
     .from('reservas')
     .update({ estado: 'Cancelada' })
     .eq('id', id);
 
   if (error) {
+    booking.status = oldStatus;
+    renderBookings();
+    renderZones();
+    renderTimeline();
+    renderShiftSummary();
+    renderWaitlist();
     showToast('Error al cancelar reserva: ' + error.message, true);
     return;
   }
 
-  await loadInitialData();
-  renderAll();
-
-  if (removed) {
-    const waiting = waitlist.find(w => w.turno === currentTurno && w.zone === removed.zone);
-    if (waiting) {
-      showToast(`Hueco libre en ${removed.zone}: ${waiting.name} (${waiting.pax} pax) espera mesa`);
-      return;
-    }
+  const waiting = waitlist.find(w => w.turno === currentTurno && w.zone === booking.zone);
+  if (waiting) {
+    showToast(`Hueco libre en ${booking.zone}: ${waiting.name} (${waiting.pax} pax) espera mesa`);
+    return;
   }
   showToast('Reserva marcada como cancelada');
 }
 
 async function restoreBooking(id) {
+  const booking = bookings.find(b => b.id === id);
+  if (!booking) return;
+  const oldStatus = booking.status;
+  booking.status = 'Confirmada';
+  renderBookings();
+  renderZones();
+  renderTimeline();
+  renderShiftSummary();
+
   const { error } = await db
     .from('reservas')
     .update({ estado: 'Confirmada' })
     .eq('id', id);
 
   if (error) {
+    booking.status = oldStatus;
+    renderBookings();
+    renderZones();
+    renderTimeline();
+    renderShiftSummary();
     showToast('Error al reactivar reserva: ' + error.message, true);
     return;
   }
 
-  await loadInitialData();
-  renderAll();
   showToast('Reserva reactivada');
 }
 
@@ -791,22 +879,44 @@ function closeEditModal() {
 async function saveEditedBooking(e) {
   e.preventDefault();
   const id = parseInt(document.getElementById('edit-id').value, 10);
-  const { error } = await db.from('reservas').update({
+  const booking = bookings.find(b => b.id === id);
+  if (!booking) return;
+
+  const newData = {
     nombre: document.getElementById('edit-name').value.trim(),
     hora: document.getElementById('edit-time').value,
     personas: parseInt(document.getElementById('edit-pax').value, 10),
     zona: document.getElementById('edit-zone').value,
     notas: document.getElementById('edit-notes').value.trim()
-  }).eq('id', id);
+  };
+
+  const oldData = { ...booking };
+  Object.assign(booking, {
+    name: newData.nombre,
+    time: normalizeTime(newData.hora),
+    pax: newData.personas,
+    zone: newData.zona,
+    notes: newData.notas
+  });
+
+  renderBookings();
+  renderZones();
+  renderTimeline();
+  renderShiftSummary();
+
+  const { error } = await db.from('reservas').update(newData).eq('id', id);
 
   if (error) {
+    Object.assign(booking, oldData);
+    renderBookings();
+    renderZones();
+    renderTimeline();
+    renderShiftSummary();
     showToast('Error actualizando reserva: ' + error.message, true);
     return;
   }
 
   closeEditModal();
-  await loadInitialData();
-  renderAll();
   showToast('Reserva actualizada');
 }
 
@@ -830,7 +940,22 @@ async function addFormToWaitlist() {
     return;
   }
 
-  const { error } = await db.from('lista_espera').insert({
+  // Optimistic: add to local array immediately
+  const tempId = Date.now(); // temporary ID until server responds
+  const newWaitlistItem = {
+    id: tempId,
+    turno: currentTurno,
+    time: normalizeTime(time),
+    name,
+    phone,
+    pax,
+    zone,
+    notes
+  };
+  waitlist.push(newWaitlistItem);
+  renderWaitlist();
+
+  const { data, error } = await db.from('lista_espera').insert({
     tenant_id: TENANT_ID,
     fecha,
     turno: currentTurno,
@@ -840,16 +965,22 @@ async function addFormToWaitlist() {
     personas: pax,
     zona: zone,
     notas: notes
-  });
+  }).select('id').single();
 
   if (error) {
+    // Revert: remove the optimistic item
+    waitlist = waitlist.filter(w => w.id !== tempId);
+    renderWaitlist();
     showToast('Error lista espera: ' + error.message, true);
     return;
   }
 
+  // Replace temp ID with real ID from server
+  const inserted = waitlist.find(w => w.id === tempId);
+  if (inserted) inserted.id = data.id;
+
   clearBookingForm();
-  await loadInitialData();
-  renderAll();
+  renderWaitlist();
   showToast(`${name} añadido a lista de espera`);
 }
 
@@ -883,11 +1014,36 @@ function renderWaitlist() {
 }
 
 async function promoteWaitlist(id) {
-  const item = waitlist.find(w => w.id === id);
-  if (!item) return;
+  const itemIndex = waitlist.findIndex(w => w.id === id);
+  if (itemIndex === -1) return;
+  const item = waitlist[itemIndex];
   const fecha = document.getElementById('service-date').value;
 
-  const { error: insertError } = await db.from('reservas').insert({
+  // Optimistic: remove from waitlist, add to bookings
+  waitlist.splice(itemIndex, 1);
+  const tempBookingId = Date.now();
+  const newBooking = {
+    id: tempBookingId,
+    turno: item.turno,
+    time: normalizeTime(item.time),
+    name: item.name,
+    phone: item.phone,
+    pax: item.pax,
+    zone: item.zone,
+    status: 'Confirmada',
+    origin: 'Teléfono',
+    waConfirmed: true,
+    notes: item.notes ? `${item.notes} · Desde espera` : 'Desde lista de espera'
+  };
+  bookings.push(newBooking);
+
+  renderBookings();
+  renderZones();
+  renderTimeline();
+  renderShiftSummary();
+  renderWaitlist();
+
+  const { data, error: insertError } = await db.from('reservas').insert({
     tenant_id: TENANT_ID,
     fecha,
     turno: item.turno,
@@ -900,31 +1056,53 @@ async function promoteWaitlist(id) {
     origen: 'Teléfono',
     confirmada_wa: true,
     notas: item.notes ? `${item.notes} · Desde espera` : 'Desde lista de espera'
-  });
+  }).select('id').single();
 
   if (insertError) {
+    // Revert: remove booking, restore waitlist
+    bookings = bookings.filter(b => b.id !== tempBookingId);
+    waitlist.splice(itemIndex, 0, item);
+    renderBookings();
+    renderZones();
+    renderTimeline();
+    renderShiftSummary();
+    renderWaitlist();
     showToast('Error asignando mesa: ' + insertError.message, true);
     return;
   }
+
+  // Replace temp ID with real ID
+  const inserted = bookings.find(b => b.id === tempBookingId);
+  if (inserted) inserted.id = data.id;
 
   const { error: deleteError } = await db.from('lista_espera').delete().eq('id', id);
   if (deleteError) {
     showToast('Mesa creada, pero no se quitó de espera: ' + deleteError.message, true);
   }
 
-  await loadInitialData();
-  renderAll();
+  renderBookings();
+  renderZones();
+  renderTimeline();
+  renderShiftSummary();
+  renderWaitlist();
   showToast(`Mesa asignada a ${item.name}`);
 }
 
 async function removeWaitlist(id) {
+  const itemIndex = waitlist.findIndex(w => w.id === id);
+  if (itemIndex === -1) return;
+  const removedItem = waitlist[itemIndex];
+
+  waitlist.splice(itemIndex, 1);
+  renderWaitlist();
+
   const { error } = await db.from('lista_espera').delete().eq('id', id);
   if (error) {
+    waitlist.splice(itemIndex, 0, removedItem);
+    renderWaitlist();
     showToast('Error quitando de lista de espera: ' + error.message, true);
     return;
   }
-  await loadInitialData();
-  renderAll();
 }
 
 // ==================== CRM LLAMADAS Y MEMORIA HABITUALES ====================
@@ -1003,6 +1181,27 @@ async function addManualBooking(e) {
     return;
   }
 
+  // Optimistic add
+  const tempId = Date.now();
+  const newBooking = {
+    id: tempId,
+    turno: currentTurno,
+    time: normalizeTime(time),
+    name,
+    phone,
+    pax,
+    zone,
+    status: 'Confirmada',
+    origin: 'Teléfono',
+    waConfirmed: false,
+    notes
+  };
+  bookings.push(newBooking);
+  renderBookings();
+  renderZones();
+  renderTimeline();
+  renderShiftSummary();
+
   const { error } = await db.rpc('crear_reserva_con_cliente', {
     p_fecha: fecha,
     p_turno: currentTurno,
@@ -1016,13 +1215,22 @@ async function addManualBooking(e) {
   });
 
   if (error) {
+    bookings = bookings.filter(b => b.id !== tempId);
+    renderBookings();
+    renderZones();
+    renderTimeline();
+    renderShiftSummary();
     showToast('Error al guardar reserva: ' + error.message, true);
     return;
   }
 
   clearBookingForm();
-  await loadInitialData();
-  renderAll();
+  // Note: RPC may create/update customer; we'd need to refresh customers for visit count
+  // For now, skip full reload. Customer visit count will sync on next page load.
+  renderBookings();
+  renderZones();
+  renderTimeline();
+  renderShiftSummary();
   showToast(`Reserva de ${name} añadida`);
 }
 
@@ -1031,12 +1239,13 @@ async function handleRainToggle() {
   const selectedDate = document.getElementById('service-date').value;
   const exteriorZones = ZONES_CONFIG.filter(z => z.env === 'Exterior');
   const anyActive = exteriorZones.some(z => z.active);
+  const newState = !anyActive; // new active state
 
   const rows = exteriorZones.map(z => ({
     tenant_id: TENANT_ID,
     fecha: selectedDate,
     zona_nombre: z.name,
-    cerrada: anyActive
+    cerrada: !newState
   }));
 
   const { error } = await db
@@ -1048,10 +1257,11 @@ async function handleRainToggle() {
     return;
   }
 
-  await loadInitialData();
+  // Optimistic update: toggle zone active state locally
+  exteriorZones.forEach(z => { z.active = newState; });
   renderZones();
 
-  if (anyActive) {
+  if (!newState) { // closing exterior
     const affected = bookings.filter(
       b =>
         b.turno === currentTurno &&
@@ -1088,21 +1298,48 @@ async function relocateAllTo(targetZone) {
       (b.zone === 'Terraza' || b.zone === 'Los Toneles')
   );
 
+  // Optimistic update
+  const oldZones = new Map();
+  affected.forEach(b => {
+    oldZones.set(b.id, b.zone);
+    b.zone = targetZone;
+    b.notes = b.notes ? `${b.notes} · Reubicado lluvia` : 'Reubicado lluvia';
+  });
+
+  renderBookings();
+  renderZones();
+  renderTimeline();
+  renderShiftSummary();
+
+  let hasError = false;
   for (const b of affected) {
     const { error } = await db.from('reservas').update({
       zona: targetZone,
-      notas: b.notes ? `${b.notes} · Reubicado lluvia` : 'Reubicado lluvia'
+      notas: b.notes
     }).eq('id', b.id);
 
     if (error) {
+      hasError = true;
       showToast('Error reubicando reservas: ' + error.message, true);
-      return;
+      break;
     }
   }
 
+  if (hasError) {
+    // Revert all
+    affected.forEach(b => { b.zone = oldZones.get(b.id); });
+    renderBookings();
+    renderZones();
+    renderTimeline();
+    renderShiftSummary();
+    return;
+  }
+
   closeRainModal();
-  await loadInitialData();
-  renderAll();
+  renderBookings();
+  renderZones();
+  renderTimeline();
+  renderShiftSummary();
   showToast(`Reservas movidas a ${targetZone}`);
 }
 
@@ -1145,7 +1382,21 @@ async function addStockBatch(e) {
   const boxesCount = parseInt(document.getElementById('st-boxes').value, 10);
   const expiry = document.getElementById('st-expiry').value;
 
-  const { error } = await db.from('bebidas').insert({
+  const tempId = Date.now();
+  const newItem = {
+    id: tempId,
+    name,
+    location,
+    boxesCount,
+    unitLabel: 'cajas',
+    expiry,
+    daysLeft: calculateDaysLeft(expiry),
+    promoted: false
+  };
+  stockItems.push(newItem);
+  renderStockTable();
+
+  const { data, error } = await db.from('bebidas').insert({
     tenant_id: TENANT_ID,
     nombre: name,
     ubicacion: location,
@@ -1153,16 +1404,20 @@ async function addStockBatch(e) {
     unidad: 'cajas',
     caducidad: expiry,
     prioridad_barra: false
-  });
+  }).select('id').single();
 
   if (error) {
+    stockItems = stockItems.filter(i => i.id !== tempId);
+    renderStockTable();
     showToast('Error guardando lote: ' + error.message, true);
     return;
   }
 
+  const inserted = stockItems.find(i => i.id === tempId);
+  if (inserted) inserted.id = data.id;
+
   document.getElementById('st-name').value = '';
   document.getElementById('st-location').value = '';
-  await loadInitialData();
   renderStockTable();
   showToast(`Lote guardado: ${name}`);
 }
@@ -1171,16 +1426,31 @@ async function consumeStockBox(id) {
   const item = stockItems.find(i => i.id === id);
   if (!item) return;
 
-  const { error } = item.boxesCount > 1
-    ? await db.from('bebidas').update({ cajas: item.boxesCount - 1 }).eq('id', id)
-    : await db.from('bebidas').delete().eq('id', id);
+  const oldBoxesCount = item.boxesCount;
+  const shouldDelete = item.boxesCount <= 1;
+
+  if (shouldDelete) {
+    stockItems = stockItems.filter(i => i.id !== id);
+  } else {
+    item.boxesCount -= 1;
+  }
+  renderStockTable();
+
+  const { error } = shouldDelete
+    ? await db.from('bebidas').delete().eq('id', id)
+    : await db.from('bebidas').update({ cajas: item.boxesCount }).eq('id', id);
 
   if (error) {
+    if (shouldDelete) {
+      stockItems.push(item);
+    } else {
+      item.boxesCount = oldBoxesCount;
+    }
+    renderStockTable();
     showToast('Error actualizando stock: ' + error.message, true);
     return;
   }
 
-  await loadInitialData();
   renderStockTable();
   showToast('Stock actualizado');
 }
@@ -1239,17 +1509,22 @@ async function promoteBeverage(id) {
   const item = stockItems.find(i => i.id === id);
   if (!item) return;
 
+  const oldPromoted = item.promoted;
+  item.promoted = !item.promoted;
+  renderStockTable();
+
   const { error } = await db
     .from('bebidas')
-    .update({ prioridad_barra: !item.promoted })
+    .update({ prioridad_barra: item.promoted })
     .eq('id', id);
 
   if (error) {
+    item.promoted = oldPromoted;
+    renderStockTable();
     showToast('Error actualizando prioridad: ' + error.message, true);
     return;
   }
 
-  await loadInitialData();
   renderStockTable();
 }
 
@@ -1283,9 +1558,10 @@ function addWaBubble(sender, text) {
   const body = document.getElementById('wa-chat-body');
   const align = sender === 'user' ? 'justify-end' : 'justify-start';
   const bg = sender === 'user' ? 'bg-[#DCF8C6] text-stone-900' : 'bg-white text-stone-800';
+  const safeText = sender === 'user' ? escapeHTML(text) : text;
   body.innerHTML += `
     <div class="flex ${align}">
-      <div class="${bg} px-3 py-2 rounded-xl shadow-xs max-w-[88%] text-xs leading-relaxed">${text}</div>
+      <div class="${bg} px-3 py-2 rounded-xl shadow-xs max-w-[88%] text-xs leading-relaxed">${safeText}</div>
     </div>
   `;
   body.scrollTop = body.scrollHeight;
@@ -1455,7 +1731,24 @@ function waSelectZone(zone) {
 async function waConfirmAndSaveDraft() {
   const fecha = document.getElementById('service-date').value;
 
-  const { error } = await db.from('reservas').insert({
+  // Optimistic add
+  const tempId = Date.now();
+  const newBooking = {
+    id: tempId,
+    turno: waDraft.turno,
+    time: normalizeTime(waDraft.time),
+    name: waDraft.name,
+    phone: waDraft.phone,
+    pax: waDraft.pax,
+    zone: waDraft.zone,
+    status: waDraft.status,
+    origin: 'WhatsApp',
+    waConfirmed: waDraft.status === 'Confirmada',
+    notes: waDraft.notes
+  };
+  bookings.push(newBooking);
+
+  const { data, error } = await db.from('reservas').insert({
     tenant_id: TENANT_ID,
     fecha,
     turno: waDraft.turno,
@@ -1468,12 +1761,20 @@ async function waConfirmAndSaveDraft() {
     origen: 'WhatsApp',
     confirmada_wa: waDraft.status === 'Confirmada',
     notas: waDraft.notes
-  });
+  }).select('id').single();
 
   if (error) {
+    bookings = bookings.filter(b => b.id !== tempId);
+    renderBookings();
+    renderZones();
+    renderTimeline();
+    renderShiftSummary();
     showToast('Error guardando reserva WhatsApp: ' + error.message, true);
     return;
   }
+
+  const inserted = bookings.find(b => b.id === tempId);
+  if (inserted) inserted.id = data.id;
 
   const savedName = waDraft.name;
   const savedTime = waDraft.time;
@@ -1482,9 +1783,21 @@ async function waConfirmAndSaveDraft() {
   const savedStatus = waDraft.status;
 
   resetWaDraft();
-  setTurno(savedTurno);
-  await loadInitialData();
-  renderAll();
+  // Actualizar turno sin doble render: solo currentTurno + UI botones
+  currentTurno = savedTurno;
+  document.getElementById('list-turno-label').textContent = savedTurno;
+  document.getElementById('btn-mediodia').className = savedTurno === 'Mediodía'
+    ? 'px-3 py-1 rounded-md text-xs font-semibold bg-white shadow text-stone-900 transition'
+    : 'px-3 py-1 rounded-md text-xs font-semibold text-stone-600 hover:text-stone-900 transition';
+  document.getElementById('btn-noche').className = savedTurno === 'Noche'
+    ? 'px-3 py-1 rounded-md text-xs font-semibold bg-white shadow text-stone-900 transition'
+    : 'px-3 py-1 rounded-md text-xs font-semibold text-stone-600 hover:text-stone-900 transition';
+  document.getElementById('f-time').value = savedTurno === 'Mediodía' ? '14:30' : '21:30';
+
+  renderBookings();
+  renderZones();
+  renderTimeline();
+  renderShiftSummary();
 
   addWaBubble('bot', savedStatus === 'Confirmada'
     ? `✅ <strong>¡Reserva de ${escapeHTML(savedName)} añadida!</strong> Te esperamos a las <strong>${escapeHTML(savedTime)}</strong> en <strong>${escapeHTML(savedZone)}</strong>.`
@@ -1662,18 +1975,27 @@ async function saveZoneCapacity(zoneId, zoneName) {
   const newCap = parseInt(document.getElementById(`cap-zone-${zoneId}`).value, 10);
   if (!newCap || newCap < 1) return;
 
+  const zone = ZONES_CONFIG.find(z => z.id === zoneId);
+  if (!zone) return;
+  const oldCap = zone.capacity;
+  zone.capacity = newCap;
+  renderZones();
+  renderAdminZones();
+
   const { error } = await db
     .from('zonas')
     .update({ aforo_orientativo: newCap })
     .eq('id', zoneId);
 
   if (error) {
+    zone.capacity = oldCap;
+    renderZones();
+    renderAdminZones();
     showToast('Error guardando aforo: ' + error.message, true);
     return;
   }
 
-  await loadInitialData();
-  renderAll();
+  renderZones();
   renderAdminZones();
   showToast(`Aforo de ${zoneName} actualizado a ${newCap} pax`);
 }

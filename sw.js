@@ -1,4 +1,4 @@
-const CACHE_NAME = 'el-guerra-v1';
+const CACHE_NAME = 'el-guerra-v2';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -32,8 +32,11 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        const clone = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        // Solo cachear respuestas exitosas (2xx)
+        if (response.ok) {
+          const clone = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        }
         return response;
       })
       .catch(() => caches.match(event.request))
