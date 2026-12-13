@@ -1,0 +1,22 @@
+{
+  "name": "El Guerra · Gestión Integral & CRM",
+  "short_name": "El Guerra",
+  "description": "Sistema de gestión de reservas, CRM y stock para El Guerra (Granada)",
+  "start_url": "/EL-GUERRA/",
+  "scope": "/EL-GUERRA/",
+  "display": "standalone",
+  "background_color": "#1c1917",
+  "theme_color": "#1c1917",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/EL-GUERRA/icons.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["business", "productivity"],
+  "lang": "es",
+  "dir": "ltr"
+}
