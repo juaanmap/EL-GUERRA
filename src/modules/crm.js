@@ -4,6 +4,7 @@ import { getDB } from './auth.js';
 import { showToast, escapeHTML } from '../utils/dom.js';
 import { isValidPhone } from '../utils/validation.js';
 import { TENANT_ID } from '../config.js';
+import { switchTab } from './ui.js';
 
 export function initCRM() {
   customerStore.subscribe(() => renderCrmTable());
@@ -87,5 +88,4 @@ function quickBookFromCrm(phone) {
 }
 
 // Expose globally
-window.lookupCustomer = lookupCustomer;
 window.quickBookFromCrm = quickBookFromCrm;

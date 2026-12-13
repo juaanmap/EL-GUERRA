@@ -20,7 +20,7 @@ export function setCurrentTurno(turno) {
   currentTurno = turno;
 }
 
-async function addFormToWaitlist() {
+export async function addFormToWaitlist() {
   const phone = document.getElementById('f-phone').value.replace(/\s+/g, '');
   const name = document.getElementById('f-name').value.trim();
   const time = document.getElementById('f-time').value;
@@ -70,7 +70,7 @@ function clearBookingForm() {
   document.getElementById('f-phone').focus();
 }
 
-async function promoteWaitlist(id) {
+export async function promoteWaitlist(id) {
   const itemIndex = waitlistStore.state.items.findIndex(w => w.id === id);
   if (itemIndex === -1) return;
   const item = waitlistStore.state.items[itemIndex];
@@ -110,7 +110,7 @@ async function promoteWaitlist(id) {
   showToast(`Mesa asignada a ${item.name}`);
 }
 
-async function removeWaitlist(id) {
+export async function removeWaitlist(id) {
   const itemIndex = waitlistStore.state.items.findIndex(w => w.id === id);
   if (itemIndex === -1) return;
   const removedItem = waitlistStore.state.items[itemIndex];
@@ -155,7 +155,6 @@ function renderWaitlist() {
   `).join('');
 }
 
-// Expose globally
-window.addFormToWaitlist = addFormToWaitlist;
+// Expose globally for inline onclick handlers in renderWaitlist
 window.promoteWaitlist = promoteWaitlist;
 window.removeWaitlist = removeWaitlist;

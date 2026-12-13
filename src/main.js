@@ -19,6 +19,7 @@ import { initAdmin } from './modules/admin.js';
 import { initWA } from './modules/wa.js';
 import { initRain } from './modules/rain.js';
 import { initPrint } from './modules/print.js';
+import { initGlobalUI } from './modules/ui.js';
 
 // Utils
 import { applySavedTheme, toggleDarkMode } from './utils/dom.js';
@@ -29,6 +30,7 @@ window.toggleDarkMode = toggleDarkMode;
 // Initialize app
 document.addEventListener('DOMContentLoaded', async () => {
   applySavedTheme();
+  initGlobalUI();
 
   // Initialize all modules
   await initAuth();

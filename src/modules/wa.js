@@ -5,6 +5,7 @@ import { getDB } from './auth.js';
 import { showToast, escapeHTML } from '../utils/dom.js';
 import { normalizeTime, getLocalDateString } from '../utils/date.js';
 import { TENANT_ID } from '../config.js';
+import { setTurno } from './bookings.js';
 
 let waDraft = null;
 

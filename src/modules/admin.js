@@ -7,6 +7,7 @@ import { showToast, escapeHTML, applySavedTheme, toggleDarkMode } from '../utils
 import { getLocalDateString } from '../utils/date.js';
 import { exportClientsCSV, exportReservasCSV } from '../utils/export.js';
 import { TENANT_ID } from '../config.js';
+import { switchTab } from './ui.js';
 
 export function initAdmin() {
   zoneStore.subscribe(() => {
@@ -47,7 +48,7 @@ function setupExportButtons() {
   document.querySelector('[onclick="exportReservasCSV()"]')?.addEventListener('click', () => exportReservasCSV(bookingStore.state.bookings, document.getElementById('service-date').value));
 }
 
-async function loadAdminUsers() {
+export async function loadAdminUsers() {
   const tbody = document.getElementById('admin-users-tbody');
   if (!tbody) return;
 
@@ -85,7 +86,7 @@ async function loadAdminUsers() {
   `).join('');
 }
 
-function renderAdminZones() {
+export function renderAdminZones() {
   const grid = document.getElementById('admin-zones-grid');
   if (!grid) return;
 

@@ -7,6 +7,7 @@ import { showToast, escapeHTML, syncZoneSelects } from '../utils/dom.js';
 import { normalizeTime, getLocalDateString } from '../utils/date.js';
 import { isValidPhone } from '../utils/validation.js';
 import { TENANT_ID } from '../config.js';
+import { addFormToWaitlist } from './waitlist.js';
 
 let currentTurno = 'Mediodía';
 let currentZoneFilter = 'TODAS';
@@ -93,7 +94,7 @@ function setupTurnoButtons() {
   document.getElementById('btn-noche')?.addEventListener('click', () => setTurno('Noche'));
 }
 
-function setTurno(turno) {
+export function setTurno(turno) {
   currentTurno = turno;
   zoneStore.setTurno(turno);
   document.getElementById('list-turno-label').textContent = turno;
@@ -249,7 +250,6 @@ async function lookupCustomer(rawPhone) {
 window.lookupCustomer = lookupCustomer;
 window.appendTag = appendTag;
 window.clearBookingForm = clearBookingForm;
-window.addFormToWaitlist = addFormToWaitlist;
 
 function renderShiftSummary() {
   const allTurno = bookingStore.getByTurno(currentTurno);

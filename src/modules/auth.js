@@ -310,14 +310,6 @@ export async function initAuth() {
   const stExpiry = document.getElementById('st-expiry');
   if (stExpiry) stExpiry.value = getLocalDateString(30);
 
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      closeWaSimulator();
-      closeRainModal();
-      closeEditModal();
-    }
-  });
-
   db.auth.onAuthStateChange((event) => {
     if (event === 'SIGNED_OUT') {
       clearLocalSessionState();
@@ -328,21 +320,4 @@ export async function initAuth() {
   if (session) {
     await unlockApp();
   }
-}
-
-// Placeholder functions for modals - will be implemented in respective modules
-window.closeWaSimulator = closeWaSimulator;
-window.closeRainModal = closeRainModal;
-window.closeEditModal = closeEditModal;
-
-function closeWaSimulator() {
-  document.getElementById('wa-modal')?.classList.add('hidden');
-}
-
-function closeRainModal() {
-  document.getElementById('rain-modal')?.classList.add('hidden');
-}
-
-function closeEditModal() {
-  document.getElementById('edit-modal')?.classList.add('hidden');
 }
