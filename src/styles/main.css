@@ -14,27 +14,11 @@
 
 /* ==================== REGLAS DE IMPRESIÓN A4 ==================== */
 @media print {
-  .no-print {
-    display: none !important;
-  }
-
-  #print-sheet {
-    display: block !important;
-  }
-
-  body {
-    background: #ffffff !important;
-    color: #000000 !important;
-  }
-
-  .print-logo {
-    filter: grayscale(100%) contrast(135%);
-  }
-
-  .zone-print-block {
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }
+  .no-print { display: none !important; }
+  #print-sheet { display: block !important; }
+  body { background: #ffffff !important; color: #000000 !important; }
+  .print-logo { filter: grayscale(100%) contrast(135%); }
+  .zone-print-block { break-inside: avoid; page-break-inside: avoid; }
 }
 
 /* ==================== MODO OSCURO (TURNO NOCHE) ==================== */
@@ -66,20 +50,15 @@ body.dark-mode select {
 
 body.dark-mode .text-stone-900,
 body.dark-mode .text-stone-800,
-body.dark-mode .text-stone-700 {
-  color: #f5f5f4 !important;
-}
+body.dark-mode .text-stone-700 { color: #f5f5f4 !important; }
 
 body.dark-mode .text-stone-600,
-body.dark-mode .text-stone-500 {
-  color: #a8a29e !important;
-}
+body.dark-mode .text-stone-500 { color: #a8a29e !important; }
 
 body.dark-mode .divide-stone-100 > :not([hidden]) ~ :not([hidden]),
 body.dark-mode .border-stone-200,
-body.dark-mode .border-stone-300 {
-  border-color: #292524 !important;
-}
+body.dark-mode .border-stone-300 { border-color: #292524 !important; }
+
 body.dark-mode .bg-amber-50,
 body.dark-mode .bg-amber-50\/70,
 body.dark-mode .bg-amber-50\/80,
@@ -112,12 +91,8 @@ body.dark-mode .bg-rose-50\/40 {
 
 body.dark-mode .text-amber-950,
 body.dark-mode .text-amber-900,
-body.dark-mode .text-amber-800 {
-  color: #fcd34d !important;
-}
+body.dark-mode .text-amber-800 { color: #fcd34d !important; }
 
 body.dark-mode .text-emerald-900,
 body.dark-mode .text-sky-900,
-body.dark-mode .text-rose-800 {
-  color: #f5f5f4 !important;
-}
+body.dark-mode .text-rose-800 { color: #f5f5f4 !important; }

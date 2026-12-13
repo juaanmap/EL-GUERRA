@@ -1,0 +1,101 @@
+// src/utils/dom.js
+
+export function escapeHTML(str) {
+  return String(str ?? '').replace(/[&<>"']/g, m => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[m]);
+}
+
+export function showToast(msg, isError = false) {
+  const t = document.getElementById('toast');
+  if (!t) return;
+  t.textContent = msg;
+  t.style.backgroundColor = isError ? '#be123c' : '#1c1917';
+  t.style.color = '#ffffff';
+  t.classList.remove('opacity-0');
+  setTimeout(() => t.classList.add('opacity-0'), 3500);
+}
+
+export function applySavedTheme() {
+  const isDark = localStorage.getItem('elguerra_dark_mode') === 'true';
+  document.body.classList.toggle('dark-mode', isDark);
+  updateThemeButtons(isDark);
+}
+
+export function toggleDarkMode() {
+  const isDark = !document.body.classList.contains('dark-mode');
+  document.body.classList.toggle('dark-mode', isDark);
+  localStorage.setItem('elguerra_dark_mode', isDark);
+  updateThemeButtons(isDark);
+  showToast(isDark ? 'Modo oscuro activado' : 'Modo claro activado');
+}
+
+function updateThemeButtons(isDark) {
+  const adminBtn = document.getElementById('btn-theme-toggle');
+  if (adminBtn) {
+    adminBtn.textContent = isDark ? '☀️ Cambiar a Modo Claro' : '🌙 Activar Modo Oscuro';
+  }
+  const headerBtn = document.getElementById('btn-header-theme');
+  if (headerBtn) {
+    headerBtn.textContent = isDark ? '☀️' : '🌙';
+  }
+}
+
+export function syncZoneSelects(zones) {
+  const formSelect = document.getElementById('f-zone');
+  const editSelect = document.getElementById('edit-zone');
+
+  if (formSelect) {
+    const prev = formSelect.value;
+    formSelect.innerHTML = zones.map(z =>
+      `<option value="${escapeHTML(z.name)}">${escapeHTML(z.name)} (${escapeHTML(z.env)})</option>`
+    ).join('');
+    if (prev && zones.some(z => z.name === prev)) formSelect.value = prev;
+  }
+
+  if (editSelect) {
+    const prevEdit = editSelect.value;
+    editSelect.innerHTML = zones.map(z =>
+      `<option value="${escapeHTML(z.name)}">${escapeHTML(z.name)}</option>`
+    ).join('');
+    if (prevEdit && zones.some(z => z.name === prevEdit)) editSelect.value = prevEdit;
+  }
+}
+
+export function createRateLimiter() {
+  const MAX_ATTEMPTS = 5;
+  const WINDOW_MS = 15 * 60 * 1000; // 15 min
+
+  function checkRateLimit(email) {
+    const key = `rl:${email.toLowerCase()}`;
+    const data = JSON.parse(localStorage.getItem(key) || '{"count":0,"reset":0}');
+    const now = Date.now();
+    if (now > data.reset) {
+      data.count = 0;
+      data.reset = now + WINDOW_MS;
+    }
+    return { allowed: data.count < MAX_ATTEMPTS, waitMin: Math.ceil((data.reset - now) / 60000) };
+  }
+
+  function recordFailedAttempt(email) {
+    const key = `rl:${email.toLowerCase()}`;
+    const data = JSON.parse(localStorage.getItem(key) || '{"count":0,"reset":0}');
+    const now = Date.now();
+    if (now > data.reset) {
+      data.count = 0;
+      data.reset = now + WINDOW_MS;
+    }
+    data.count++;
+    localStorage.setItem(key, JSON.stringify(data));
+  }
+
+  function clearRateLimit(email) {
+    localStorage.removeItem(`rl:${email.toLowerCase()}`);
+  }
+
+  return { checkRateLimit, recordFailedAttempt, clearRateLimit };
+}
