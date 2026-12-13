@@ -10,7 +10,7 @@ import { stockStore } from './stores/StockStore.js';
 import { waitlistStore } from './stores/WaitlistStore.js';
 
 // Modules
-import { initAuth } from './modules/auth.js';
+import { initAuth, handleLogout } from './modules/auth.js';
 import { initBookings } from './modules/bookings.js';
 import { initStock } from './modules/stock.js';
 import { initWaitlist } from './modules/waitlist.js';
@@ -18,7 +18,7 @@ import { initCRM } from './modules/crm.js';
 import { initAdmin } from './modules/admin.js';
 import { initWA } from './modules/wa.js';
 import { initRain } from './modules/rain.js';
-import { initPrint } from './modules/print.js';
+import { initPrint, preparePrint } from './modules/print.js';
 import { initGlobalUI } from './modules/ui.js';
 
 // Utils
@@ -26,6 +26,8 @@ import { applySavedTheme, toggleDarkMode } from './utils/dom.js';
 
 // Global exports for inline onclick handlers (transition period)
 window.toggleDarkMode = toggleDarkMode;
+window.handleLogout = handleLogout;
+window.preparePrint = preparePrint;
 
 // Initialize app
 document.addEventListener('DOMContentLoaded', async () => {

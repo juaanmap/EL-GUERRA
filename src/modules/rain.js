@@ -11,7 +11,7 @@ export function initRain() {
   zoneStore.subscribe(() => updateRainButton());
   document.getElementById('btn-lluvia')?.addEventListener('click', handleRainToggle);
   document.querySelector('#rain-modal [onclick="closeRainModal()"]')?.addEventListener('click', closeRainModal);
-  document.querySelector('#rain-modal [onclick^="relocateAllTo"]')?.forEach(btn => {
+  document.querySelectorAll('#rain-modal [onclick^="relocateAllTo"]').forEach(btn => {
     btn.addEventListener('click', () => relocateAllTo(btn.dataset.zone));
   });
 }
