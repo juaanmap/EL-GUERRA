@@ -10,7 +10,7 @@ import { stockStore } from './stores/StockStore.js';
 import { waitlistStore } from './stores/WaitlistStore.js';
 
 // Modules
-import { initAuth, handleLogout } from './modules/auth.js';
+import { initAuth, handleLogin, handleLogout, handleForcePasswordChange } from './modules/auth.js';
 import { initBookings } from './modules/bookings.js';
 import { initStock } from './modules/stock.js';
 import { initWaitlist } from './modules/waitlist.js';
@@ -18,15 +18,17 @@ import { initCRM } from './modules/crm.js';
 import { initAdmin } from './modules/admin.js';
 import { initWA } from './modules/wa.js';
 import { initRain } from './modules/rain.js';
-import { initPrint } from './modules/print.js';
+import { initPrint, preparePrint } from './modules/print.js';
 import { initGlobalUI } from './modules/ui.js';
 
 // Utils
 import { applySavedTheme, toggleDarkMode } from './utils/dom.js';
 
-// Global exports for inline onclick handlers (transition period)
+// Global exports for inline onclick/onsubmit handlers
 window.toggleDarkMode = toggleDarkMode;
+window.handleLogin = handleLogin;
 window.handleLogout = handleLogout;
+window.handleForcePasswordChange = handleForcePasswordChange;
 window.preparePrint = preparePrint;
 
 // Initialize app
@@ -34,8 +36,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   applySavedTheme();
   initGlobalUI();
 
-  // Initialize all modules
-  await initAuth();
+  // Inicializar listeners y suscripciones ANTES de cargar la sesión y datos
   initBookings();
   initStock();
   initWaitlist();
@@ -45,13 +46,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   initRain();
   initPrint();
 
-  // Register service worker (only if sw.js exists)
+  await initAuth();
+
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {
-      // sw.js not found - ignore in development
-    });
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
 });
 
-// Export stores for debugging
 window.__STORES__ = { zoneStore, bookingStore, customerStore, stockStore, waitlistStore };
