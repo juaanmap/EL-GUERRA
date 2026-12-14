@@ -7,7 +7,7 @@ export function initPrint() {
   document.querySelector('[onclick="preparePrint()"]')?.addEventListener('click', preparePrint);
 }
 
-function preparePrint() {
+export function preparePrint() {
   document.getElementById('print-date').textContent = document.getElementById('service-date').value;
   document.getElementById('print-turno').textContent = zoneStore.currentTurno;
 

@@ -45,9 +45,11 @@ document.addEventListener('DOMContentLoaded', async () => {
   initRain();
   initPrint();
 
-  // Register service worker
+  // Register service worker (only if sw.js exists)
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.serviceWorker.register('./sw.js').catch(() => {
+      // sw.js not found - ignore in development
+    });
   }
 });
 
