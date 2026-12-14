@@ -7,9 +7,8 @@ import { stockStore } from '../stores/StockStore.js';
 import { waitlistStore } from '../stores/WaitlistStore.js';
 import { showToast, syncZoneSelects, createRateLimiter } from '../utils/dom.js';
 import { getLocalDateString, normalizeTime, calculateDaysLeft } from '../utils/date.js';
-import { TENANT_ID } from '../config.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY, TENANT_ID } from '../config.js';
 
-const { SUPABASE_URL, SUPABASE_ANON_KEY } = window.ELGUERRA_CONFIG;
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 const rateLimiter = createRateLimiter();
