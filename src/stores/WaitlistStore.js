@@ -14,6 +14,13 @@ class WaitlistStore extends BaseStore {
     this.mutate(state => ({ ...state, items: [...state.items, item] }));
   }
 
+  updateItem(id, changes) {
+    this.mutate(state => ({
+      ...state,
+      items: state.items.map(w => w.id === id ? { ...w, ...changes } : w)
+    }));
+  }
+
   removeItem(id) {
     this.mutate(state => ({
       ...state,

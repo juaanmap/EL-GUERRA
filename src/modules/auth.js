@@ -16,16 +16,21 @@ const rateLimiter = createRateLimiter();
 let realtimeChannel = null;
 let currentUserRole = 'sala';
 let currentUserEmail = '';
+let isSessionActive = false;
 
 export function getDB() { return db; }
 export function getCurrentUserRole() { return currentUserRole; }
 export function getCurrentUserEmail() { return currentUserEmail; }
 
 function clearLocalSessionState() {
+  if (!isSessionActive && !realtimeChannel) return;
+  isSessionActive = false;
+
   if (realtimeChannel) {
     db.removeChannel(realtimeChannel);
     realtimeChannel = null;
   }
+
   zoneStore.setZones([
     { id: 1, name: 'La Casona', env: 'Interior', capacity: 130, active: true },
     { id: 2, name: 'Salón Andalucía', env: 'Interior', capacity: 400, active: true },
@@ -39,11 +44,12 @@ function clearLocalSessionState() {
   currentUserRole = 'sala';
   currentUserEmail = '';
 
-  const authScreen = document.getElementById('auth-screen');
-  const forceModal = document.getElementById('force-password-modal');
+  document.getElementById('tab-admin')?.classList.add('hidden');
+  document.getElementById('btn-wa-simulator')?.classList.add('hidden');
+  document.getElementById('auth-screen')?.classList.remove('hidden');
+  document.getElementById('force-password-modal')?.classList.add('hidden');
+
   const passInput = document.getElementById('login-password');
-  if (authScreen) authScreen.classList.remove('hidden');
-  if (forceModal) forceModal.classList.add('hidden');
   if (passInput) passInput.value = '';
 }
 
@@ -82,7 +88,7 @@ export async function handleLogin(e) {
 }
 
 export async function handleLogout() {
-  await clearLocalSessionState();
+  clearLocalSessionState();
   await db.auth.signOut();
 }
 
@@ -90,6 +96,7 @@ async function unlockApp() {
   const { data: { user } } = await db.auth.getUser();
   if (!user) return;
 
+  isSessionActive = true;
   currentUserEmail = user.email || '';
 
   const { data: perfil, error } = await db
@@ -103,10 +110,10 @@ async function unlockApp() {
   }
 
   currentUserRole = perfil?.rol || 'sala';
-  document.getElementById('auth-screen').classList.add('hidden');
+  document.getElementById('auth-screen')?.classList.add('hidden');
 
   if (perfil?.debe_cambiar_password) {
-    document.getElementById('force-password-modal').classList.remove('hidden');
+    document.getElementById('force-password-modal')?.classList.remove('hidden');
     return;
   }
 
@@ -160,16 +167,15 @@ export async function handleForcePasswordChange(e) {
     return;
   }
 
-  document.getElementById('force-password-modal').classList.add('hidden');
+  document.getElementById('force-password-modal')?.classList.add('hidden');
   showToast('Contraseña actualizada correctamente');
   await initializePanelData();
 }
 
 async function initializePanelData() {
-  const adminTab = document.getElementById('tab-admin');
-  if (adminTab) {
-    adminTab.classList.toggle('hidden', currentUserRole !== 'superadmin');
-  }
+  const isSuperadmin = currentUserRole === 'superadmin';
+  document.getElementById('tab-admin')?.classList.toggle('hidden', !isSuperadmin);
+  document.getElementById('btn-wa-simulator')?.classList.toggle('hidden', !isSuperadmin);
 
   const badge = document.getElementById('admin-user-badge');
   if (badge) {
@@ -180,8 +186,52 @@ async function initializePanelData() {
   subscribeRealtime();
 }
 
-async function loadInitialData() {
-  const selectedDate = document.getElementById('service-date').value;
+function mapBookings(rows) {
+  return (rows || []).map(r => ({
+    id: r.id,
+    turno: r.turno,
+    time: normalizeTime(r.hora),
+    name: r.nombre || 'Cliente sin nombre',
+    phone: r.telefono || '',
+    pax: r.personas,
+    zone: r.zona,
+    status: r.estado,
+    origin: r.origen,
+    waConfirmed: r.confirmada_wa,
+    notes: r.notas || ''
+  }));
+}
+
+function mapCustomers(rows) {
+  return (rows || []).map(c => ({
+    id: c.id,
+    phone: c.telefono || '',
+    name: c.nombre || 'Sin nombre',
+    visits: c.visitas || 1,
+    favZone: c.zona_favorita || 'La Casona',
+    notes: c.notas || ''
+  }));
+}
+
+export async function reloadBookingsAndCustomers() {
+  const selectedDate = document.getElementById('service-date')?.value || getLocalDateString();
+
+  const [resReservas, resClientes] = await Promise.all([
+    db.from('reservas').select('*').eq('tenant_id', TENANT_ID).eq('fecha', selectedDate),
+    db.from('clientes').select('*').eq('tenant_id', TENANT_ID).order('visitas', { ascending: false })
+  ]);
+
+  if (resReservas.error || resClientes.error) {
+    showToast('Error actualizando reservas: ' + (resReservas.error || resClientes.error).message, true);
+    return;
+  }
+
+  bookingStore.setBookings(mapBookings(resReservas.data));
+  customerStore.setCustomers(mapCustomers(resClientes.data));
+}
+
+export async function loadInitialData() {
+  const selectedDate = document.getElementById('service-date')?.value || getLocalDateString();
 
   const [resZonas, resCierres, resClientes, resReservas, resEspera, resBebidas] = await Promise.all([
     db.from('zonas').select('*').eq('tenant_id', TENANT_ID).order('id'),
@@ -219,30 +269,8 @@ async function loadInitialData() {
   zoneStore.setZones(zones);
   syncZoneSelects(zones);
 
-  const customers = (resClientes.data || []).map(c => ({
-    id: c.id,
-    phone: c.telefono || '',
-    name: c.nombre || 'Sin nombre',
-    visits: c.visitas || 1,
-    favZone: c.zona_favorita || 'La Casona',
-    notes: c.notas || ''
-  }));
-  customerStore.setCustomers(customers);
-
-  const bookings = (resReservas.data || []).map(r => ({
-    id: r.id,
-    turno: r.turno,
-    time: normalizeTime(r.hora),
-    name: r.nombre || 'Cliente sin nombre',
-    phone: r.telefono || '',
-    pax: r.personas,
-    zone: r.zona,
-    status: r.estado,
-    origin: r.origen,
-    waConfirmed: r.confirmada_wa,
-    notes: r.notas || ''
-  }));
-  bookingStore.setBookings(bookings);
+  customerStore.setCustomers(mapCustomers(resClientes.data));
+  bookingStore.setBookings(mapBookings(resReservas.data));
 
   const waitlist = (resEspera.data || []).map(w => ({
     id: w.id,
@@ -268,8 +296,7 @@ async function loadInitialData() {
   }));
   stockStore.setItems(stockItems);
 
-  // Trigger initial renders
-  renderAll();
+  document.dispatchEvent(new CustomEvent('stores:updated'));
 }
 
 function subscribeRealtime() {
@@ -284,21 +311,17 @@ function subscribeRealtime() {
       'postgres_changes',
       { event: '*', schema: 'public', table: 'reservas', filter: `tenant_id=eq.${TENANT_ID}` },
       async () => {
-        await loadInitialData();
+        await reloadBookingsAndCustomers();
       }
     )
     .subscribe();
 }
 
-// Make renderAll available globally for now
-window.renderAll = renderAll;
-
-function renderAll() {
-  // Will be implemented by individual modules subscribing to stores
-  document.dispatchEvent(new CustomEvent('stores:updated'));
-}
-
 export async function initAuth() {
+  document.getElementById('login-form')?.addEventListener('submit', handleLogin);
+  document.getElementById('force-password-form')?.addEventListener('submit', handleForcePasswordChange);
+  document.getElementById('btn-logout')?.addEventListener('click', handleLogout);
+
   const dateInput = document.getElementById('service-date');
   if (dateInput) {
     dateInput.value = getLocalDateString();

@@ -21,7 +21,7 @@
         <h1 class="font-bold text-lg text-stone-900">El Guerra · Acceso Sala y CRM</h1>
         <p class="text-xs text-stone-500">Introduce tus credenciales de personal autorizado</p>
       </div>
-      <form onsubmit="handleLogin(event)" class="space-y-3.5">
+      <form id="login-form" class="space-y-3.5">
         <div>
           <label class="block text-xs font-semibold text-stone-700 mb-1">Correo electrónico</label>
           <input type="email" id="login-email" autocomplete="username" required placeholder="recepcion@elguerra.es" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
@@ -46,7 +46,7 @@
         <h2 class="font-bold text-lg text-stone-900">Establece tu nueva contraseña</h2>
         <p class="text-xs text-stone-500">Por seguridad, debes sustituir la clave temporal antes de entrar al panel de El Guerra.</p>
       </div>
-      <form onsubmit="handleForcePasswordChange(event)" class="space-y-3">
+      <form id="force-password-form" class="space-y-3">
         <div>
           <label class="block text-xs font-semibold text-stone-700 mb-1">Nueva contraseña (mín. 8 caracteres) *</label>
           <input type="password" id="new-pass-1" autocomplete="new-password" minlength="8" required placeholder="Nueva clave segura" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
@@ -75,25 +75,25 @@
       </div>
 
       <nav class="flex flex-wrap bg-stone-800 p-1 rounded-xl text-xs font-semibold gap-1">
-        <button type="button" onclick="switchTab('servicio')" id="tab-servicio" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white shadow transition flex items-center gap-1.5">Servicio &amp; Salas</button>
-        <button type="button" onclick="switchTab('crm')" id="tab-crm" class="px-3.5 py-1.5 rounded-lg text-stone-300 hover:text-white transition flex items-center gap-1.5">Clientes CRM</button>
-        <button type="button" onclick="switchTab('stock')" id="tab-stock" class="px-3.5 py-1.5 rounded-lg text-stone-300 hover:text-white transition flex items-center gap-1.5">
+        <button type="button" data-tab="servicio" id="tab-servicio" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white shadow transition flex items-center gap-1.5">Servicio &amp; Salas</button>
+        <button type="button" data-tab="crm" id="tab-crm" class="px-3.5 py-1.5 rounded-lg text-stone-300 hover:text-white transition flex items-center gap-1.5">Clientes CRM</button>
+        <button type="button" data-tab="stock" id="tab-stock" class="px-3.5 py-1.5 rounded-lg text-stone-300 hover:text-white transition flex items-center gap-1.5">
           Stock Bebidas
           <span id="badge-caducidad" class="bg-rose-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
         </button>
-        <button type="button" onclick="switchTab('admin')" id="tab-admin" class="hidden px-3.5 py-1.5 rounded-lg text-amber-300 hover:text-white transition flex items-center gap-1.5">
+        <button type="button" data-tab="admin" id="tab-admin" class="hidden px-3.5 py-1.5 rounded-lg text-amber-300 hover:text-white transition flex items-center gap-1.5">
           ★ Superadmin
         </button>
-        <button type="button" onclick="toggleDarkMode()" id="btn-header-theme" title="Cambiar tema claro/oscuro" class="bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-300 text-xs font-semibold px-2.5 py-2 rounded-lg transition">🌙</button>
+        <button type="button" id="btn-header-theme" title="Cambiar tema claro/oscuro" class="bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-300 text-xs font-semibold px-2.5 py-2 rounded-lg transition">🌙</button>
       </nav>
 
       <div class="flex items-center gap-2">
-        <button type="button" onclick="openWaSimulator()" class="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow transition">
+        <button type="button" id="btn-wa-simulator" class="hidden flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow transition">
           <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
-          WhatsApp en Vivo
+          Simulador WA
         </button>
-        <button type="button" onclick="preparePrint()" class="bg-stone-800 hover:bg-stone-700 text-white text-xs font-semibold px-3 py-2 rounded-lg transition">Imprimir A4</button>
-        <button type="button" onclick="handleLogout()" title="Cerrar sesión" class="bg-stone-100 hover:bg-rose-100 text-stone-700 hover:text-rose-800 border border-stone-300 text-xs font-semibold px-2.5 py-2 rounded-lg transition">Salir</button>
+        <button type="button" id="btn-print" class="bg-stone-800 hover:bg-stone-700 text-white text-xs font-semibold px-3 py-2 rounded-lg transition">Imprimir A4</button>
+        <button type="button" id="btn-logout" title="Cerrar sesión" class="bg-stone-100 hover:bg-rose-100 text-stone-700 hover:text-rose-800 border border-stone-300 text-xs font-semibold px-2.5 py-2 rounded-lg transition">Salir</button>
       </div>
     </div>
   </header>
@@ -113,8 +113,8 @@
           <div>
             <label class="block text-[11px] font-bold uppercase text-stone-400">Turno</label>
             <div class="inline-flex rounded-lg bg-stone-100 p-1 border border-stone-200">
-              <button type="button" id="btn-mediodia" onclick="setTurno('Mediodía')" class="px-3 py-1 rounded-md text-xs font-semibold bg-white shadow text-stone-900 transition">Mediodía</button>
-              <button type="button" id="btn-noche" onclick="setTurno('Noche')" class="px-3 py-1 rounded-md text-xs font-semibold text-stone-600 hover:text-stone-900 transition">Noche</button>
+              <button type="button" id="btn-mediodia" data-turno="Mediodía" class="px-3 py-1 rounded-md text-xs font-semibold bg-white shadow text-stone-900 transition">Mediodía</button>
+              <button type="button" id="btn-noche" data-turno="Noche" class="px-3 py-1 rounded-md text-xs font-semibold text-stone-600 hover:text-stone-900 transition">Noche</button>
             </div>
           </div>
         </div>
@@ -123,7 +123,7 @@
 
         <div class="flex flex-wrap items-center gap-2 bg-stone-50 border border-stone-200 px-3 py-2 rounded-xl">
           <span class="text-xs font-semibold text-stone-600">Clima:</span>
-          <button type="button" id="btn-lluvia" onclick="handleRainToggle()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-100 text-sky-800 border border-sky-300 hover:bg-sky-200 transition">
+          <button type="button" id="btn-lluvia" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-100 text-sky-800 border border-sky-300 hover:bg-sky-200 transition">
             Modo Lluvia (Cerrar Exterior)
           </button>
         </div>
@@ -148,16 +148,16 @@
         <div class="lg:col-span-4 bg-white rounded-xl shadow-sm border border-stone-200 p-4">
           <div class="flex items-center justify-between mb-3">
             <h2 class="font-bold text-stone-800 text-base">Nueva Reserva / Espera</h2>
-            <button type="button" onclick="clearBookingForm()" class="text-[11px] text-stone-500 hover:text-stone-800 underline">Limpiar campos</button>
+            <button type="button" id="btn-clear-form" class="text-[11px] text-stone-500 hover:text-stone-800 underline">Limpiar campos</button>
           </div>
 
-          <form id="booking-form" onsubmit="addManualBooking(event)" class="space-y-3">
+          <form id="booking-form" class="space-y-3">
             <p class="text-[10px] text-stone-400 leading-snug pt-1">
-            Uso exclusivo de sala y gestión de reservas (RGPD). Las alergias e intolerancias se tratan de forma confidencial solo para el servicio.
+              Uso exclusivo de sala y gestión de reservas (RGPD). Las alergias e intolerancias se tratan de forma confidencial solo para el servicio.
             </p>
             <div>
               <label class="block text-xs font-semibold text-stone-700 mb-1">Teléfono del cliente *</label>
-              <input type="tel" id="f-phone" oninput="lookupCustomer(this.value)" required placeholder="Ej: 611222333" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <input type="tel" id="f-phone" required placeholder="Ej: 611222333" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500" />
               <div id="crm-alert" class="hidden mt-1.5 p-2 rounded-lg bg-amber-50 border border-amber-300 text-xs text-amber-900"></div>
             </div>
 
@@ -192,11 +192,11 @@
                 <label class="block text-xs font-semibold text-stone-700">Notas para el cuadrante (hoy)</label>
                 <span class="text-[10px] text-stone-400">Etiquetas rápidas:</span>
               </div>
-              <div class="flex flex-wrap gap-1 mb-1.5">
-                <button type="button" onclick="appendTag('Trona')" class="text-[10px] font-semibold bg-stone-100 hover:bg-brand-100 text-stone-700 px-2 py-0.5 rounded border border-stone-200">+ Trona</button>
-                <button type="button" onclick="appendTag('Alergia')" class="text-[10px] font-semibold bg-stone-100 hover:bg-rose-100 text-stone-700 px-2 py-0.5 rounded border border-stone-200">+ Alergia</button>
-                <button type="button" onclick="appendTag('Cumpleaños')" class="text-[10px] font-semibold bg-stone-100 hover:bg-amber-100 text-stone-700 px-2 py-0.5 rounded border border-stone-200">+ Cumpleaños</button>
-                <button type="button" onclick="appendTag('Menú cerrado')" class="text-[10px] font-semibold bg-stone-100 hover:bg-sky-100 text-stone-700 px-2 py-0.5 rounded border border-stone-200">+ Menú</button>
+              <div id="quick-tags" class="flex flex-wrap gap-1 mb-1.5">
+                <button type="button" data-tag="Trona" class="tag-btn text-[10px] font-semibold bg-stone-100 hover:bg-brand-100 text-stone-700 px-2 py-0.5 rounded border border-stone-200">+ Trona</button>
+                <button type="button" data-tag="Alergia" class="tag-btn text-[10px] font-semibold bg-stone-100 hover:bg-rose-100 text-stone-700 px-2 py-0.5 rounded border border-stone-200">+ Alergia</button>
+                <button type="button" data-tag="Cumpleaños" class="tag-btn text-[10px] font-semibold bg-stone-100 hover:bg-amber-100 text-stone-700 px-2 py-0.5 rounded border border-stone-200">+ Cumpleaños</button>
+                <button type="button" data-tag="Menú cerrado" class="tag-btn text-[10px] font-semibold bg-stone-100 hover:bg-sky-100 text-stone-700 px-2 py-0.5 rounded border border-stone-200">+ Menú</button>
               </div>
               <input type="text" id="f-notes" maxlength="200" placeholder="Ej: Carrito bebé, mesa tranquila..." class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
             </div>
@@ -207,10 +207,10 @@
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-              <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-3 rounded-lg text-xs shadow transition">
+              <button type="submit" id="btn-submit-booking" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-3 rounded-lg text-xs shadow transition">
                 + Añadir Reserva
               </button>
-              <button type="button" onclick="addFormToWaitlist()" class="w-full bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 font-semibold py-2.5 px-3 rounded-lg text-xs transition">
+              <button type="button" id="btn-add-waitlist" class="w-full bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 font-semibold py-2.5 px-3 rounded-lg text-xs transition">
                 A Lista de Espera
               </button>
             </div>
@@ -225,24 +225,24 @@
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 class="font-bold text-stone-800 text-base">Reservas del Turno (<span id="list-turno-label">Mediodía</span>)</h2>
-                  <p class="text-xs text-stone-500">Filtra, edita, envía confirmación anti-plantones o cambia de salón al instante.</p>
+                  <p class="text-xs text-stone-500">Filtra, edita, reconfirma asistencia o cambia de salón al instante.</p>
                 </div>
-                <input type="text" id="booking-search" oninput="renderBookings()" placeholder="Buscar nombre o teléfono..." class="border border-stone-300 rounded-lg px-3 py-1.5 text-xs w-56 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                <input type="text" id="booking-search" placeholder="Buscar nombre o teléfono..." class="border border-stone-300 rounded-lg px-3 py-1.5 text-xs w-56 focus:outline-none focus:ring-2 focus:ring-brand-500" />
               </div>
 
               <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex flex-wrap gap-1.5">
-                  <button type="button" onclick="setZoneFilter('TODAS')" id="filter-TODAS" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-900 text-white">Todas</button>
-                  <button type="button" onclick="setZoneFilter('La Casona')" id="filter-La Casona" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-100 text-stone-700">Casona</button>
-                  <button type="button" onclick="setZoneFilter('Salón Andalucía')" id="filter-Salón Andalucía" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-100 text-stone-700">Andalucía</button>
-                  <button type="button" onclick="setZoneFilter('Terraza')" id="filter-Terraza" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-100 text-stone-700">Terraza</button>
-                  <button type="button" onclick="setZoneFilter('Los Toneles')" id="filter-Los Toneles" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-100 text-stone-700">Toneles</button>
+                <div id="zone-filter-bar" class="flex flex-wrap gap-1.5">
+                  <button type="button" data-zone="TODAS" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-900 text-white">Todas</button>
+                  <button type="button" data-zone="La Casona" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200">Casona</button>
+                  <button type="button" data-zone="Salón Andalucía" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200">Andalucía</button>
+                  <button type="button" data-zone="Terraza" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200">Terraza</button>
+                  <button type="button" data-zone="Los Toneles" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200">Toneles</button>
                 </div>
 
-                <select id="status-filter" onchange="renderBookings()" class="border border-stone-300 rounded-md px-2.5 py-1 text-xs font-medium bg-white text-stone-700">
+                <select id="status-filter" class="border border-stone-300 rounded-md px-2.5 py-1 text-xs font-medium bg-white text-stone-700">
                   <option value="TODOS">Todos los estados</option>
                   <option value="PENDIENTE">Pendientes de confirmar</option>
-                  <option value="ANTI_NO_SHOW">Confirmadas</option>
+                  <option value="ANTI_NO_SHOW">Reconfirmadas</option>
                   <option value="CANCELADA">Canceladas</option>
                 </select>
               </div>
@@ -256,7 +256,7 @@
                     <th class="py-2.5 px-3">Cliente</th>
                     <th class="py-2.5 px-3 text-center">Pax</th>
                     <th class="py-2.5 px-3">Salón</th>
-                    <th class="py-2.5 px-3">Estado / Anti-plantón</th>
+                    <th class="py-2.5 px-3">Estado / Reconf.</th>
                     <th class="py-2.5 px-3 text-right">Acciones</th>
                   </tr>
                 </thead>
@@ -269,7 +269,7 @@
             <div class="p-3.5 bg-amber-50/80 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2">
               <div class="flex items-center gap-2">
                 <h3 class="font-bold text-amber-950 text-sm">Lista de Espera Inteligente (<span id="waitlist-count">0</span>)</h3>
-                <span class="text-[11px] text-amber-800">Si cae una cancelación, sube al cliente a sala y avísale por WA en 1 clic.</span>
+                <span class="text-[11px] text-amber-800">Si cae una cancelación, sube al cliente a reservas en 1 clic.</span>
               </div>
             </div>
             <div id="waitlist-container" class="divide-y divide-stone-100 text-sm"></div>
@@ -286,7 +286,7 @@
           <h2 class="font-bold text-stone-800 text-base">Fichero de Clientes Habituales y Preferencias</h2>
           <p class="text-xs text-stone-500">Base de memoria compartida entre teléfono y WhatsApp.</p>
         </div>
-        <input type="text" id="crm-search" oninput="renderCrmTable()" placeholder="Buscar por nombre o teléfono..." class="border border-stone-300 rounded-lg px-3 py-1.5 text-sm w-64 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        <input type="text" id="crm-search" placeholder="Buscar por nombre o teléfono..." class="border border-stone-300 rounded-lg px-3 py-1.5 text-sm w-64 focus:outline-none focus:ring-2 focus:ring-brand-500" />
       </div>
 
       <div class="bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden">
@@ -378,7 +378,7 @@
             <h3 class="font-bold text-stone-800 text-sm">Apariencia de Pantalla</h3>
             <p class="text-xs text-stone-500 mt-1">Alterna entre modo día y modo noche para evitar deslumbramientos en barra.</p>
           </div>
-          <button type="button" onclick="toggleDarkMode()" id="btn-theme-toggle" class="w-full bg-stone-900 hover:bg-stone-800 text-white font-semibold py-2.5 px-3 rounded-lg text-xs transition">
+          <button type="button" id="btn-theme-toggle" class="w-full bg-stone-900 hover:bg-stone-800 text-white font-semibold py-2.5 px-3 rounded-lg text-xs transition">
             🌙 Activar Modo Oscuro
           </button>
         </div>
@@ -389,10 +389,10 @@
             <p class="text-xs text-stone-500 mt-1">Descarga al instante tu base de clientes o el cuadrante del día.</p>
           </div>
           <div class="grid grid-cols-2 gap-2">
-            <button type="button" onclick="exportClientesCSV()" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 px-2.5 rounded-lg text-xs transition">
+            <button type="button" id="btn-export-clientes" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 px-2.5 rounded-lg text-xs transition">
               📥 Clientes CRM
             </button>
-            <button type="button" onclick="exportReservasCSV()" class="bg-sky-700 hover:bg-sky-800 text-white font-semibold py-2 px-2.5 rounded-lg text-xs transition">
+            <button type="button" id="btn-export-reservas" class="bg-sky-700 hover:bg-sky-800 text-white font-semibold py-2 px-2.5 rounded-lg text-xs transition">
               📥 Reservas Hoy
             </button>
           </div>
@@ -400,7 +400,7 @@
 
         <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-4 space-y-2.5">
           <h3 class="font-bold text-stone-800 text-sm">Cambiar mi Contraseña</h3>
-          <form onsubmit="handleAdminPasswordUpdate(event)" class="space-y-2">
+          <form id="admin-password-form" class="space-y-2">
             <input type="password" id="admin-new-pass" autocomplete="new-password" minlength="8" required placeholder="Nueva contraseña (mín. 8 car.)" class="w-full border border-stone-300 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500" />
             <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-2 px-3 rounded-lg text-xs transition">
               Actualizar Contraseña
@@ -442,23 +442,23 @@
 
   </main>
 
-  <!-- ==================== MODAL 1: SIMULADOR WHATSAPP EN VIVO ==================== -->
+  <!-- ==================== MODAL 1: SIMULADOR WHATSAPP (SOLO PRUEBA) ==================== -->
   <div id="wa-modal" class="no-print hidden fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-stone-300">
       <div class="bg-[#075E54] text-white px-4 py-3 flex items-center justify-between">
         <div class="flex items-center gap-2.5">
           <div class="w-9 h-9 rounded-full bg-emerald-400 text-stone-950 font-black flex items-center justify-center text-sm">EG</div>
           <div>
-            <p class="font-bold text-sm leading-tight">El Guerra · Reservas</p>
-            <p class="text-[11px] text-emerald-200">API Oficial WhatsApp Business · En línea</p>
+            <p class="font-bold text-sm leading-tight">El Guerra · Simulador WA</p>
+            <p class="text-[11px] text-emerald-200">Modo vista previa (no guarda reservas reales)</p>
           </div>
         </div>
-        <button type="button" onclick="closeWaSimulator()" class="text-white/80 hover:text-white text-lg font-bold px-2">&times;</button>
+        <button type="button" data-close-modal="wa" class="text-white/80 hover:text-white text-lg font-bold px-2">&times;</button>
       </div>
 
       <div class="bg-stone-100 px-3 py-2 border-b border-stone-200 flex items-center justify-between gap-2 text-xs">
         <span class="font-semibold text-stone-600">Simular flujo:</span>
-        <select id="wa-persona" onchange="resetWaChat()" class="border border-slate-300 rounded px-2 py-1 bg-white font-medium">
+        <select id="wa-persona" class="border border-slate-300 rounded px-2 py-1 bg-white font-medium">
           <option value="nuevo">1. Cliente Nuevo (Pide nombre + datos)</option>
           <option value="habitual">2. Habitual (Memoria CRM)</option>
           <option value="grupo">3. Grupo Grande (16 pax)</option>
@@ -477,17 +477,17 @@
     <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-stone-300">
       <div class="bg-sky-800 text-white px-5 py-3.5 flex items-center justify-between">
         <h3 class="font-bold text-base">Protocolo Lluvia: Reubicación de Exterior</h3>
-        <button type="button" onclick="closeRainModal()" class="text-white/80 hover:text-white text-lg font-bold">&times;</button>
+        <button type="button" data-close-modal="rain" class="text-white/80 hover:text-white text-lg font-bold">&times;</button>
       </div>
       <div class="p-5 space-y-4">
         <p class="text-sm text-stone-600">
-          Al cerrar <strong>Terraza</strong> y <strong>Los Toneles</strong>, tienes <strong id="rain-count" class="text-stone-900">0 reservas</strong> en exterior que necesitan reubicación en interior:
+          Al cerrar las zonas exteriores, tienes <strong id="rain-count" class="text-stone-900">0 reservas</strong> en exterior que necesitan reubicación en interior:
         </p>
         <div id="rain-affected-list" class="max-h-48 overflow-y-auto divide-y divide-stone-200 border border-stone-200 rounded-lg text-xs"></div>
         <div class="flex flex-wrap justify-end gap-2 pt-2">
-          <button type="button" onclick="closeRainModal()" class="px-3.5 py-2 rounded-lg text-xs font-semibold text-stone-600 hover:bg-stone-100">Cancelar</button>
-          <button type="button" onclick="relocateAllTo('La Casona')" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-stone-800 hover:bg-stone-700 text-white">Mover todas a La Casona</button>
-          <button type="button" onclick="relocateAllTo('Salón Andalucía')" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Mover a Salón Andalucía + Avisar WA</button>
+          <button type="button" data-close-modal="rain" class="px-3.5 py-2 rounded-lg text-xs font-semibold text-stone-600 hover:bg-stone-100">Cancelar</button>
+          <button type="button" data-relocate-zone="La Casona" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-stone-800 hover:bg-stone-700 text-white">Mover todas a La Casona</button>
+          <button type="button" data-relocate-zone="Salón Andalucía" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Mover todas a Salón Andalucía</button>
         </div>
       </div>
     </div>
@@ -498,9 +498,9 @@
     <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-stone-300">
       <div class="bg-stone-900 text-white px-5 py-3.5 flex items-center justify-between">
         <h3 class="font-bold text-base">Editar Reserva</h3>
-        <button type="button" onclick="closeEditModal()" class="text-white/80 hover:text-white text-lg font-bold">&times;</button>
+        <button type="button" data-close-modal="edit" class="text-white/80 hover:text-white text-lg font-bold">&times;</button>
       </div>
-      <form onsubmit="saveEditedBooking(event)" class="p-5 space-y-3 text-sm">
+      <form id="edit-booking-form" class="p-5 space-y-3 text-sm">
         <input type="hidden" id="edit-id" />
         <div>
           <label class="block text-xs font-semibold text-stone-700 mb-1">Nombre del cliente</label>
@@ -530,8 +530,8 @@
           <input type="text" id="edit-notes" maxlength="200" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm" />
         </div>
         <div class="flex justify-end gap-2 pt-2">
-          <button type="button" onclick="closeEditModal()" class="px-4 py-2 rounded-lg text-xs font-semibold text-stone-600 hover:bg-stone-100">Cancelar</button>
-          <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Guardar Cambios</button>
+          <button type="button" data-close-modal="edit" class="px-4 py-2 rounded-lg text-xs font-semibold text-stone-600 hover:bg-stone-100">Cancelar</button>
+          <button type="submit" id="btn-save-edit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Guardar Cambios</button>
         </div>
       </form>
     </div>
@@ -558,7 +558,6 @@
   <!-- TOAST -->
   <div id="toast" class="no-print fixed bottom-4 right-4 bg-stone-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-xl opacity-0 pointer-events-none transition-opacity duration-300 z-50"></div>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script type="module" src="/src/main.js"></script>
 </body>
 </html>

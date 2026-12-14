@@ -4,7 +4,7 @@ import { bookingStore } from '../stores/BookingStore.js';
 import { escapeHTML } from '../utils/dom.js';
 
 export function initPrint() {
-  window.preparePrint = preparePrint;
+  document.getElementById('btn-print')?.addEventListener('click', preparePrint);
 }
 
 export function preparePrint() {

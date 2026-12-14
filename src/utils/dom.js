@@ -1,5 +1,7 @@
 // src/utils/dom.js
 
+let toastTimer = null;
+
 export function escapeHTML(str) {
   return String(str ?? '').replace(/[&<>"']/g, m => ({
     '&': '&amp;',
@@ -13,11 +15,15 @@ export function escapeHTML(str) {
 export function showToast(msg, isError = false) {
   const t = document.getElementById('toast');
   if (!t) return;
+  if (toastTimer) clearTimeout(toastTimer);
   t.textContent = msg;
   t.style.backgroundColor = isError ? '#be123c' : '#1c1917';
   t.style.color = '#ffffff';
   t.classList.remove('opacity-0');
-  setTimeout(() => t.classList.add('opacity-0'), 3500);
+  toastTimer = setTimeout(() => {
+    t.classList.add('opacity-0');
+    toastTimer = null;
+  }, 3500);
 }
 
 export function applySavedTheme() {
@@ -52,7 +58,7 @@ export function syncZoneSelects(zones) {
   if (formSelect) {
     const prev = formSelect.value;
     formSelect.innerHTML = zones.map(z =>
-      `<option value="${escapeHTML(z.name)}">${escapeHTML(z.name)} (${escapeHTML(z.env)})</option>`
+      `<option value="${escapeHTML(z.name)}">${escapeHTML(z.name)} (${escapeHTML(z.env)}${z.active ? '' : ' · CERRADA'})</option>`
     ).join('');
     if (prev && zones.some(z => z.name === prev)) formSelect.value = prev;
   }
@@ -60,7 +66,7 @@ export function syncZoneSelects(zones) {
   if (editSelect) {
     const prevEdit = editSelect.value;
     editSelect.innerHTML = zones.map(z =>
-      `<option value="${escapeHTML(z.name)}">${escapeHTML(z.name)}</option>`
+      `<option value="${escapeHTML(z.name)}">${escapeHTML(z.name)}${z.active ? '' : ' (Cerrada)'}</option>`
     ).join('');
     if (prevEdit && zones.some(z => z.name === prevEdit)) editSelect.value = prevEdit;
   }

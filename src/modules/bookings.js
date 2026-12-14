@@ -2,91 +2,35 @@
 import { zoneStore } from '../stores/ZoneStore.js';
 import { bookingStore } from '../stores/BookingStore.js';
 import { customerStore } from '../stores/CustomerStore.js';
-import { getDB, getCurrentUserRole } from './auth.js';
+import { waitlistStore } from '../stores/WaitlistStore.js';
+import { getDB, reloadBookingsAndCustomers } from './auth.js';
+import { closeEditModal } from './ui.js';
 import { showToast, escapeHTML, syncZoneSelects } from '../utils/dom.js';
-import { normalizeTime, getLocalDateString } from '../utils/date.js';
-import { isValidPhone } from '../utils/validation.js';
+import { normalizeTime } from '../utils/date.js';
+import { isValidPhone, cleanPhone, validateBookingForm } from '../utils/validation.js';
 import { TENANT_ID } from '../config.js';
-import { addFormToWaitlist } from './waitlist.js';
-
-let currentTurno = 'Mediodía';
-let currentZoneFilter = 'TODAS';
 
 export function initBookings() {
-  // Subscribe to store changes
-  zoneStore.subscribe(() => renderZones());
-  bookingStore.subscribe(() => {
-    renderBookings();
-    renderShiftSummary();
-    renderTimeline();
+  zoneStore.subscribe(() => {
+    syncTurnoUI();
+    syncZoneFilterUI();
+    renderAll();
   });
 
-  // Initialize UI handlers
+  bookingStore.subscribe(() => {
+    renderAll();
+  });
+
   setupTurnoButtons();
   setupZoneFilters();
   setupBookingForm();
-  setupSearch();
-  setupStatusFilter();
-  setupDateChange();
+  setupSearchAndStatus();
+  setupDelegatedActions();
+  setupEditModalForm();
 
-  // Initial render
+  syncTurnoUI();
+  syncZoneFilterUI();
   renderAll();
-}
-
-function setupDateChange() {
-  const dateInput = document.getElementById('service-date');
-  if (dateInput) {
-    dateInput.addEventListener('change', async () => {
-      await loadDataForDate(dateInput.value);
-    });
-  }
-}
-
-async function loadDataForDate(date) {
-  const db = getDB();
-  const [resZonas, resCierres, resClientes, resReservas, resEspera, resBebidas] = await Promise.all([
-    db.from('zonas').select('*').eq('tenant_id', TENANT_ID).order('id'),
-    db.from('cierres_zona').select('zona_nombre, cerrada').eq('tenant_id', TENANT_ID).eq('fecha', date),
-    db.from('clientes').select('*').eq('tenant_id', TENANT_ID).order('visitas', { ascending: false }),
-    db.from('reservas').select('*').eq('tenant_id', TENANT_ID).eq('fecha', date),
-    db.from('lista_espera').select('*').eq('tenant_id', TENANT_ID).eq('fecha', date),
-    db.from('bebidas').select('*').eq('tenant_id', TENANT_ID).order('caducidad', { ascending: true })
-  ]);
-
-  const firstError = resZonas.error || resCierres.error || resClientes.error || resReservas.error || resEspera.error || resBebidas.error;
-  if (firstError) {
-    showToast('Error cargando datos: ' + firstError.message, true);
-    return;
-  }
-
-  const closuresMap = new Map();
-  (resCierres.data || []).forEach(c => closuresMap.set(c.zona_nombre, c.cerrada));
-
-  let zones = [];
-  if (resZonas.data && resZonas.data.length > 0) {
-    zones = resZonas.data.map(z => {
-      const closedToday = closuresMap.has(z.nombre) ? closuresMap.get(z.nombre) : !z.activa;
-      return { id: z.id, name: z.nombre, env: z.ambiente, capacity: z.aforo_orientativo, active: !closedToday };
-    });
-  }
-  zoneStore.setZones(zones);
-  syncZoneSelects(zones);
-
-  const customers = (resClientes.data || []).map(c => ({
-    id: c.id, phone: c.telefono || '', name: c.nombre || 'Sin nombre',
-    visits: c.visitas || 1, favZone: c.zona_favorita || 'La Casona', notes: c.notas || ''
-  }));
-  customerStore.setCustomers(customers);
-
-  const bookings = (resReservas.data || []).map(r => ({
-    id: r.id, turno: r.turno, time: normalizeTime(r.hora),
-    name: r.nombre || 'Cliente sin nombre', phone: r.telefono || '',
-    pax: r.personas, zone: r.zona, status: r.estado, origin: r.origen,
-    waConfirmed: r.confirmada_wa, notes: r.notas || ''
-  }));
-  bookingStore.setBookings(bookings);
-
-  // waitlist and stock handled by their own modules
 }
 
 function setupTurnoButtons() {
@@ -95,78 +39,128 @@ function setupTurnoButtons() {
 }
 
 export function setTurno(turno) {
-  currentTurno = turno;
   zoneStore.setTurno(turno);
-  document.getElementById('list-turno-label').textContent = turno;
-  document.getElementById('btn-mediodia').className = turno === 'Mediodía'
-    ? 'px-3 py-1 rounded-md text-xs font-semibold bg-white shadow text-stone-900 transition'
-    : 'px-3 py-1 rounded-md text-xs font-semibold text-stone-600 hover:text-stone-900 transition';
-  document.getElementById('btn-noche').className = turno === 'Noche'
-    ? 'px-3 py-1 rounded-md text-xs font-semibold bg-white shadow text-stone-900 transition'
-    : 'px-3 py-1 rounded-md text-xs font-semibold text-stone-600 hover:text-stone-900 transition';
-  document.getElementById('f-time').value = turno === 'Mediodía' ? '14:30' : '21:30';
+  const timeInput = document.getElementById('f-time');
+  if (timeInput) timeInput.value = turno === 'Mediodía' ? '14:30' : '21:30';
+}
+
+function syncTurnoUI() {
+  const turno = zoneStore.currentTurno;
+  const label = document.getElementById('list-turno-label');
+  if (label) label.textContent = turno;
+
+  const btnMed = document.getElementById('btn-mediodia');
+  const btnNoc = document.getElementById('btn-noche');
+  if (btnMed) {
+    btnMed.className = turno === 'Mediodía'
+      ? 'px-3 py-1 rounded-md text-xs font-semibold bg-white shadow text-stone-900 transition'
+      : 'px-3 py-1 rounded-md text-xs font-semibold text-stone-600 hover:text-stone-900 transition';
+  }
+  if (btnNoc) {
+    btnNoc.className = turno === 'Noche'
+      ? 'px-3 py-1 rounded-md text-xs font-semibold bg-white shadow text-stone-900 transition'
+      : 'px-3 py-1 rounded-md text-xs font-semibold text-stone-600 hover:text-stone-900 transition';
+  }
 }
 
 function setupZoneFilters() {
-  document.querySelectorAll('.filter-btn').forEach(btn => {
-    btn.addEventListener('click', () => setZoneFilter(btn.dataset.zone));
+  document.getElementById('zone-filter-bar')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.filter-btn[data-zone]');
+    if (!btn) return;
+    zoneStore.setZoneFilter(btn.dataset.zone);
   });
 }
 
-function setZoneFilter(zone) {
-  currentZoneFilter = zone;
-  zoneStore.setZoneFilter(zone);
-  document.querySelectorAll('.filter-btn').forEach(btn => {
-    btn.className = btn.dataset.zone === zone
+function syncZoneFilterUI() {
+  const activeZone = zoneStore.currentZoneFilter;
+  document.querySelectorAll('#zone-filter-bar .filter-btn').forEach(btn => {
+    btn.className = btn.dataset.zone === activeZone
       ? 'filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-900 text-white'
       : 'filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200';
   });
-  renderBookings();
 }
 
 function setupBookingForm() {
-  const form = document.getElementById('booking-form');
-  form?.addEventListener('submit', addManualBooking);
+  document.getElementById('booking-form')?.addEventListener('submit', addManualBooking);
   document.getElementById('btn-clear-form')?.addEventListener('click', clearBookingForm);
-  document.getElementById('btn-add-waitlist')?.addEventListener('click', addFormToWaitlist);
+
+  document.getElementById('f-phone')?.addEventListener('input', (e) => {
+    lookupCustomer(e.target.value);
+  });
+
+  document.getElementById('quick-tags')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.tag-btn[data-tag]');
+    if (!btn) return;
+    appendTag(btn.dataset.tag);
+  });
 }
 
-function setupSearch() {
-  const search = document.getElementById('booking-search');
-  search?.addEventListener('input', renderBookings);
+function setupSearchAndStatus() {
+  document.getElementById('booking-search')?.addEventListener('input', renderBookings);
+  document.getElementById('status-filter')?.addEventListener('change', renderBookings);
 }
 
-function setupStatusFilter() {
-  const filter = document.getElementById('status-filter');
-  filter?.addEventListener('change', renderBookings);
+function setupDelegatedActions() {
+  // Activar / cerrar zona individual desde las tarjetas
+  document.getElementById('zone-cards')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-toggle-zone]');
+    if (!btn) return;
+    toggleZoneActive(btn.dataset.toggleZone);
+  });
+
+  // Acciones en la tabla de reservas
+  const tbody = document.getElementById('bookings-tbody');
+  tbody?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-action]');
+    if (!btn) return;
+    const id = Number(btn.dataset.id);
+    const action = btn.dataset.action;
+
+    if (action === 'reconfirm') markReconfirmed(id);
+    else if (action === 'approve') confirmGroup(id);
+    else if (action === 'edit') openEditModal(id);
+    else if (action === 'cancel') deleteBooking(id);
+    else if (action === 'restore') restoreBooking(id);
+  });
+
+  tbody?.addEventListener('change', (e) => {
+    const select = e.target.closest('select[data-action="move-zone"]');
+    if (!select) return;
+    moveBookingZone(Number(select.dataset.id), select.value);
+  });
 }
 
-function clearBookingForm() {
+function setupEditModalForm() {
+  document.getElementById('edit-booking-form')?.addEventListener('submit', saveEditedBooking);
+}
+
+export function clearBookingForm() {
   const form = document.getElementById('booking-form');
   if (form) form.reset();
+
+  const currentTurno = zoneStore.currentTurno;
+  const firstZone = zoneStore.zones[0]?.name || 'La Casona';
 
   document.getElementById('f-phone').value = '';
   document.getElementById('f-name').value = '';
   document.getElementById('f-time').value = currentTurno === 'Mediodía' ? '14:30' : '21:30';
   document.getElementById('f-pax').value = '4';
-  document.getElementById('f-zone').value = 'La Casona';
+  document.getElementById('f-zone').value = firstZone;
   document.getElementById('f-notes').value = '';
   document.getElementById('f-crm-notes').value = '';
 
   const alertBox = document.getElementById('crm-alert');
-  if (alertBox) { alertBox.innerHTML = ''; alertBox.classList.add('hidden'); }
+  if (alertBox) {
+    alertBox.innerHTML = '';
+    alertBox.classList.add('hidden');
+  }
 
-  document.getElementById('f-phone').focus();
+  document.getElementById('f-phone')?.focus();
 }
-
-// Tag buttons
-document.querySelectorAll('[onclick^="appendTag"]').forEach(btn => {
-  const tag = btn.textContent.replace('+ ', '').trim();
-  btn.onclick = () => appendTag(tag);
-});
 
 function appendTag(tag) {
   const input = document.getElementById('f-notes');
+  if (!input) return;
   const current = input.value.trim();
   if (current.includes(tag)) return;
   input.value = current ? `${current} · ${tag}` : tag;
@@ -174,7 +168,10 @@ function appendTag(tag) {
 
 async function addManualBooking(e) {
   e.preventDefault();
-  const phone = document.getElementById('f-phone').value.replace(/\s+/g, '');
+  const submitBtn = document.getElementById('btn-submit-booking');
+  if (submitBtn?.disabled) return;
+
+  const phone = cleanPhone(document.getElementById('f-phone').value);
   const name = document.getElementById('f-name').value.trim();
   const time = document.getElementById('f-time').value;
   const pax = parseInt(document.getElementById('f-pax').value, 10);
@@ -182,40 +179,57 @@ async function addManualBooking(e) {
   const notes = document.getElementById('f-notes').value.trim();
   const permanentNotes = document.getElementById('f-crm-notes').value.trim();
   const fecha = document.getElementById('service-date').value;
+  const currentTurno = zoneStore.currentTurno;
 
-  if (!phone || !name) { showToast('Debes escribir teléfono y nombre del cliente', true); return; }
-  if (!isValidPhone(phone)) { showToast('Introduce un teléfono válido (9 a 15 dígitos)', true); return; }
-
-  // Optimistic add
-  const tempId = Date.now();
-  const newBooking = {
-    id: tempId, turno: currentTurno, time: normalizeTime(time), name, phone, pax,
-    zone, status: 'Confirmada', origin: 'Teléfono', waConfirmed: false, notes
-  };
-  bookingStore.addBooking(newBooking);
-
-  const db = getDB();
-  const { error } = await db.rpc('crear_reserva_con_cliente', {
-    p_fecha: fecha, p_turno: currentTurno, p_hora: time, p_nombre: name,
-    p_telefono: phone, p_personas: pax, p_zona: zone,
-    p_notas_reserva: notes, p_notas_crm: permanentNotes
-  });
-
-  if (error) {
-    bookingStore.removeBooking(tempId);
-    showToast('Error al guardar reserva: ' + error.message, true);
+  const { isValid, errors } = validateBookingForm({ phone, name, time, pax, zone });
+  if (!isValid) {
+    showToast(Object.values(errors)[0], true);
     return;
   }
 
-  clearBookingForm();
-  showToast(`Reserva de ${name} añadida`);
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Guardando...';
+  }
+
+  try {
+    const db = getDB();
+    const { error } = await db.rpc('crear_reserva_con_cliente', {
+      p_fecha: fecha,
+      p_turno: currentTurno,
+      p_hora: time,
+      p_nombre: name,
+      p_telefono: phone,
+      p_personas: pax,
+      p_zona: zone,
+      p_notas_reserva: notes,
+      p_notas_crm: permanentNotes
+    });
+
+    if (error) {
+      showToast('Error al guardar reserva: ' + error.message, true);
+      return;
+    }
+
+    await reloadBookingsAndCustomers();
+    clearBookingForm();
+    showToast(`Reserva de ${name} añadida`);
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = '+ Añadir Reserva';
+    }
+  }
 }
 
-async function lookupCustomer(rawPhone) {
-  const clean = rawPhone.replace(/\s+/g, '');
+export async function lookupCustomer(rawPhone) {
+  const clean = cleanPhone(rawPhone);
   const alertBox = document.getElementById('crm-alert');
   if (!alertBox) return;
-  if (clean.length < 9) { alertBox.classList.add('hidden'); return; }
+  if (clean.length < 9) {
+    alertBox.classList.add('hidden');
+    return;
+  }
 
   let found = customerStore.findByPhone(clean);
 
@@ -229,29 +243,63 @@ async function lookupCustomer(rawPhone) {
       .maybeSingle();
 
     if (data) {
-      found = { id: data.id, phone: data.telefono || '', name: data.nombre || 'Sin nombre',
-        visits: data.visitas || 1, favZone: data.zona_favorita || 'La Casona', notes: data.notas || '' };
+      found = {
+        id: data.id,
+        phone: data.telefono || '',
+        name: data.nombre || 'Sin nombre',
+        visits: data.visitas || 1,
+        favZone: data.zona_favorita || 'La Casona',
+        notes: data.notas || ''
+      };
     }
   }
 
   if (found) {
     document.getElementById('f-name').value = found.name;
-    document.getElementById('f-zone').value = found.favZone;
+    const zoneSelect = document.getElementById('f-zone');
+    if (zoneSelect && zoneStore.zones.some(z => z.name === found.favZone)) {
+      zoneSelect.value = found.favZone;
+    }
     const crmNotesInput = document.getElementById('f-crm-notes');
     if (crmNotesInput && !crmNotesInput.value) crmNotesInput.value = found.notes || '';
     alertBox.classList.remove('hidden');
-    alertBox.innerHTML = `<strong>Cliente habitual (${found.visits} visitas)</strong> · Suele reservar en <strong>${escapeHTML(found.favZone)}</strong>.<br><span class="text-[11px]">"${escapeHTML(found.notes)}"</span>`;
+    alertBox.innerHTML = `<strong>Cliente habitual (${found.visits} visitas)</strong> · Suele reservar en <strong>${escapeHTML(found.favZone)}</strong>.${found.notes ? `<br><span class="text-[11px]">"${escapeHTML(found.notes)}"</span>` : ''}`;
   } else {
     alertBox.classList.add('hidden');
   }
 }
 
-// Expose globally for inline handlers
-window.lookupCustomer = lookupCustomer;
-window.appendTag = appendTag;
-window.clearBookingForm = clearBookingForm;
+async function toggleZoneActive(zoneName) {
+  const zone = zoneStore.getZoneByName(zoneName);
+  if (!zone) return;
+
+  const selectedDate = document.getElementById('service-date').value;
+  const newActive = !zone.active;
+
+  zoneStore.setZoneActive(zoneName, newActive);
+  syncZoneSelects(zoneStore.zones);
+
+  const db = getDB();
+  const { error } = await db.from('cierres_zona').upsert(
+    { tenant_id: TENANT_ID, fecha: selectedDate, zona_nombre: zoneName, cerrada: !newActive },
+    { onConflict: 'tenant_id,fecha,zona_nombre' }
+  );
+
+  if (error) {
+    zoneStore.setZoneActive(zoneName, !newActive);
+    syncZoneSelects(zoneStore.zones);
+    showToast('Error actualizando estado del salón: ' + error.message, true);
+    return;
+  }
+
+  showToast(`${zoneName} ${newActive ? 'activada' : 'cerrada'} para el ${selectedDate}`);
+}
 
 function renderShiftSummary() {
+  const container = document.getElementById('shift-summary-bar');
+  if (!container) return;
+
+  const currentTurno = zoneStore.currentTurno;
   const allTurno = bookingStore.getByTurno(currentTurno);
   const turnoList = allTurno.filter(b => b.status !== 'Cancelada');
   const cancelledTurno = allTurno.filter(b => b.status === 'Cancelada').length;
@@ -261,7 +309,7 @@ function renderShiftSummary() {
   const telCount = turnoList.filter(b => b.origin === 'Teléfono').length;
   const confirmedAntiNoShow = turnoList.filter(b => b.waConfirmed).length;
 
-  document.getElementById('shift-summary-bar').innerHTML = `
+  container.innerHTML = `
     <div class="bg-stone-100 border border-stone-200 px-3 py-1.5 rounded-lg">
       <span class="text-stone-500">Total turno:</span>
       <strong class="text-stone-900 ml-1">${totalPax} pax</strong> <span class="text-stone-500">(${turnoList.length} res.)</span>
@@ -279,24 +327,25 @@ function renderShiftSummary() {
 function renderZones() {
   const container = document.getElementById('zone-cards');
   if (!container) return;
-  container.innerHTML = '';
 
-  zoneStore.state.zones.forEach(z => {
+  const currentTurno = zoneStore.currentTurno;
+
+  container.innerHTML = zoneStore.zones.map(z => {
     const pax = bookingStore.getByTurnoAndZone(currentTurno, z.name)
       .filter(b => b.status !== 'Cancelada')
       .reduce((sum, b) => sum + b.pax, 0);
 
     const over = pax > z.capacity;
-    const pct = Math.min(100, Math.round((pax / z.capacity) * 100));
+    const pct = Math.min(100, Math.round((pax / Math.max(1, z.capacity)) * 100));
 
-    container.innerHTML += `
+    return `
       <div class="bg-white rounded-xl border ${!z.active ? 'border-stone-300 opacity-65' : over ? 'border-amber-400' : 'border-stone-200'} p-3.5 shadow-sm">
         <div class="flex items-start justify-between gap-2">
           <div>
             <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${z.env === 'Exterior' ? 'bg-sky-100 text-sky-800' : 'bg-stone-100 text-stone-600'}">${escapeHTML(z.env)}</span>
             <h3 class="font-bold text-stone-900 text-sm mt-1">${escapeHTML(z.name)}</h3>
           </div>
-          <button type="button" data-zone="${escapeHTML(z.name)}" onclick="toggleZoneActive(this.dataset.zone)" class="text-[11px] font-semibold px-2 py-0.5 rounded border ${z.active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}">
+          <button type="button" data-toggle-zone="${escapeHTML(z.name)}" class="text-[11px] font-semibold px-2 py-0.5 rounded border ${z.active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}">
             ${z.active ? 'Activa' : 'Cerrada'}
           </button>
         </div>
@@ -309,40 +358,68 @@ function renderZones() {
         </div>
       </div>
     `;
-  });
+  }).join('');
+}
 
-  const rainBtn = document.getElementById('btn-lluvia');
-  if (rainBtn) {
-    const anyExteriorActive = zoneStore.state.zones.some(z => z.env === 'Exterior' && z.active);
-    if (anyExteriorActive) {
-      rainBtn.textContent = 'Modo Lluvia (Cerrar Exterior)';
-      rainBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-100 text-sky-800 border border-sky-300 hover:bg-sky-200 transition';
-    } else {
-      rainBtn.textContent = 'Reactivar Exterior (Solo este día)';
-      rainBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200 transition';
-    }
-  }
+function toMinutes(hhmm) {
+  const parts = normalizeTime(hhmm).split(':');
+  if (parts.length !== 2) return -1;
+  const h = Number(parts[0]);
+  const m = Number(parts[1]);
+  return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : -1;
 }
 
 function renderTimeline() {
-  const slots = currentTurno === 'Mediodía'
-    ? ['13:30', '13:45', '14:00', '14:15', '14:30', '15:00', '15:30']
-    : ['20:30', '21:00', '21:15', '21:30', '21:45', '22:00', '22:30'];
+  const badge = document.getElementById('peak-badge');
+  const container = document.getElementById('arrival-timeline');
+  if (!badge || !container) return;
 
+  const currentTurno = zoneStore.currentTurno;
+  const slots = currentTurno === 'Mediodía'
+    ? [
+        { label: '≤13:30', maxMin: 13 * 60 + 30 },
+        { label: '13:45', maxMin: 13 * 60 + 45 },
+        { label: '14:00', maxMin: 14 * 60 },
+        { label: '14:15', maxMin: 14 * 60 + 15 },
+        { label: '14:30', maxMin: 14 * 60 + 30 },
+        { label: '15:00', maxMin: 15 * 60 },
+        { label: '15:30+', maxMin: Infinity }
+      ]
+    : [
+        { label: '≤20:30', maxMin: 20 * 60 + 30 },
+        { label: '21:00', maxMin: 21 * 60 },
+        { label: '21:15', maxMin: 21 * 60 + 15 },
+        { label: '21:30', maxMin: 21 * 60 + 30 },
+        { label: '21:45', maxMin: 21 * 60 + 45 },
+        { label: '22:00', maxMin: 22 * 60 },
+        { label: '22:30+', maxMin: Infinity }
+      ];
+
+  const counts = slots.map(() => 0);
   const turnoBookings = bookingStore.getActiveByTurno(currentTurno);
+
+  turnoBookings.forEach(b => {
+    const mins = toMinutes(b.time);
+    if (mins < 0) return;
+    const idx = slots.findIndex(s => mins <= s.maxMin);
+    if (idx !== -1) counts[idx] += b.pax;
+  });
+
   let maxPax = 0;
   let peakSlot = '—';
 
-  const slotData = slots.map(s => {
-    const pax = turnoBookings.filter(b => normalizeTime(b.time) === s).reduce((acc, b) => acc + b.pax, 0);
-    if (pax > maxPax) { maxPax = pax; peakSlot = s; }
-    return { time: s, pax };
+  const slotData = slots.map((s, i) => {
+    const pax = counts[i];
+    if (pax > maxPax) {
+      maxPax = pax;
+      peakSlot = s.label;
+    }
+    return { time: s.label, pax };
   });
 
-  document.getElementById('peak-badge').textContent =
-    maxPax > 0 ? `Hora punta: ${peakSlot} (${maxPax} pax)` : 'Sin picos registrados';
+  badge.textContent = maxPax > 0 ? `Hora punta: ${peakSlot} (${maxPax} pax)` : 'Sin picos registrados';
 
-  document.getElementById('arrival-timeline').innerHTML = slotData.map(item => {
+  container.innerHTML = slotData.map(item => {
     const isPeak = item.pax === maxPax && maxPax > 0;
     return `
       <div class="rounded-lg border ${isPeak ? 'border-amber-400 bg-amber-50' : 'border-stone-200 bg-stone-50'} p-2 text-center">
@@ -355,7 +432,11 @@ function renderTimeline() {
 
 function renderBookings() {
   const tbody = document.getElementById('bookings-tbody');
-  const query = (document.getElementById('booking-search')?.value || '').toLowerCase();
+  if (!tbody) return;
+
+  const currentTurno = zoneStore.currentTurno;
+  const currentZoneFilter = zoneStore.currentZoneFilter;
+  const query = (document.getElementById('booking-search')?.value || '').trim().toLowerCase();
   const statusFilter = document.getElementById('status-filter')?.value || 'TODOS';
 
   let list = bookingStore.getByTurno(currentTurno);
@@ -402,8 +483,8 @@ function renderBookings() {
           <span class="inline-block font-bold px-2 py-0.5 rounded bg-stone-100 text-stone-800">${b.pax}</span>
         </td>
         <td class="py-2.5 px-3">
-          <select ${isCancelled ? 'disabled' : ''} onchange="moveBookingZone(${b.id}, this.value)" class="border border-stone-300 rounded-md px-2 py-1 text-xs font-medium bg-white">
-            ${zoneStore.state.zones.map(z => `<option value="${escapeHTML(z.name)}" ${b.zone === z.name ? 'selected' : ''}>${escapeHTML(z.name)}</option>`).join('')}
+          <select ${isCancelled ? 'disabled' : ''} data-action="move-zone" data-id="${b.id}" class="border border-stone-300 rounded-md px-2 py-1 text-xs font-medium bg-white">
+            ${zoneStore.zones.map(z => `<option value="${escapeHTML(z.name)}" ${b.zone === z.name ? 'selected' : ''}>${escapeHTML(z.name)}</option>`).join('')}
           </select>
         </td>
         <td class="py-2.5 px-3">
@@ -411,16 +492,16 @@ function renderBookings() {
             <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${statusBadgeClass}">${escapeHTML(b.status)}</span>
             ${!isCancelled ? (b.waConfirmed
               ? '<span class="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">✓ Asiste</span>'
-              : `<button type="button" onclick="sendAntiNoShowWa(${b.id})" class="text-[10px] font-semibold px-1.5 py-0.5 rounded border border-stone-300 hover:border-sky-500 hover:text-sky-700 bg-white">Pedir Conf. WA</button>`) : ''}
+              : `<button type="button" data-action="reconfirm" data-id="${b.id}" class="text-[10px] font-semibold px-1.5 py-0.5 rounded border border-stone-300 hover:border-sky-500 hover:text-sky-700 bg-white">Marcar Reconf.</button>`) : ''}
           </div>
           <span class="block text-[10px] text-stone-400 mt-0.5">Vía ${escapeHTML(b.origin)}</span>
         </td>
         <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
           ${isCancelled
-            ? `<button type="button" onclick="restoreBooking(${b.id})" class="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold px-2 py-1 rounded">Reactivar</button>`
-            : `${isPending ? `<button type="button" onclick="confirmGroup(${b.id})" class="bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-semibold px-2 py-1 rounded">Aprobar</button>` : ''}
-               <button type="button" onclick="openEditModal(${b.id})" class="text-stone-600 hover:text-stone-900 bg-stone-100 hover:bg-stone-200 text-xs font-semibold px-2 py-1 rounded">Editar</button>
-               <button type="button" onclick="deleteBooking(${b.id})" title="Cancelar reserva" class="text-stone-400 hover:text-rose-600 text-xs font-bold px-1.5 py-1">✕</button>`}
+            ? `<button type="button" data-action="restore" data-id="${b.id}" class="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold px-2 py-1 rounded">Reactivar</button>`
+            : `${isPending ? `<button type="button" data-action="approve" data-id="${b.id}" class="bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-semibold px-2 py-1 rounded">Aprobar</button>` : ''}
+               <button type="button" data-action="edit" data-id="${b.id}" class="text-stone-600 hover:text-stone-900 bg-stone-100 hover:bg-stone-200 text-xs font-semibold px-2 py-1 rounded">Editar</button>
+               <button type="button" data-action="cancel" data-id="${b.id}" title="Cancelar reserva" class="text-stone-400 hover:text-rose-600 text-xs font-bold px-1.5 py-1">✕</button>`}
         </td>
       </tr>
     `;
@@ -434,23 +515,13 @@ function renderAll() {
   renderBookings();
 }
 
-// Expose globally for inline handlers
-window.setTurno = setTurno;
-window.setZoneFilter = setZoneFilter;
-window.moveBookingZone = moveBookingZone;
-window.confirmGroup = confirmGroup;
-window.deleteBooking = deleteBooking;
-window.restoreBooking = restoreBooking;
-window.openEditModal = openEditModal;
-window.sendAntiNoShowWa = sendAntiNoShowWa;
-
-async function sendAntiNoShowWa(id) {
-  const db = getDB();
+async function markReconfirmed(id) {
   const booking = bookingStore.getById(id);
   if (!booking) return;
   const oldWaConfirmed = booking.waConfirmed;
   bookingStore.updateBooking(id, { waConfirmed: true });
 
+  const db = getDB();
   const { error } = await db.from('reservas').update({ confirmada_wa: true }).eq('id', id);
   if (error) {
     bookingStore.updateBooking(id, { waConfirmed: oldWaConfirmed });
@@ -506,7 +577,7 @@ async function deleteBooking(id) {
     return;
   }
 
-  const waiting = waitlistStore.getByTurno(currentTurno).find(w => w.zone === booking.zone);
+  const waiting = waitlistStore.getByTurno(zoneStore.currentTurno).find(w => w.zone === booking.zone);
   if (waiting) {
     showToast(`Hueco libre en ${booking.zone}: ${waiting.name} (${waiting.pax} pax) espera mesa`);
     return;
@@ -539,50 +610,68 @@ function openEditModal(id) {
   document.getElementById('edit-pax').value = b.pax;
   document.getElementById('edit-zone').value = b.zone;
   document.getElementById('edit-notes').value = b.notes || '';
-  document.getElementById('edit-modal').classList.remove('hidden');
+  document.getElementById('edit-modal')?.classList.remove('hidden');
 }
-
-window.saveEditedBooking = saveEditedBooking;
-window.closeEditModal = closeEditModal;
 
 async function saveEditedBooking(e) {
   e.preventDefault();
-  const id = parseInt(document.getElementById('edit-id').value, 10);
+  const saveBtn = document.getElementById('btn-save-edit');
+  if (saveBtn?.disabled) return;
+
+  const id = Number(document.getElementById('edit-id').value);
   const booking = bookingStore.getById(id);
   if (!booking) return;
 
-  const newData = {
-    nombre: document.getElementById('edit-name').value.trim(),
-    hora: document.getElementById('edit-time').value,
-    personas: parseInt(document.getElementById('edit-pax').value, 10),
-    zona: document.getElementById('edit-zone').value,
-    notas: document.getElementById('edit-notes').value.trim()
-  };
+  const nombre = document.getElementById('edit-name').value.trim();
+  const hora = document.getElementById('edit-time').value;
+  const personas = parseInt(document.getElementById('edit-pax').value, 10);
+  const zona = document.getElementById('edit-zone').value;
+  const notas = document.getElementById('edit-notes').value.trim();
 
-  const oldData = { ...booking };
-  bookingStore.updateBooking(id, {
-    name: newData.nombre,
-    time: normalizeTime(newData.hora),
-    pax: newData.personas,
-    zone: newData.zona,
-    notes: newData.notas
-  });
-
-  const db = getDB();
-  const { error } = await db.from('reservas').update(newData).eq('id', id);
-  if (error) {
-    bookingStore.updateBooking(id, {
-      name: oldData.name, time: oldData.time, pax: oldData.pax,
-      zone: oldData.zone, notes: oldData.notes
-    });
-    showToast('Error actualizando reserva: ' + error.message, true);
+  if (!nombre) { showToast('El nombre es obligatorio', true); return; }
+  if (!hora) { showToast('La hora es obligatoria', true); return; }
+  if (!Number.isFinite(personas) || personas < 1 || personas > 200) {
+    showToast('Comensales entre 1 y 200', true);
     return;
   }
 
-  closeEditModal();
-  showToast('Reserva actualizada');
-}
+  const newData = { nombre, hora, personas, zona, notas };
+  const oldData = { ...booking };
 
-function closeEditModal() {
-  document.getElementById('edit-modal').classList.add('hidden');
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Guardando...';
+  }
+
+  bookingStore.updateBooking(id, {
+    name: nombre,
+    time: normalizeTime(hora),
+    pax: personas,
+    zone: zona,
+    notes: notas
+  });
+
+  try {
+    const db = getDB();
+    const { error } = await db.from('reservas').update(newData).eq('id', id);
+    if (error) {
+      bookingStore.updateBooking(id, {
+        name: oldData.name,
+        time: oldData.time,
+        pax: oldData.pax,
+        zone: oldData.zone,
+        notes: oldData.notes
+      });
+      showToast('Error actualizando reserva: ' + error.message, true);
+      return;
+    }
+
+    closeEditModal();
+    showToast('Reserva actualizada');
+  } finally {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Guardar Cambios';
+    }
+  }
 }

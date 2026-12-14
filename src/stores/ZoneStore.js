@@ -27,6 +27,24 @@ class ZoneStore extends BaseStore {
     this.setState({ currentZoneFilter: filter });
   }
 
+  setZoneActive(zoneName, active) {
+    this.mutate(state => ({
+      ...state,
+      zones: state.zones.map(z =>
+        z.name === zoneName ? { ...z, active } : z
+      )
+    }));
+  }
+
+  setExteriorActive(active) {
+    this.mutate(state => ({
+      ...state,
+      zones: state.zones.map(z =>
+        z.env === 'Exterior' ? { ...z, active } : z
+      )
+    }));
+  }
+
   toggleZoneActive(zoneName) {
     this.mutate(state => ({
       ...state,

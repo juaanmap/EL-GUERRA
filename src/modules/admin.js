@@ -3,49 +3,41 @@ import { zoneStore } from '../stores/ZoneStore.js';
 import { bookingStore } from '../stores/BookingStore.js';
 import { customerStore } from '../stores/CustomerStore.js';
 import { getDB, getCurrentUserRole } from './auth.js';
-import { showToast, escapeHTML, applySavedTheme, toggleDarkMode } from '../utils/dom.js';
+import { showToast, escapeHTML, toggleDarkMode } from '../utils/dom.js';
 import { getLocalDateString } from '../utils/date.js';
 import { exportClientsCSV, exportReservasCSV } from '../utils/export.js';
-import { TENANT_ID } from '../config.js';
-import { switchTab } from './ui.js';
 
 export function initAdmin() {
   zoneStore.subscribe(() => {
     if (getCurrentUserRole() === 'superadmin') renderAdminZones();
   });
-  setupAdminTab();
-  setupThemeToggle();
-  setupAdminPassword();
-  setupExportButtons();
-}
 
-function setupAdminTab() {
-  const adminTab = document.getElementById('tab-admin');
-  if (adminTab) {
-    adminTab.addEventListener('click', () => {
-      if (getCurrentUserRole() === 'superadmin') {
-        switchTab('admin');
-        renderAdminZones();
-        loadAdminUsers();
-      }
-    });
-  }
-}
+  document.addEventListener('tab:changed', (e) => {
+    if (e.detail?.tab === 'admin' && getCurrentUserRole() === 'superadmin') {
+      renderAdminZones();
+      loadAdminUsers();
+    }
+  });
 
-function setupThemeToggle() {
   document.getElementById('btn-theme-toggle')?.addEventListener('click', toggleDarkMode);
   document.getElementById('btn-header-theme')?.addEventListener('click', toggleDarkMode);
-  applySavedTheme();
-}
 
-function setupAdminPassword() {
-  const form = document.querySelector('#view-admin form');
-  form?.addEventListener('submit', handleAdminPasswordUpdate);
-}
+  document.getElementById('admin-password-form')?.addEventListener('submit', handleAdminPasswordUpdate);
 
-function setupExportButtons() {
-  document.querySelector('[onclick="exportClientesCSV()"]')?.addEventListener('click', () => exportClientesCSV(customerStore.state.customers, getLocalDateString()));
-  document.querySelector('[onclick="exportReservasCSV()"]')?.addEventListener('click', () => exportReservasCSV(bookingStore.state.bookings, document.getElementById('service-date').value));
+  document.getElementById('btn-export-clientes')?.addEventListener('click', () => {
+    exportClientsCSV(customerStore.customers, getLocalDateString());
+  });
+
+  document.getElementById('btn-export-reservas')?.addEventListener('click', () => {
+    const dateStr = document.getElementById('service-date')?.value || getLocalDateString();
+    exportReservasCSV(bookingStore.bookings, dateStr);
+  });
+
+  document.getElementById('admin-zones-grid')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-save-zone-id]');
+    if (!btn) return;
+    saveZoneCapacity(Number(btn.dataset.saveZoneId), btn.dataset.saveZoneName);
+  });
 }
 
 export async function loadAdminUsers() {
@@ -90,7 +82,7 @@ export function renderAdminZones() {
   const grid = document.getElementById('admin-zones-grid');
   if (!grid) return;
 
-  grid.innerHTML = zoneStore.state.zones.map(z => `
+  grid.innerHTML = zoneStore.zones.map(z => `
     <div class="border border-stone-200 rounded-xl p-3 bg-stone-50 space-y-2">
       <div class="flex items-center justify-between">
         <strong class="text-sm text-stone-900">${escapeHTML(z.name)}</strong>
@@ -98,17 +90,20 @@ export function renderAdminZones() {
       </div>
       <div class="flex items-center gap-2">
         <input type="number" id="cap-zone-${z.id}" value="${z.capacity}" min="1" max="2000" class="w-full border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-white" />
-        <button type="button" data-zone-id="${z.id}" data-zone-name="${escapeHTML(z.name)}" onclick="saveZoneCapacity(Number(this.dataset.zoneId), this.dataset.zoneName)" class="bg-stone-900 hover:bg-stone-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg whitespace-nowrap">Guardar</button>
+        <button type="button" data-save-zone-id="${z.id}" data-save-zone-name="${escapeHTML(z.name)}" class="bg-stone-900 hover:bg-stone-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg whitespace-nowrap">Guardar</button>
       </div>
     </div>
   `).join('');
 }
 
 async function saveZoneCapacity(zoneId, zoneName) {
-  const newCap = parseInt(document.getElementById(`cap-zone-${zoneId}`).value, 10);
-  if (!newCap || newCap < 1) return;
+  const newCap = parseInt(document.getElementById(`cap-zone-${zoneId}`)?.value, 10);
+  if (!Number.isFinite(newCap) || newCap < 1 || newCap > 2000) {
+    showToast('Introduce un aforo válido (1 a 2000)', true);
+    return;
+  }
 
-  const zone = zoneStore.state.zones.find(z => z.id === zoneId);
+  const zone = zoneStore.zones.find(z => z.id === zoneId);
   if (!zone) return;
   const oldCap = zone.capacity;
   zoneStore.updateZoneCapacity(zoneId, newCap);
@@ -128,6 +123,11 @@ async function handleAdminPasswordUpdate(e) {
   const input = document.getElementById('admin-new-pass');
   const newPassword = input.value;
 
+  if (newPassword.length < 8) {
+    showToast('La contraseña debe tener al menos 8 caracteres', true);
+    return;
+  }
+
   const db = getDB();
   const { error } = await db.auth.updateUser({ password: newPassword });
   if (error) {
@@ -137,9 +137,3 @@ async function handleAdminPasswordUpdate(e) {
   input.value = '';
   showToast('Contraseña actualizada con éxito');
 }
-
-// Expose globally
-window.saveZoneCapacity = saveZoneCapacity;
-window.exportClientesCSV = () => exportClientsCSV(customerStore.state.customers, getLocalDateString());
-window.exportReservasCSV = () => exportReservasCSV(bookingStore.state.bookings, document.getElementById('service-date').value);
-window.handleAdminPasswordUpdate = handleAdminPasswordUpdate;

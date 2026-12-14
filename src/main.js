@@ -10,7 +10,7 @@ import { stockStore } from './stores/StockStore.js';
 import { waitlistStore } from './stores/WaitlistStore.js';
 
 // Modules
-import { initAuth, handleLogin, handleLogout, handleForcePasswordChange } from './modules/auth.js';
+import { initAuth } from './modules/auth.js';
 import { initBookings } from './modules/bookings.js';
 import { initStock } from './modules/stock.js';
 import { initWaitlist } from './modules/waitlist.js';
@@ -18,25 +18,17 @@ import { initCRM } from './modules/crm.js';
 import { initAdmin } from './modules/admin.js';
 import { initWA } from './modules/wa.js';
 import { initRain } from './modules/rain.js';
-import { initPrint, preparePrint } from './modules/print.js';
+import { initPrint } from './modules/print.js';
 import { initGlobalUI } from './modules/ui.js';
 
 // Utils
-import { applySavedTheme, toggleDarkMode } from './utils/dom.js';
+import { applySavedTheme } from './utils/dom.js';
 
-// Global exports for inline onclick/onsubmit handlers
-window.toggleDarkMode = toggleDarkMode;
-window.handleLogin = handleLogin;
-window.handleLogout = handleLogout;
-window.handleForcePasswordChange = handleForcePasswordChange;
-window.preparePrint = preparePrint;
-
-// Initialize app
 document.addEventListener('DOMContentLoaded', async () => {
   applySavedTheme();
   initGlobalUI();
 
-  // Inicializar listeners y suscripciones ANTES de cargar la sesión y datos
+  // Registrar listeners de todos los módulos ANTES de descargar datos en initAuth()
   initBookings();
   initStock();
   initWaitlist();
@@ -53,4 +45,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 });
 
-window.__STORES__ = { zoneStore, bookingStore, customerStore, stockStore, waitlistStore };
+if (import.meta.env.DEV) {
+  window.__STORES__ = { zoneStore, bookingStore, customerStore, stockStore, waitlistStore };
+}
