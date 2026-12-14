@@ -18,7 +18,7 @@ import { initCRM } from './modules/crm.js';
 import { initAdmin } from './modules/admin.js';
 import { initWA } from './modules/wa.js';
 import { initRain } from './modules/rain.js';
-import { initPrint, preparePrint } from './modules/print.js';
+import { initPrint } from './modules/print.js';
 import { initGlobalUI } from './modules/ui.js';
 
 // Utils

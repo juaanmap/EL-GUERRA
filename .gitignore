@@ -24,5 +24,4 @@ dist-ssr
 *.sw?
 
 # Supabase config with credentials
-src/config.js
 js/config.js
