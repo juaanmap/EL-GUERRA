@@ -96,3 +96,4 @@ body.dark-mode .text-amber-800 { color: #fcd34d !important; }
 body.dark-mode .text-emerald-900,
 body.dark-mode .text-sky-900,
 body.dark-mode .text-rose-800 { color: #f5f5f4 !important; }
+@import "tailwindcss";
