@@ -316,8 +316,14 @@ export async function initAuth() {
     }
   });
 
-  const { data: { session } } = await db.auth.getSession();
-  if (session) {
-    await unlockApp();
+  try {
+    const { data: { session }, error: sessionError } = await db.auth.getSession();
+    if (sessionError) {
+      console.warn('Session check failed:', sessionError.message);
+    } else if (session) {
+      await unlockApp();
+    }
+  } catch (e) {
+    console.warn('Auth initialization error:', e.message);
   }
 }
