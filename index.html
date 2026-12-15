@@ -321,57 +321,9 @@
 
     <!-- ==================== VISTA 3: STOCK & CADUCIDADES BEBIDAS ==================== -->
     <section id="view-stock" class="hidden space-y-4">
-      <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-4">
-        <h2 class="font-bold text-stone-800 text-sm mb-3">Registrar Nuevo Lote de Bebida</h2>
-        <form onsubmit="addStockBatch(event)" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
-          <div>
-            <label class="block text-[11px] font-bold uppercase text-stone-500 mb-1">Producto / Referencia *</label>
-            <input type="text" id="st-name" maxlength="80" required placeholder="Ej: Cerveza Alhambra 1925" class="w-full border border-stone-300 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-bold uppercase text-stone-500 mb-1">Cámara / Ubicación *</label>
-            <input type="text" id="st-location" maxlength="60" required placeholder="Ej: Cámara Central" class="w-full border border-stone-300 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-bold uppercase text-stone-500 mb-1">Cajas / Unidades *</label>
-            <input type="number" id="st-boxes" min="1" max="9999" value="10" required class="w-full border border-stone-300 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-bold uppercase text-stone-500 mb-1">Fecha Caducidad *</label>
-            <input type="date" id="st-expiry" required class="w-full border border-stone-300 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-brand-500" />
-          </div>
-          <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 px-3 rounded-lg text-xs shadow transition">
-            + Añadir Lote
-          </button>
-        </form>
-      </div>
-
-      <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 class="font-bold text-stone-800 text-base">Control de Bebidas, Cámaras y Caducidades</h2>
-          <p class="text-xs text-stone-500">Descuenta cajas consumidas en barra y prioriza lotes próximos a vencer.</p>
-        </div>
-        <div class="flex gap-2">
-          <button type="button" onclick="filterStock('TODOS')" id="st-TODOS" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-stone-900 text-white">Todos los lotes</button>
-          <button type="button" onclick="filterStock('ALERTA')" id="st-ALERTA" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-100 text-rose-800">Próximos a caducar</button>
-        </div>
-      </div>
-
-      <div class="bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden">
-        <table class="w-full text-left border-collapse">
-          <thead>
-            <tr class="bg-stone-50 border-b border-stone-200 text-[11px] font-bold uppercase text-stone-500">
-              <th class="py-3 px-4">Producto / Referencia</th>
-              <th class="py-3 px-4">Ubicación / Cámara</th>
-              <th class="py-3 px-4 text-center">Stock Actual</th>
-              <th class="py-3 px-4">Caducidad</th>
-              <th class="py-3 px-4">Estado</th>
-              <th class="py-3 px-4 text-right">Gestión Barra</th>
-            </tr>
-          </thead>
-          <tbody id="stock-tbody" class="divide-y divide-stone-100 text-sm"></tbody>
-        </table>
-      </div>
+      <div id="stock-kpi-bar" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+      <div id="stock-subtabs" class="flex flex-wrap gap-2"></div>
+      <div id="stock-dynamic-content" class="space-y-4"></div>
     </section>
 
     <!-- ==================== VISTA 4: PANEL SUPERADMIN ==================== -->

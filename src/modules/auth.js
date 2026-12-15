@@ -5,8 +5,9 @@ import { bookingStore } from '../stores/BookingStore.js';
 import { customerStore } from '../stores/CustomerStore.js';
 import { stockStore } from '../stores/StockStore.js';
 import { waitlistStore } from '../stores/WaitlistStore.js';
+import { loadStockData } from './stock.js';
 import { showToast, syncZoneSelects, createRateLimiter } from '../utils/dom.js';
-import { getLocalDateString, normalizeTime, calculateDaysLeft } from '../utils/date.js';
+import { getLocalDateString, normalizeTime } from '../utils/date.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, TENANT_ID } from '../config.js';
 
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -17,7 +18,7 @@ let currentUserRole = 'sala';
 let currentUserEmail = '';
 let isSessionActive = false;
 
-const reloadTimers = { reservas: null, espera: null, zonas: null };
+const reloadTimers = { reservas: null, espera: null, zonas: null, stock: null };
 
 export function getDB() { return db; }
 export function getCurrentUserRole() { return currentUserRole; }
@@ -118,7 +119,7 @@ function clearLocalSessionState() {
   ]);
   bookingStore.setBookings([]);
   customerStore.setCustomers([]);
-  stockStore.setItems([]);
+  stockStore.reset();
   waitlistStore.setItems([]);
   currentUserRole = 'sala';
   currentUserEmail = '';
@@ -396,16 +397,15 @@ export async function reloadBookingsAndCustomers() {
 export async function loadInitialData() {
   const selectedDate = document.getElementById('service-date')?.value || getLocalDateString();
 
-  const [resZonas, resCierres, resClientes, resReservas, resEspera, resBebidas] = await Promise.all([
+  const [resZonas, resCierres, resClientes, resReservas, resEspera] = await Promise.all([
     db.from('zonas').select('*').eq('tenant_id', TENANT_ID).order('id'),
     db.from('cierres_zona').select('zona_nombre, cerrada').eq('tenant_id', TENANT_ID).eq('fecha', selectedDate),
     db.from('clientes').select('*').eq('tenant_id', TENANT_ID).order('visitas', { ascending: false }),
     db.from('reservas').select('*').eq('tenant_id', TENANT_ID).eq('fecha', selectedDate),
     db.from('lista_espera').select('*').eq('tenant_id', TENANT_ID).eq('fecha', selectedDate),
-    db.from('bebidas').select('*').eq('tenant_id', TENANT_ID).order('caducidad', { ascending: true })
   ]);
 
-  const firstError = resZonas.error || resCierres.error || resClientes.error || resReservas.error || resEspera.error || resBebidas.error;
+  const firstError = resZonas.error || resCierres.error || resClientes.error || resReservas.error || resEspera.error;
   if (firstError) {
     showToast('Error cargando datos: ' + firstError.message, true);
     return;
@@ -419,17 +419,7 @@ export async function loadInitialData() {
   bookingStore.setBookings(mapBookings(resReservas.data));
   waitlistStore.setItems(mapWaitlist(resEspera.data));
 
-  const stockItems = (resBebidas.data || []).map(item => ({
-    id: item.id,
-    name: item.nombre,
-    location: item.ubicacion,
-    boxesCount: item.cajas,
-    unitLabel: item.unidad || 'cajas',
-    expiry: item.caducidad,
-    daysLeft: calculateDaysLeft(item.caducidad),
-    promoted: item.prioridad_barra
-  }));
-  stockStore.setItems(stockItems);
+  await loadStockData(db);
 
   document.dispatchEvent(new CustomEvent('stores:updated'));
 }
@@ -482,6 +472,21 @@ function subscribeRealtime() {
         scheduleReload('zonas', reloadZonesAndClosuresOnly);
       }
     )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'bebidas_camara_lotes', filter: `tenant_id=eq.${TENANT_ID}` },
+      () => scheduleReload('stock', () => loadStockData(db))
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'bebidas_frigo_stock', filter: `tenant_id=eq.${TENANT_ID}` },
+      () => scheduleReload('stock', () => loadStockData(db))
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'bebidas_pedidos', filter: `tenant_id=eq.${TENANT_ID}` },
+      () => scheduleReload('stock', () => loadStockData(db))
+    )
     .subscribe((status) => {
       setRealtimeIndicator(status);
     });
@@ -510,9 +515,6 @@ export async function initAuth() {
       await loadInitialData();
     });
   }
-
-  const stExpiry = document.getElementById('st-expiry');
-  if (stExpiry) stExpiry.value = getLocalDateString(30);
 
   db.auth.onAuthStateChange((event) => {
     if (event === 'SIGNED_OUT') {
