@@ -88,11 +88,19 @@
       </nav>
 
       <div class="flex items-center gap-2">
+        <div id="realtime-status" title="Estado de la conexión en tiempo real" class="flex items-center gap-1.5 bg-stone-100 border border-stone-300 text-stone-700 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg">
+          <span id="realtime-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+          <span id="realtime-label">Conectando...</span>
+        </div>
+        <button type="button" id="btn-sound-toggle" title="Activar/silenciar aviso sonoro de WhatsApp" class="bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-300 text-xs font-semibold px-2.5 py-2 rounded-lg transition">🔔</button>
         <button type="button" id="btn-wa-simulator" class="hidden flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow transition">
           <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
           Simulador WA
         </button>
-        <button type="button" id="btn-print" class="bg-stone-800 hover:bg-stone-700 text-white text-xs font-semibold px-3 py-2 rounded-lg transition">Imprimir A4</button>
+        <button type="button" id="btn-print" class="relative bg-stone-800 hover:bg-stone-700 text-white text-xs font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5">
+          Imprimir A4
+          <span id="print-pending-badge" class="hidden bg-amber-400 text-stone-950 text-[10px] font-black px-1.5 py-0.5 rounded-full">0</span>
+        </button>
         <button type="button" id="btn-logout" title="Cerrar sesión" class="bg-stone-100 hover:bg-rose-100 text-stone-700 hover:text-rose-800 border border-stone-300 text-xs font-semibold px-2.5 py-2 rounded-lg transition">Salir</button>
       </div>
     </div>
@@ -217,8 +225,10 @@
           </form>
         </div>
 
-        <!-- Columna derecha: Reservas activas + Lista de espera -->
+        <!-- Columna derecha: Aviso impresión + Reservas activas + Lista de espera -->
         <div class="lg:col-span-8 space-y-5">
+
+          <div id="print-status-banner" class="hidden rounded-xl border px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2"></div>
 
           <div class="bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden">
             <div class="p-4 border-b border-stone-200 space-y-3">
@@ -538,21 +548,28 @@
   </div>
 
   <!-- ==================== HOJA DE IMPRESIÓN A4 ==================== -->
-  <section id="print-sheet" class="hidden print:block p-6 text-black bg-white">
-    <div class="flex justify-between items-end border-b-2 border-black pb-3 mb-4">
-      <div class="flex items-center gap-4">
-        <img src="/EL-GUERRA/logo.svg" alt="El Guerra" class="print-logo h-14 w-auto" />
+  <section id="print-sheet" class="hidden print:block p-4 text-black bg-white">
+    <div class="flex justify-between items-end border-b-2 border-black pb-2.5 mb-4">
+      <div class="flex items-center gap-3.5">
+        <img src="/EL-GUERRA/logo.svg" alt="El Guerra" class="print-logo h-12 w-auto" />
         <div>
-          <h1 class="text-xl font-black uppercase tracking-tight">Hoja de Servicio y Montaje de Sala</h1>
-          <p class="text-sm font-medium mt-0.5">Fecha: <span id="print-date"></span> &nbsp;|&nbsp; Turno: <span id="print-turno" class="font-bold uppercase"></span></p>
+          <h1 class="text-lg font-black uppercase tracking-tight">Hoja de Servicio y Montaje de Sala</h1>
+          <p class="text-xs font-semibold mt-0.5">
+            Fecha: <span id="print-date"></span> &nbsp;|&nbsp; Turno: <span id="print-turno" class="font-black uppercase"></span>
+          </p>
         </div>
       </div>
-      <div class="text-right text-xs">
-        <p class="font-bold">Total Comensales: <span id="print-total-pax" class="text-base"></span> pax</p>
-        <p>Apuntar Nº de mesa a boli tras montar salón</p>
+      <div class="text-right text-xs leading-snug">
+        <p class="font-black text-sm"><span id="print-total-pax">0</span> pax · <span id="print-total-res">0</span> reservas</p>
+        <p class="font-mono text-[11px]">Impreso: <span id="print-timestamp"></span></p>
+        <p class="text-[10px] italic">Apuntar Nº de mesa a boli tras montar salón</p>
       </div>
     </div>
-    <div id="print-zones-container" class="space-y-6"></div>
+    <div id="print-zones-container" class="space-y-4"></div>
+    <div class="mt-4 pt-2 border-t border-black flex justify-between text-[10px] font-mono">
+      <span>El Guerra · Granada — Control de Recepción</span>
+      <span>Versión impresa: <span id="print-timestamp-footer"></span></span>
+    </div>
   </section>
 
   <!-- TOAST -->

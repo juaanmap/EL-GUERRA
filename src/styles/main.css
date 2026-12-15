@@ -15,14 +15,27 @@
 }
 
 /* ==================== REGLAS DE IMPRESIÓN A4 ==================== */
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+
 @media print {
   .no-print { display: none !important; }
   #print-sheet { display: block !important; }
   body { background: #ffffff !important; color: #000000 !important; }
   .print-logo { filter: grayscale(100%) contrast(135%); }
   .zone-print-block { break-inside: avoid; page-break-inside: avoid; }
+  #print-sheet tr { break-inside: avoid; page-break-inside: avoid; }
+  .print-note-alert {
+    display: inline-block;
+    border: 1.5px solid #000000;
+    padding: 1px 5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    font-size: 10px;
+  }
 }
-
 /* ==================== MODO OSCURO (TURNO NOCHE) ==================== */
 @custom-variant dark (&:where(.dark-mode, .dark-mode *));
 

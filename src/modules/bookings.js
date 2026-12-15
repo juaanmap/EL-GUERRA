@@ -1,4 +1,5 @@
 // src/modules/bookings.js
+import { getBookingPrintState } from './print.js';
 import { zoneStore } from '../stores/ZoneStore.js';
 import { bookingStore } from '../stores/BookingStore.js';
 import { customerStore } from '../stores/CustomerStore.js';
@@ -20,6 +21,8 @@ export function initBookings() {
   bookingStore.subscribe(() => {
     renderAll();
   });
+
+  document.addEventListener('print:updated', () => renderBookings());
 
   setupTurnoButtons();
   setupZoneFilters();
@@ -468,6 +471,12 @@ function renderBookings() {
   tbody.innerHTML = list.map(b => {
     const isPending = b.status === 'Pendiente grupo';
     const isCancelled = b.status === 'Cancelada';
+    const printState = getBookingPrintState(b);
+    const printTag = printState === 'new'
+      ? '<span class="inline-block text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-300 text-stone-950 ml-1">NUEVA TRAS IMPRIMIR</span>'
+      : printState === 'modified'
+        ? '<span class="inline-block text-[10px] font-black px-1.5 py-0.5 rounded bg-sky-200 text-sky-950 ml-1">EDITADA</span>'
+        : '';
     const statusBadgeClass = isCancelled
       ? 'bg-rose-100 text-rose-800'
       : isPending ? 'bg-amber-200 text-amber-900' : 'bg-emerald-100 text-emerald-800';
@@ -476,7 +485,7 @@ function renderBookings() {
       <tr class="${isCancelled ? 'bg-rose-50/40 opacity-75' : isPending ? 'bg-amber-50/70' : 'hover:bg-stone-50'}">
         <td class="py-2.5 px-3 font-mono font-bold text-stone-800">${escapeHTML(b.time)}</td>
         <td class="py-2.5 px-3">
-          <div class="font-bold text-stone-900 text-sm ${isCancelled ? 'line-through' : ''}">${escapeHTML(b.name)}</div>
+          <div class="font-bold text-stone-900 text-sm ${isCancelled ? 'line-through' : ''}">${escapeHTML(b.name)}${printTag}</div>
           <div class="text-xs text-stone-500 font-mono">${escapeHTML(b.phone)} ${b.notes ? `· <span class="text-stone-700 font-sans">${escapeHTML(b.notes)}</span>` : ''}</div>
         </td>
         <td class="py-2.5 px-3 text-center">

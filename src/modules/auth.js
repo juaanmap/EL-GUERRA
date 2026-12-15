@@ -17,18 +17,98 @@ let currentUserRole = 'sala';
 let currentUserEmail = '';
 let isSessionActive = false;
 
+const reloadTimers = { reservas: null, espera: null, zonas: null };
+
 export function getDB() { return db; }
 export function getCurrentUserRole() { return currentUserRole; }
 export function getCurrentUserEmail() { return currentUserEmail; }
+
+// ==================== AVISO SONORO DISCRETO (WEB AUDIO) ====================
+function isSoundEnabled() {
+  return localStorage.getItem('elguerra_sound_enabled') !== 'false';
+}
+
+function updateSoundButtonUI() {
+  const btn = document.getElementById('btn-sound-toggle');
+  if (!btn) return;
+  const enabled = isSoundEnabled();
+  btn.textContent = enabled ? '🔔' : '🔕';
+  btn.title = enabled
+    ? 'Aviso sonoro activado (clic para silenciar)'
+    : 'Aviso sonoro silenciado (clic para activar)';
+}
+
+function playNotificationChime() {
+  if (!isSoundEnabled()) return;
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.12);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.36);
+  } catch {
+    // Algunos navegadores bloquean audio si aún no hubo interacción previa
+  }
+}
+
+function toggleSoundPreference() {
+  const next = !isSoundEnabled();
+  localStorage.setItem('elguerra_sound_enabled', String(next));
+  updateSoundButtonUI();
+  if (next) playNotificationChime();
+  showToast(next ? 'Aviso sonoro activado' : 'Aviso sonoro silenciado');
+}
+
+// ==================== PILOTO DE CONEXIÓN EN DIRECTO ====================
+function setRealtimeIndicator(state) {
+  const dot = document.getElementById('realtime-dot');
+  const label = document.getElementById('realtime-label');
+  if (!dot || !label) return;
+
+  if (!navigator.onLine || state === 'OFFLINE') {
+    dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+    label.textContent = 'Sin conexión';
+    return;
+  }
+
+  if (state === 'SUBSCRIBED') {
+    dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+    label.textContent = 'En directo';
+  } else if (state === 'CONNECTING') {
+    dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+    label.textContent = 'Conectando...';
+  } else {
+    dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+    label.textContent = 'Reconectando...';
+  }
+}
 
 function clearLocalSessionState() {
   if (!isSessionActive && !realtimeChannel) return;
   isSessionActive = false;
 
+  Object.keys(reloadTimers).forEach(k => {
+    if (reloadTimers[k]) {
+      clearTimeout(reloadTimers[k]);
+      reloadTimers[k] = null;
+    }
+  });
+
   if (realtimeChannel) {
     db.removeChannel(realtimeChannel);
     realtimeChannel = null;
   }
+
+  setRealtimeIndicator('CONNECTING');
 
   zoneStore.setZones([
     { id: 1, name: 'La Casona', env: 'Interior', capacity: 130, active: true },
@@ -212,6 +292,90 @@ function mapCustomers(rows) {
   }));
 }
 
+function mapWaitlist(rows) {
+  return (rows || []).map(w => ({
+    id: w.id,
+    turno: w.turno,
+    time: normalizeTime(w.hora),
+    name: w.nombre || 'Cliente sin nombre',
+    phone: w.telefono || '',
+    pax: w.personas,
+    zone: w.zona,
+    notes: w.notas || ''
+  }));
+}
+
+function mapZones(zonesData, closuresData) {
+  const closuresMap = new Map();
+  (closuresData || []).forEach(c => closuresMap.set(c.zona_nombre, c.cerrada));
+
+  if (zonesData && zonesData.length > 0) {
+    return zonesData.map(z => {
+      const closedToday = closuresMap.has(z.nombre) ? closuresMap.get(z.nombre) : !z.activa;
+      return {
+        id: z.id,
+        name: z.nombre,
+        env: z.ambiente,
+        capacity: z.aforo_orientativo,
+        active: !closedToday
+      };
+    });
+  }
+  return zoneStore.state.zones;
+}
+
+// ==================== RECARGAS QUIRÚRGICAS POR TABLA ====================
+async function reloadBookingsOnly() {
+  const selectedDate = document.getElementById('service-date')?.value || getLocalDateString();
+  const { data, error } = await db
+    .from('reservas')
+    .select('*')
+    .eq('tenant_id', TENANT_ID)
+    .eq('fecha', selectedDate);
+
+  if (error) {
+    showToast('Error actualizando reservas: ' + error.message, true);
+    return;
+  }
+  bookingStore.setBookings(mapBookings(data));
+}
+
+async function reloadWaitlistOnly() {
+  const selectedDate = document.getElementById('service-date')?.value || getLocalDateString();
+  const { data, error } = await db
+    .from('lista_espera')
+    .select('*')
+    .eq('tenant_id', TENANT_ID)
+    .eq('fecha', selectedDate);
+
+  if (error) {
+    showToast('Error actualizando lista de espera: ' + error.message, true);
+    return;
+  }
+  waitlistStore.setItems(mapWaitlist(data));
+}
+
+async function reloadZonesAndClosuresOnly() {
+  const selectedDate = document.getElementById('service-date')?.value || getLocalDateString();
+  const [resZonas, resCierres] = await Promise.all([
+    db.from('zonas').select('*').eq('tenant_id', TENANT_ID).order('id'),
+    db.from('cierres_zona').select('zona_nombre, cerrada').eq('tenant_id', TENANT_ID).eq('fecha', selectedDate)
+  ]);
+
+  if (resZonas.error || resCierres.error) return;
+  const zones = mapZones(resZonas.data, resCierres.data);
+  zoneStore.setZones(zones);
+  syncZoneSelects(zones);
+}
+
+function scheduleReload(key, fn) {
+  if (reloadTimers[key]) clearTimeout(reloadTimers[key]);
+  reloadTimers[key] = setTimeout(() => {
+    reloadTimers[key] = null;
+    fn();
+  }, 250);
+}
+
 export async function reloadBookingsAndCustomers() {
   const selectedDate = document.getElementById('service-date')?.value || getLocalDateString();
 
@@ -247,41 +411,13 @@ export async function loadInitialData() {
     return;
   }
 
-  const closuresMap = new Map();
-  (resCierres.data || []).forEach(c => closuresMap.set(c.zona_nombre, c.cerrada));
-
-  let zones = [];
-  if (resZonas.data && resZonas.data.length > 0) {
-    zones = resZonas.data.map(z => {
-      const closedToday = closuresMap.has(z.nombre) ? closuresMap.get(z.nombre) : !z.activa;
-      return {
-        id: z.id,
-        name: z.nombre,
-        env: z.ambiente,
-        capacity: z.aforo_orientativo,
-        active: !closedToday
-      };
-    });
-  } else {
-    zones = zoneStore.state.zones;
-  }
+  const zones = mapZones(resZonas.data, resCierres.data);
   zoneStore.setZones(zones);
   syncZoneSelects(zones);
 
   customerStore.setCustomers(mapCustomers(resClientes.data));
   bookingStore.setBookings(mapBookings(resReservas.data));
-
-  const waitlist = (resEspera.data || []).map(w => ({
-    id: w.id,
-    turno: w.turno,
-    time: normalizeTime(w.hora),
-    name: w.nombre || 'Cliente sin nombre',
-    phone: w.telefono || '',
-    pax: w.personas,
-    zone: w.zona,
-    notes: w.notas || ''
-  }));
-  waitlistStore.setItems(waitlist);
+  waitlistStore.setItems(mapWaitlist(resEspera.data));
 
   const stockItems = (resBebidas.data || []).map(item => ({
     id: item.id,
@@ -304,22 +440,58 @@ function subscribeRealtime() {
     realtimeChannel = null;
   }
 
+  setRealtimeIndicator('CONNECTING');
+
   realtimeChannel = db
-    .channel(`reservas-${TENANT_ID}`)
+    .channel(`panel-${TENANT_ID}`)
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'reservas', filter: `tenant_id=eq.${TENANT_ID}` },
-      async () => {
-        await reloadBookingsAndCustomers();
+      (payload) => {
+        if (payload.eventType === 'INSERT' && payload.new?.origen === 'WhatsApp') {
+          playNotificationChime();
+          const r = payload.new;
+          const viewedDate = document.getElementById('service-date')?.value;
+          const dateTag = r.fecha && r.fecha !== viewedDate ? ` (${r.fecha})` : '';
+          showToast(`Nueva reserva WhatsApp${dateTag}: ${r.nombre} · ${r.personas} pax (${r.zona})`);
+        }
+        scheduleReload('reservas', reloadBookingsOnly);
       }
     )
-    .subscribe();
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'lista_espera', filter: `tenant_id=eq.${TENANT_ID}` },
+      () => {
+        scheduleReload('espera', reloadWaitlistOnly);
+      }
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'cierres_zona', filter: `tenant_id=eq.${TENANT_ID}` },
+      () => {
+        scheduleReload('zonas', reloadZonesAndClosuresOnly);
+      }
+    )
+    .subscribe((status) => {
+      setRealtimeIndicator(status);
+    });
 }
 
 export async function initAuth() {
   document.getElementById('login-form')?.addEventListener('submit', handleLogin);
   document.getElementById('force-password-form')?.addEventListener('submit', handleForcePasswordChange);
   document.getElementById('btn-logout')?.addEventListener('click', handleLogout);
+
+  updateSoundButtonUI();
+  document.getElementById('btn-sound-toggle')?.addEventListener('click', toggleSoundPreference);
+
+  window.addEventListener('offline', () => setRealtimeIndicator('OFFLINE'));
+  window.addEventListener('online', () => {
+    if (isSessionActive) {
+      loadInitialData();
+      subscribeRealtime();
+    }
+  });
 
   const dateInput = document.getElementById('service-date');
   if (dateInput) {
