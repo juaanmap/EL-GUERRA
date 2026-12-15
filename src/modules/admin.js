@@ -4,8 +4,9 @@ import { bookingStore } from '../stores/BookingStore.js';
 import { customerStore } from '../stores/CustomerStore.js';
 import { getDB, getCurrentUserRole } from './auth.js';
 import { showToast, escapeHTML, toggleDarkMode } from '../utils/dom.js';
-import { getLocalDateString } from '../utils/date.js';
+import { getLocalDateString, normalizeTime } from '../utils/date.js';
 import { exportClientsCSV, exportReservasCSV } from '../utils/export.js';
+import { TENANT_ID } from '../config.js';
 
 export function initAdmin() {
   zoneStore.subscribe(() => {
@@ -16,6 +17,7 @@ export function initAdmin() {
     if (e.detail?.tab === 'admin' && getCurrentUserRole() === 'superadmin') {
       renderAdminZones();
       loadAdminUsers();
+      loadAuditLogs();
     }
   });
 
@@ -38,6 +40,9 @@ export function initAdmin() {
     if (!btn) return;
     saveZoneCapacity(Number(btn.dataset.saveZoneId), btn.dataset.saveZoneName);
   });
+
+  document.getElementById('btn-refresh-audit')?.addEventListener('click', () => loadAuditLogs());
+  document.getElementById('audit-action-filter')?.addEventListener('change', () => loadAuditLogs());
 }
 
 export async function loadAdminUsers() {
@@ -76,6 +81,130 @@ export async function loadAdminUsers() {
       </td>
     </tr>
   `).join('');
+}
+
+function formatAuditDate(isoString) {
+  if (!isoString) return '—';
+  const d = new Date(isoString);
+  if (Number.isNaN(d.getTime())) return isoString;
+  return d.toLocaleString('es-ES', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+
+function describeAuditDiff(row) {
+  const prev = row.datos_anteriores || {};
+  const next = row.datos_nuevos || {};
+
+  if (row.accion === 'INSERT') {
+    const origen = next.origen ? ` · Vía ${next.origen}` : '';
+    const notas = next.notas ? ` · "${next.notas}"` : '';
+    return `Alta: ${next.personas ?? '?'} pax en ${next.zona || '—'} (${normalizeTime(next.hora)})${origen}${notas}`;
+  }
+
+  if (row.accion === 'DELETE') {
+    return `Borrado definitivo: ${prev.personas ?? '?'} pax en ${prev.zona || '—'} (${normalizeTime(prev.hora)})`;
+  }
+
+  const fields = [
+    { key: 'estado', label: 'Estado' },
+    { key: 'zona', label: 'Salón' },
+    { key: 'personas', label: 'Pax' },
+    { key: 'hora', label: 'Hora', fmt: normalizeTime },
+    { key: 'fecha', label: 'Fecha' },
+    { key: 'turno', label: 'Turno' },
+    { key: 'nombre', label: 'Nombre' },
+    { key: 'confirmada_wa', label: 'Reconf.', fmt: v => (v ? 'Sí' : 'No') },
+    { key: 'notas', label: 'Notas', fmt: v => (v ? `"${v}"` : 'vacío') }
+  ];
+
+  const changes = [];
+  fields.forEach(({ key, label, fmt }) => {
+    const oldVal = fmt ? fmt(prev[key]) : String(prev[key] ?? '');
+    const newVal = fmt ? fmt(next[key]) : String(next[key] ?? '');
+    if (oldVal !== newVal) {
+      changes.push(`${label}: ${oldVal || '—'} → ${newVal || '—'}`);
+    }
+  });
+
+  return changes.length > 0 ? changes.join(' · ') : 'Actualización sin cambios visibles';
+}
+
+function getAuditBadge(row) {
+  const nextEstado = row.datos_nuevos?.estado;
+  const prevEstado = row.datos_anteriores?.estado;
+
+  if (row.accion === 'INSERT') {
+    return { label: 'ALTA', cls: 'bg-emerald-100 text-emerald-800' };
+  }
+  if (row.accion === 'DELETE') {
+    return { label: 'BORRADO', cls: 'bg-rose-200 text-rose-900' };
+  }
+  if (nextEstado === 'Cancelada' && prevEstado !== 'Cancelada') {
+    return { label: 'CANCELADA', cls: 'bg-rose-100 text-rose-800' };
+  }
+  if (prevEstado === 'Cancelada' && nextEstado !== 'Cancelada') {
+    return { label: 'REACTIVADA', cls: 'bg-emerald-100 text-emerald-800' };
+  }
+  return { label: 'EDICIÓN', cls: 'bg-sky-100 text-sky-800' };
+}
+
+export async function loadAuditLogs() {
+  const tbody = document.getElementById('admin-audit-tbody');
+  if (!tbody) return;
+
+  tbody.innerHTML = '<tr><td colspan="5" class="py-5 px-4 text-center text-stone-400">Cargando historial...</td></tr>';
+
+  const actionFilter = document.getElementById('audit-action-filter')?.value || 'TODOS';
+  const db = getDB();
+
+  let query = db
+    .from('audit_logs')
+    .select('id, accion, usuario_email, datos_anteriores, datos_nuevos, created_at')
+    .eq('tenant_id', TENANT_ID)
+    .order('created_at', { ascending: false })
+    .limit(40);
+
+  if (actionFilter !== 'TODOS') {
+    query = query.eq('accion', actionFilter);
+  }
+
+  const { data, error } = await query;
+
+  if (error) {
+    tbody.innerHTML = `<tr><td colspan="5" class="py-4 px-4 text-rose-600">No se pudo cargar la auditoría: ${escapeHTML(error.message)}</td></tr>`;
+    return;
+  }
+
+  if (!data || data.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" class="py-6 px-4 text-center text-stone-400">No hay movimientos registrados todavía.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = data.map(row => {
+    const ref = row.datos_nuevos || row.datos_anteriores || {};
+    const badge = getAuditBadge(row);
+    const diffText = describeAuditDiff(row);
+    const serviceInfo = [ref.fecha, ref.turno].filter(Boolean).join(' · ');
+
+    return `
+      <tr class="hover:bg-stone-50">
+        <td class="py-2.5 px-4 font-mono text-stone-600 whitespace-nowrap">${escapeHTML(formatAuditDate(row.created_at))}</td>
+        <td class="py-2.5 px-4 text-stone-700 font-medium whitespace-nowrap">${escapeHTML(row.usuario_email || 'sistema')}</td>
+        <td class="py-2.5 px-4 whitespace-nowrap">
+          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${badge.cls}">${badge.label}</span>
+        </td>
+        <td class="py-2.5 px-4">
+          <div class="font-semibold text-stone-900">${escapeHTML(ref.nombre || 'Sin nombre')}</div>
+          ${serviceInfo ? `<div class="text-[11px] text-stone-500">${escapeHTML(serviceInfo)}</div>` : ''}
+        </td>
+        <td class="py-2.5 px-4 text-stone-700">${escapeHTML(diffText)}</td>
+      </tr>
+    `;
+  }).join('');
 }
 
 export function renderAdminZones() {

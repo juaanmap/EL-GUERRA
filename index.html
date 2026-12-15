@@ -448,6 +448,40 @@
           </table>
         </div>
       </div>
+
+      <div class="bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden">
+        <div class="p-4 border-b border-stone-200 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-stone-800 text-base">Historial de Auditoría (Reservas)</h3>
+            <p class="text-xs text-stone-500">Últimos 40 movimientos registrados automáticamente en base de datos.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="audit-action-filter" class="border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs font-medium bg-white text-stone-700">
+              <option value="TODOS">Todas las acciones</option>
+              <option value="INSERT">Altas nuevas</option>
+              <option value="UPDATE">Modificaciones / Cancelaciones</option>
+              <option value="DELETE">Borrados físicos</option>
+            </select>
+            <button type="button" id="btn-refresh-audit" class="bg-stone-900 hover:bg-stone-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">
+              Actualizar
+            </button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-stone-50 border-b border-stone-200 text-[11px] font-bold uppercase text-stone-500">
+                <th class="py-2.5 px-4">Fecha / Hora</th>
+                <th class="py-2.5 px-4">Usuario</th>
+                <th class="py-2.5 px-4">Acción</th>
+                <th class="py-2.5 px-4">Reserva</th>
+                <th class="py-2.5 px-4">Detalle del cambio</th>
+              </tr>
+            </thead>
+            <tbody id="admin-audit-tbody" class="divide-y divide-stone-100 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
     </section>
 
   </main>
