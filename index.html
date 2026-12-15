@@ -92,7 +92,10 @@
           <span id="realtime-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
           <span id="realtime-label">Conectando...</span>
         </div>
-        <button type="button" id="btn-sound-toggle" title="Activar/silenciar aviso sonoro de WhatsApp" class="bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-300 text-xs font-semibold px-2.5 py-2 rounded-lg transition">🔔</button>
+        <button type="button" id="btn-sound-toggle" title="Activar/silenciar aviso sonoro de WhatsApp y Voz IA" class="bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-300 text-xs font-semibold px-2.5 py-2 rounded-lg transition">🔔</button>
+        <button type="button" id="btn-voice-demo" class="hidden flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow transition">
+          🎙️ Demo Voz
+        </button>
         <button type="button" id="btn-wa-simulator" class="hidden flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow transition">
           <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
           Simulador WA
@@ -577,6 +580,51 @@
           <button type="button" data-close-modal="edit" class="px-4 py-2 rounded-lg text-xs font-semibold text-stone-600 hover:bg-stone-100">Cancelar</button>
           <button type="submit" id="btn-save-edit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Guardar Cambios</button>
         </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 4: DEMO VOZ IA (GRATUITA) ==================== -->
+  <div id="voice-demo-modal" class="no-print hidden fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-stone-300 flex flex-col max-h-[88vh]">
+      <div class="bg-stone-900 text-white px-4 py-3 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span id="voice-demo-dot" class="w-2.5 h-2.5 rounded-full bg-stone-400"></span>
+          <div>
+            <p class="font-bold text-sm leading-tight">El Guerra · Laboratorio Voz IA (Gratis)</p>
+            <p id="voice-demo-status" class="text-[11px] text-stone-300">Pulsa "Iniciar llamada" o escribe abajo</p>
+          </div>
+        </div>
+        <button type="button" id="btn-voice-demo-close" class="text-white/80 hover:text-white text-lg font-bold px-2">&times;</button>
+      </div>
+
+      <div class="bg-stone-100 px-4 py-2 border-b border-stone-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-voice-call-toggle" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition">
+            📞 Iniciar llamada
+          </button>
+          <button type="button" id="btn-voice-mic" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition">
+            🎙️ Hablar
+          </button>
+          <button type="button" id="btn-voice-reset" title="Limpiar conversación" class="bg-white hover:bg-stone-200 text-stone-700 border border-stone-300 text-xs font-semibold px-2.5 py-2 rounded-lg transition">
+            Reiniciar
+          </button>
+        </div>
+        <div class="flex items-center gap-3 text-[11px] text-stone-600">
+          <label class="flex items-center gap-1 cursor-pointer">
+            <input type="checkbox" id="voice-demo-tts" checked /> Voz
+          </label>
+          <label class="flex items-center gap-1 cursor-pointer">
+            <input type="checkbox" id="voice-demo-autolisten" checked /> Manos libres
+          </label>
+        </div>
+      </div>
+
+      <div id="voice-demo-chat" class="p-4 h-80 overflow-y-auto space-y-2.5 bg-stone-50 text-xs"></div>
+
+      <form id="voice-demo-form" class="p-3 bg-white border-t border-stone-200 flex gap-2">
+        <input type="text" id="voice-demo-input" placeholder="O escribe aquí como si hablaras por teléfono..." class="flex-1 border border-stone-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        <button type="submit" class="bg-stone-900 hover:bg-stone-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition">Enviar</button>
       </form>
     </div>
   </div>

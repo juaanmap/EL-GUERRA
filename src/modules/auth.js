@@ -455,14 +455,23 @@ function subscribeRealtime() {
           const dateTag = r.fecha && r.fecha !== viewedDate ? ` (${r.fecha})` : '';
           const channelLabel = r.origen === 'Voz IA' ? 'Llamada IA' : 'WhatsApp';
           showToast(`Nueva reserva ${channelLabel}${dateTag}: ${r.nombre} · ${r.personas} pax (${r.zona})`);
+          scheduleReload('reservas', reloadBookingsAndCustomers);
+        } else {
+          scheduleReload('reservas', reloadBookingsOnly);
         }
-        scheduleReload('reservas', reloadBookingsOnly);
       }
     )
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'lista_espera', filter: `tenant_id=eq.${TENANT_ID}` },
-      () => {
+      (payload) => {
+        if (payload.eventType === 'INSERT' && String(payload.new?.notas || '').startsWith('Voz IA')) {
+          playNotificationChime();
+          const w = payload.new;
+          const viewedDate = document.getElementById('service-date')?.value;
+          const dateTag = w.fecha && w.fecha !== viewedDate ? ` (${w.fecha})` : '';
+          showToast(`Lista de espera (Llamada IA)${dateTag}: ${w.nombre} · ${w.personas} pax (${w.zona})`);
+        }
         scheduleReload('espera', reloadWaitlistOnly);
       }
     )

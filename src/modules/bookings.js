@@ -309,6 +309,7 @@ function renderShiftSummary() {
 
   const totalPax = turnoList.reduce((sum, b) => sum + b.pax, 0);
   const waCount = turnoList.filter(b => b.origin === 'WhatsApp').length;
+  const vozCount = turnoList.filter(b => b.origin === 'Voz IA').length;
   const telCount = turnoList.filter(b => b.origin === 'Teléfono').length;
   const confirmedAntiNoShow = turnoList.filter(b => b.waConfirmed).length;
 
@@ -318,7 +319,7 @@ function renderShiftSummary() {
       <strong class="text-stone-900 ml-1">${totalPax} pax</strong> <span class="text-stone-500">(${turnoList.length} res.)</span>
     </div>
     <div class="bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg text-emerald-900">
-      <span>WA: <strong>${waCount}</strong> · Tel: <strong>${telCount}</strong></span>
+      <span>WA: <strong>${waCount}</strong> · Voz IA: <strong>${vozCount}</strong> · Tel: <strong>${telCount}</strong></span>
     </div>
     <div class="bg-sky-50 border border-sky-200 px-3 py-1.5 rounded-lg text-sky-900">
       <span>Reconfirmadas: <strong>${confirmedAntiNoShow}/${turnoList.length}</strong></span>

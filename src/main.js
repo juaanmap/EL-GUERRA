@@ -19,6 +19,7 @@ import { initAdmin } from './modules/admin.js';
 import { initWA } from './modules/wa.js';
 import { initRain } from './modules/rain.js';
 import { initPrint } from './modules/print.js';
+import { initVoiceDemo } from './modules/voiceDemo.js';
 import { initGlobalUI } from './modules/ui.js';
 
 // Utils
@@ -37,6 +38,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initWA();
   initRain();
   initPrint();
+  initVoiceDemo();
 
   await initAuth();
 
