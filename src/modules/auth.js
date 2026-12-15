@@ -448,12 +448,13 @@ function subscribeRealtime() {
       'postgres_changes',
       { event: '*', schema: 'public', table: 'reservas', filter: `tenant_id=eq.${TENANT_ID}` },
       (payload) => {
-        if (payload.eventType === 'INSERT' && payload.new?.origen === 'WhatsApp') {
+        if (payload.eventType === 'INSERT' && ['WhatsApp', 'Voz IA'].includes(payload.new?.origen)) {
           playNotificationChime();
           const r = payload.new;
           const viewedDate = document.getElementById('service-date')?.value;
           const dateTag = r.fecha && r.fecha !== viewedDate ? ` (${r.fecha})` : '';
-          showToast(`Nueva reserva WhatsApp${dateTag}: ${r.nombre} · ${r.personas} pax (${r.zona})`);
+          const channelLabel = r.origen === 'Voz IA' ? 'Llamada IA' : 'WhatsApp';
+          showToast(`Nueva reserva ${channelLabel}${dateTag}: ${r.nombre} · ${r.personas} pax (${r.zona})`);
         }
         scheduleReload('reservas', reloadBookingsOnly);
       }
