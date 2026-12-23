@@ -1,0 +1,533 @@
+// src/modules/stock/index.js — Orquestador del Módulo Stock de Bebidas
+import { stockStore } from '../../stores/StockStore.js';
+import {
+  rpcEntradaLote,
+  rpcSalidaRapida,
+  rpcMoverPatioCamara,
+  rpcFijarConteo,
+  rpcRecibirPedido,
+  toggleLotePrioridad,
+  addEventoSemana,
+  deleteEventoSemana,
+  createProviderOrder,
+  cancelOrder,
+  saveProvider,
+  saveProductAndCost,
+  toggleProductActive,
+  assignFridgeGuide,
+  removeFridgeGuide,
+  askStockAdvisor,
+} from './stockApi.js';
+import { renderCuadranteView } from './viewCuadrante.js';
+import { renderAlmacenShell, renderAlmacenListHTML } from './viewAlmacen.js';
+import { renderFrigosView } from './viewFrigos.js';
+import { renderFinanzasView } from './viewFinanzas.js';
+import { showToast, escapeHTML } from '../../utils/dom.js';
+import { getLocalDateString } from '../../utils/date.js';
+
+let isBusy = false;
+let lastRenderedTab = null;
+
+const eur = (n) => `${Number(n || 0).toFixed(2)} €`;
+
+export function initStock() {
+  stockStore.subscribe(() => renderStockModule());
+  setupDelegation();
+  renderStockModule();
+}
+
+function renderStockModule(forceFull = false) {
+  const alertsCount = stockStore.getAlertsCount();
+  const badge = document.getElementById('badge-caducidad');
+  const mobBadge = document.getElementById('mobile-badge-caducidad');
+  if (badge) badge.textContent = alertsCount;
+  if (mobBadge) {
+    mobBadge.textContent = alertsCount;
+    mobBadge.classList.toggle('hidden', alertsCount === 0);
+  }
+
+  const kpiWrap = document.getElementById('stock-kpi-bar');
+  const tabsWrap = document.getElementById('stock-subtabs');
+  const contentWrap = document.getElementById('stock-dynamic-content');
+  if (!kpiWrap || !tabsWrap || !contentWrap) return;
+
+  const isAdmin = stockStore.isSuperadmin();
+  const mainCam = stockStore.getMainCamera();
+  const patio = stockStore.getPatio();
+  const totalCam = mainCam
+    ? stockStore.getActiveProducts().reduce((acc, p) => acc + stockStore.getLocationValidTotal(p.id, mainCam.id), 0)
+    : 0;
+  const totalPatio = patio
+    ? stockStore.getActiveProducts().reduce((acc, p) => acc + stockStore.getLocationValidTotal(p.id, patio.id), 0)
+    : 0;
+  const lowCount = stockStore.getLowStockProducts().length;
+  const pendingOrders = stockStore.getPendingOrdersCount();
+  const weeklyPax = stockStore.getWeeklyPax();
+
+  // KPIs adaptados al rol (cero dinero para empleados)
+  kpiWrap.innerHTML = `
+    <div class="bg-white rounded-xl border border-stone-200 p-3.5 shadow-sm">
+      <p class="text-[11px] font-bold uppercase text-stone-400">❄️ Cámara / ☀️ Patio</p>
+      <p class="text-xl font-black text-stone-900 mt-0.5">${totalCam} <span class="text-xs font-semibold text-stone-400">/ ${totalPatio}</span></p>
+      <p class="text-[11px] mt-0.5 ${lowCount > 0 ? 'text-rose-600 font-bold' : 'text-emerald-700'}">
+        ${lowCount > 0 ? `⚠️ ${lowCount} bajo mínimo` : '✓ Mínimos cubiertos'}
+      </p>
+    </div>
+    <div class="bg-white rounded-xl border ${alertsCount > 0 ? 'border-rose-300 bg-rose-50/40' : 'border-stone-200'} p-3.5 shadow-sm">
+      <p class="text-[11px] font-bold uppercase text-stone-400">Caducidades (≤45d)</p>
+      <p class="text-xl font-black ${alertsCount > 0 ? 'text-rose-700' : 'text-stone-900'} mt-0.5">${alertsCount} <span class="text-xs font-semibold text-stone-500">lotes</span></p>
+      <p class="text-[11px] text-stone-500 mt-0.5">FEFO automático activo</p>
+    </div>
+    <div class="bg-white rounded-xl border border-stone-200 p-3.5 shadow-sm">
+      <p class="text-[11px] font-bold uppercase text-stone-400">Previsión 7 Días</p>
+      <p class="text-xl font-black text-indigo-700 mt-0.5">${weeklyPax} <span class="text-xs font-semibold text-stone-500">pax</span></p>
+      <p class="text-[11px] text-stone-500 mt-0.5">Reservas + Eventos</p>
+    </div>
+    ${isAdmin ? `
+      <div class="bg-white rounded-xl border border-stone-200 p-3.5 shadow-sm">
+        <p class="text-[11px] font-bold uppercase text-stone-400">Camiones Pendientes</p>
+        <p class="text-xl font-black text-stone-900 mt-0.5">${pendingOrders}</p>
+        <p class="text-[11px] text-stone-500 mt-0.5">Pedidos por descargar</p>
+      </div>
+    ` : `
+      <div class="bg-white rounded-xl border border-stone-200 p-3.5 shadow-sm">
+        <p class="text-[11px] font-bold uppercase text-stone-400">Frigoríficos Guía</p>
+        <p class="text-xl font-black text-stone-900 mt-0.5">${stockStore.getFridges().length}</p>
+        <p class="text-[11px] text-stone-500 mt-0.5">Barras y salones</p>
+      </div>
+    `}
+  `;
+
+  const tab = stockStore.activeTab;
+  const tabBtn = (id, label, count = 0) => {
+    const active = tab === id;
+    return `
+      <button type="button" data-stock-action="subtab" data-tab="${id}"
+        class="min-h-[42px] sm:min-h-0 px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
+          active ? 'bg-stone-900 text-white shadow' : 'bg-white text-stone-700 hover:bg-stone-200 border border-stone-200'
+        }">
+        ${label}
+        ${count > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] ${active ? 'bg-amber-400 text-stone-950' : 'bg-rose-100 text-rose-800'}">${count}</span>` : ''}
+      </button>
+    `;
+  };
+
+  tabsWrap.innerHTML = `
+    ${isAdmin ? tabBtn('cuadrante', '📊 Cuadrante Semanal & IA', pendingOrders) : ''}
+    ${tabBtn('almacen', '📦 Cámara y Patio', lowCount + alertsCount)}
+    ${tabBtn('frigos', '🧊 Guía 15 Frigos')}
+    ${isAdmin ? tabBtn('finanzas', '💶 Proveedores y Precios') : ''}
+  `;
+
+  // Protección anti-pérdida de foco al buscar en Cámara/Patio
+  const activeEl = document.activeElement;
+  if (!forceFull && tab === 'almacen' && lastRenderedTab === 'almacen' && activeEl?.id === 'stock-almacen-search') {
+    const listEl = document.getElementById('stock-almacen-list');
+    if (listEl) listEl.innerHTML = renderAlmacenListHTML();
+    return;
+  }
+
+  // Protección anti-borrado si el usuario está escribiendo en un formulario de recepción o edición
+  if (!forceFull && tab === lastRenderedTab && activeEl && contentWrap.contains(activeEl) && ['INPUT', 'SELECT', 'TEXTAREA'].includes(activeEl.tagName)) {
+    return;
+  }
+
+  lastRenderedTab = tab;
+  if (tab === 'cuadrante' && isAdmin) contentWrap.innerHTML = renderCuadranteView();
+  else if (tab === 'frigos') contentWrap.innerHTML = renderFrigosView();
+  else if (tab === 'finanzas' && isAdmin) contentWrap.innerHTML = renderFinanzasView();
+  else contentWrap.innerHTML = renderAlmacenShell();
+}
+
+function openInvoiceModal(orderObj) {
+  const modal = document.getElementById('stock-invoice-modal');
+  const body = document.getElementById('stock-invoice-body');
+  if (!modal || !body || !orderObj) return;
+
+  const lines = orderObj.lineas || [];
+  body.innerHTML = `
+    <div class="space-y-4 text-xs">
+      <div class="flex flex-wrap justify-between gap-2 border-b border-stone-200 pb-3">
+        <div>
+          <p class="font-black text-base text-stone-900">Restaurante El Guerra · Granada</p>
+          <p class="text-stone-500">Pedido valorado orientativo para comprobación de albarán</p>
+        </div>
+        <div class="text-right">
+          <p class="font-bold text-stone-900">${escapeHTML(orderObj.proveedor || '')}</p>
+          <p class="text-stone-500">Fecha: ${escapeHTML(orderObj.fecha_pedido || getLocalDateString())}</p>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-stone-100 border-b border-stone-200 text-[10px] font-bold uppercase text-stone-500">
+              <th class="py-2 px-2">Bebida</th>
+              <th class="py-2 px-2 text-center">Cant.</th>
+              <th class="py-2 px-2 text-right">Precio/u</th>
+              <th class="py-2 px-2 text-right">IVA</th>
+              <th class="py-2 px-2 text-right">Base</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-stone-100">
+            ${lines.map(l => `
+              <tr>
+                <td class="py-2 px-2 font-semibold text-stone-900">${escapeHTML(String(l.nombre || ''))}</td>
+                <td class="py-2 px-2 text-center font-bold">${Number(l.cantidad_pedida || 0)} ${escapeHTML(String(l.unidad || ''))}</td>
+                <td class="py-2 px-2 text-right font-mono">${eur(l.precio_caja)}</td>
+                <td class="py-2 px-2 text-right font-mono">${Number(l.iva_pct ?? 10)}%</td>
+                <td class="py-2 px-2 text-right font-mono font-bold">${eur(l.subtotal_eur ?? (Number(l.cantidad_pedida || 0) * Number(l.precio_caja || 0)))}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+
+      <div class="bg-stone-50 border border-stone-200 rounded-xl p-3 space-y-1 text-right">
+        <p class="text-stone-600">Base imponible: <strong class="font-mono">${eur(orderObj.subtotal_eur)}</strong></p>
+        <p class="text-stone-600">IVA estimado: <strong class="font-mono">${eur(orderObj.iva_eur)}</strong></p>
+        <p class="text-base font-black text-stone-900 pt-1 border-t border-stone-200">Total estimado: <span class="font-mono text-emerald-700">${eur(orderObj.total_eur)}</span></p>
+      </div>
+    </div>
+  `;
+
+  modal.classList.remove('hidden');
+}
+
+function buildWhatsAppLink(provider, lines, totalEur) {
+  const cleanPhone = String(provider.telefono_wa || '').replace(/\D/g, '');
+  const listText = lines.map(l => `- ${l.cantidad_pedida} ${l.unidad} · ${l.nombre}`).join('\n');
+  const msg = `Hola ${provider.nombre}, te paso el pedido semanal para Restaurante El Guerra (Granada):\n\n${listText}\n\nImporte estimado: ${eur(totalEur)}\n¡Muchas gracias!`;
+  const base = cleanPhone ? `https://wa.me/${cleanPhone}` : 'https://wa.me/';
+  return `${base}?text=${encodeURIComponent(msg)}`;
+}
+
+async function runSafe(fn, okMsg = '') {
+  if (isBusy) return;
+  isBusy = true;
+  try {
+    await fn();
+    if (okMsg) showToast(okMsg);
+  } catch (err) {
+    showToast(err?.message || 'Error en la operación', true);
+  } finally {
+    isBusy = false;
+  }
+}
+
+function setupDelegation() {
+  const root = document.getElementById('view-stock');
+  if (!root) return;
+
+  root.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-stock-action]');
+    if (!btn) return;
+    const action = btn.dataset.stockAction;
+
+    if (action === 'subtab') {
+      lastRenderedTab = null;
+      stockStore.setActiveTab(btn.dataset.tab);
+      return;
+    }
+
+    if (action === 'almacen-family') {
+      stockStore.setAlmacenFamily(btn.dataset.family);
+      renderStockModule(true);
+      return;
+    }
+
+    if (action === 'almacen-filter') {
+      stockStore.setAlmacenFilter(btn.dataset.filter);
+      renderStockModule(true);
+      return;
+    }
+
+    if (action === 'quick-out') {
+      const prod = stockStore.getProductById(btn.dataset.id);
+      runSafe(
+        () => rpcSalidaRapida({ producto_id: btn.dataset.id, ubicacion_id: btn.dataset.loc, cantidad: 1, motivo: 'salida_barra' }),
+        `-1 ${prod?.unidad || 'caja'} de ${prod?.nombre || ''} descontada (FEFO)`
+      );
+      return;
+    }
+
+    if (action === 'move-patio-cam') {
+      const prod = stockStore.getProductById(btn.dataset.id);
+      runSafe(
+        () => rpcMoverPatioCamara({ producto_id: btn.dataset.id, cantidad: 1 }),
+        `1 ${prod?.unidad || 'caja'} de ${prod?.nombre || ''} movida de Patio → Cámara`
+      );
+      return;
+    }
+
+    if (action === 'lote-merma') {
+      runSafe(
+        () => rpcSalidaRapida({ producto_id: btn.dataset.id, ubicacion_id: btn.dataset.loc, cantidad: 1, motivo: 'merma' }),
+        'Merma registrada (-1)'
+      );
+      return;
+    }
+
+    if (action === 'lote-priority') {
+      runSafe(
+        () => toggleLotePrioridad(btn.dataset.id, btn.dataset.current === '1'),
+        'Prioridad de barra actualizada'
+      );
+      return;
+    }
+
+    if (action === 'draft-step') {
+      const p = stockStore.getProductById(btn.dataset.id);
+      if (!p) return;
+      const next = Math.max(0, stockStore.getDraftQty(p) + Number(btn.dataset.delta || 0));
+      stockStore.setDraftQty(p.id, next);
+      renderStockModule(true);
+      return;
+    }
+
+    if (action === 'apply-formula-all') {
+      const bulk = {};
+      stockStore.getActiveProducts().forEach(p => { bulk[p.id] = stockStore.getRecommendedBoxes(p); });
+      stockStore.applyDraftBulk(bulk);
+      renderStockModule(true);
+      showToast('Cuadrante recalculado según reservas y eventos');
+      return;
+    }
+
+    if (action === 'ask-ai') {
+      stockStore.setAiLoading(true);
+      renderStockModule(true);
+      askStockAdvisor()
+        .then(advice => {
+          stockStore.setAiAdvice(advice);
+          renderStockModule(true);
+          showToast('Diagnóstico IA listo');
+        })
+        .catch(err => {
+          stockStore.setAiLoading(false);
+          renderStockModule(true);
+          showToast(err.message, true);
+        });
+      return;
+    }
+
+    if (action === 'apply-ai-adjustments') {
+      const ajustes = stockStore.aiAdvice?.ajustes || [];
+      const bulk = {};
+      ajustes.forEach(a => {
+        if (a.producto_id && Number.isFinite(Number(a.cajas_sugeridas))) {
+          bulk[Number(a.producto_id)] = Math.max(0, Math.round(Number(a.cajas_sugeridas)));
+        }
+      });
+      stockStore.applyDraftBulk(bulk);
+      renderStockModule(true);
+      showToast('Recomendaciones IA aplicadas al cuadrante');
+      return;
+    }
+
+    if (action === 'open-invoice-draft') {
+      const prov = stockStore.providers.find(p => p.id === Number(btn.dataset.id));
+      if (!prov) return;
+      const calc = stockStore.calcProviderDraft(prov);
+      openInvoiceModal({
+        proveedor: prov.nombre,
+        fecha_pedido: getLocalDateString(),
+        lineas: calc.lines,
+        subtotal_eur: calc.subtotal,
+        iva_eur: calc.iva,
+        total_eur: calc.total,
+      });
+      return;
+    }
+
+    if (action === 'open-invoice-saved') {
+      const order = stockStore.orders.find(o => o.id === Number(btn.dataset.id));
+      if (order) openInvoiceModal(order);
+      return;
+    }
+
+    if (action === 'send-provider-order') {
+      const prov = stockStore.providers.find(p => p.id === Number(btn.dataset.id));
+      if (!prov) return;
+      const calc = stockStore.calcProviderDraft(prov);
+      if (calc.lines.length === 0) return;
+
+      const waUrl = buildWhatsAppLink(prov, calc.lines, calc.total);
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
+
+      runSafe(async () => {
+        await createProviderOrder({
+          proveedor: prov.nombre,
+          proveedor_id: prov.id,
+          estado: 'Pedido',
+          notas: `Previsión ${stockStore.getWeeklyPax()} pax`,
+          lineas: calc.lines,
+          subtotal_eur: calc.subtotal,
+          iva_eur: calc.iva,
+          total_eur: calc.total,
+        });
+        stockStore.resetDraftForProducts(calc.lines.map(l => l.producto_id));
+      }, `Pedido a ${prov.nombre} guardado y WhatsApp abierto`);
+      return;
+    }
+
+    if (action === 'toggle-receive') {
+      const id = Number(btn.dataset.id);
+      stockStore.setExpandedReceiveOrderId(stockStore.expandedReceiveOrderId === id ? null : id);
+      renderStockModule(true);
+      return;
+    }
+
+    if (action === 'cancel-order') {
+      runSafe(() => cancelOrder(btn.dataset.id), 'Pedido anulado');
+      return;
+    }
+
+    if (action === 'delete-event') {
+      runSafe(() => deleteEventoSemana(btn.dataset.id), 'Evento eliminado y previsión actualizada');
+      return;
+    }
+
+    if (action === 'remove-fridge-guide') {
+      runSafe(() => removeFridgeGuide(btn.dataset.id), 'Quitado de la guía');
+      return;
+    }
+
+    if (action === 'save-product-row') {
+      const id = Number(btn.dataset.id);
+      const tr = btn.closest('tr');
+      if (!tr) return;
+      const provId = Number(tr.querySelector('[data-prod-field="proveedor_id"]')?.value) || null;
+      const provObj = stockStore.providers.find(pr => pr.id === provId);
+      const prodPayload = {
+        id,
+        proveedor_id: provId,
+        proveedor: provObj?.nombre || 'Distribuidor General',
+        stock_minimo_camara: parseInt(tr.querySelector('[data-prod-field="stock_minimo_camara"]')?.value, 10) || 0,
+        ratio_por_100_pax: parseFloat(tr.querySelector('[data-prod-field="ratio_por_100_pax"]')?.value) || 0,
+      };
+      const costPayload = {
+        precio_caja: parseFloat(tr.querySelector('[data-prod-field="precio_caja"]')?.value) || 0,
+        iva_pct: parseFloat(tr.querySelector('[data-prod-field="iva_pct"]')?.value) || 10,
+      };
+      runSafe(() => saveProductAndCost(prodPayload, costPayload), 'Producto y precio actualizados');
+      return;
+    }
+
+    if (action === 'toggle-product-active') {
+      const next = btn.dataset.next === '1';
+      runSafe(() => toggleProductActive(btn.dataset.id, next), next ? 'Bebida reactivada' : 'Bebida ocultada (baja lógica)');
+    }
+  });
+
+  root.addEventListener('input', (e) => {
+    if (e.target.id === 'stock-almacen-search') {
+      stockStore.setAlmacenSearch(e.target.value);
+      return;
+    }
+    if (e.target.dataset?.stockInput === 'draft-qty') {
+      stockStore.setDraftQty(Number(e.target.dataset.id), e.target.value);
+    }
+  });
+
+  root.addEventListener('change', (e) => {
+    if (e.target.dataset?.stockInput === 'draft-qty') {
+      renderStockModule(true);
+    }
+  });
+
+  root.addEventListener('submit', (e) => {
+    const form = e.target.closest('form[data-stock-form]');
+    if (!form) return;
+    e.preventDefault();
+    const kind = form.dataset.stockForm;
+
+    if (kind === 'direct-batch') {
+      runSafe(
+        () => rpcEntradaLote({
+          producto_id: form.querySelector('[name="producto_id"]').value,
+          ubicacion_id: form.querySelector('[name="ubicacion_id"]').value,
+          cantidad: form.querySelector('[name="cantidad"]').value,
+          caducidad: form.querySelector('[name="caducidad"]').value,
+        }),
+        'Lote añadido correctamente'
+      );
+    } else if (kind === 'set-count') {
+      runSafe(
+        () => rpcFijarConteo({
+          producto_id: form.querySelector('[name="producto_id"]').value,
+          ubicacion_id: form.querySelector('[name="ubicacion_id"]').value,
+          cantidad_real: form.querySelector('[name="cantidad_real"]').value,
+        }),
+        'Conteo cuadrado y guardado'
+      );
+    } else if (kind === 'add-event') {
+      runSafe(async () => {
+        await addEventoSemana({
+          fecha: form.querySelector('[name="fecha"]').value,
+          titulo: form.querySelector('[name="titulo"]').value.trim(),
+          comensales_extra: form.querySelector('[name="comensales_extra"]').value,
+        });
+        form.reset();
+      }, 'Evento añadido a la previsión semanal');
+    } else if (kind === 'receive-order') {
+      const orderId = Number(form.dataset.orderId);
+      const ubicacion_id = Number(form.querySelector('[name="ubicacion_id"]').value);
+      const lineas_recibidas = [...form.querySelectorAll('[data-receive-row]')].map(row => ({
+        producto_id: Number(row.dataset.productId),
+        cantidad_recibida: parseInt(row.querySelector('[name="qty_rec"]').value, 10) || 0,
+        caducidad: row.querySelector('[name="cad_rec"]').value,
+      }));
+      runSafe(async () => {
+        const res = await rpcRecibirPedido({ pedido_id: orderId, ubicacion_id, lineas_recibidas });
+        stockStore.setExpandedReceiveOrderId(null);
+        showToast(`Descarga confirmada (${res?.estado || 'OK'}): +${res?.total_recibido || 0} uds`);
+      });
+    } else if (kind === 'assign-fridge-guide') {
+      runSafe(
+        () => assignFridgeGuide({
+          ubicacion_id: form.querySelector('[name="ubicacion_id"]').value,
+          producto_id: form.querySelector('[name="producto_id"]').value,
+          objetivo: form.querySelector('[name="objetivo"]').value,
+        }),
+        'Añadido a la guía del frigorífico'
+      );
+    } else if (kind === 'new-provider' || kind === 'edit-provider') {
+      const payload = {
+        nombre: form.querySelector('[name="nombre"]').value.trim(),
+        telefono_wa: form.querySelector('[name="telefono_wa"]')?.value.trim() || '',
+        dias_reparto: form.querySelector('[name="dias_reparto"]')?.value.trim() || '',
+        pedido_minimo_eur: parseFloat(form.querySelector('[name="pedido_minimo_eur"]')?.value) || 0,
+        notas: form.querySelector('[name="notas"]')?.value.trim() || '',
+      };
+      const idEl = form.querySelector('[name="id"]');
+      if (idEl) payload.id = Number(idEl.value);
+      runSafe(async () => {
+        await saveProvider(payload);
+        if (kind === 'new-provider') form.reset();
+      }, 'Proveedor guardado');
+    } else if (kind === 'new-product') {
+      const provId = Number(form.querySelector('[name="proveedor_id"]')?.value) || null;
+      const provObj = stockStore.providers.find(pr => pr.id === provId);
+      const fam = form.querySelector('[name="familia"]').value;
+      runSafe(async () => {
+        await saveProductAndCost(
+          {
+            nombre: form.querySelector('[name="nombre"]').value.trim(),
+            familia: fam,
+            proveedor_id: provId,
+            proveedor: provObj?.nombre || 'Distribuidor General',
+            unidad: fam === 'Vinos' ? 'botellas' : 'cajas',
+            stock_minimo_camara: parseInt(form.querySelector('[name="stock_minimo_camara"]').value, 10) || 4,
+            ratio_por_100_pax: parseFloat(form.querySelector('[name="ratio_por_100_pax"]').value) || 2,
+          },
+          {
+            precio_caja: parseFloat(form.querySelector('[name="precio_caja"]').value) || 0,
+            iva_pct: fam === 'Vinos' ? 21 : 10,
+          }
+        );
+        form.reset();
+      }, 'Nueva bebida añadida');
+    }
+  });
+}

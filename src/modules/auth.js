@@ -5,7 +5,7 @@ import { bookingStore } from '../stores/BookingStore.js';
 import { customerStore } from '../stores/CustomerStore.js';
 import { stockStore } from '../stores/StockStore.js';
 import { waitlistStore } from '../stores/WaitlistStore.js';
-import { loadStockData } from './stock.js';
+import { loadStockData } from './stock/stockApi.js';
 import { showToast, syncZoneSelects, createRateLimiter } from '../utils/dom.js';
 import { getLocalDateString, normalizeTime } from '../utils/date.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, TENANT_ID } from '../config.js';
@@ -57,7 +57,7 @@ function playNotificationChime() {
     osc.start();
     osc.stop(ctx.currentTime + 0.36);
   } catch {
-    // Algunos navegadores bloquean audio si aún no hubo interacción previa
+    // Bloqueado si aún no hubo interacción previa
   }
 }
 
@@ -125,6 +125,7 @@ function clearLocalSessionState() {
   currentUserEmail = '';
 
   document.getElementById('tab-admin')?.classList.add('hidden');
+  document.getElementById('mobile-tab-admin')?.classList.add('hidden');
   document.getElementById('btn-wa-simulator')?.classList.add('hidden');
   document.getElementById('auth-screen')?.classList.remove('hidden');
   document.getElementById('force-password-modal')?.classList.add('hidden');
@@ -185,9 +186,7 @@ async function unlockApp() {
     .eq('id', user.id)
     .maybeSingle();
 
-  if (error) {
-    showToast('Error cargando perfil: ' + error.message, true);
-  }
+  if (error) showToast('Error cargando perfil: ' + error.message, true);
 
   currentUserRole = perfil?.rol || 'sala';
   document.getElementById('auth-screen')?.classList.add('hidden');
@@ -208,13 +207,11 @@ export async function handleForcePasswordChange(e) {
   const btn = document.getElementById('new-pass-btn');
 
   errEl.classList.add('hidden');
-
   if (p1 !== p2) {
     errEl.textContent = 'Las contraseñas no coinciden.';
     errEl.classList.remove('hidden');
     return;
   }
-
   if (p1.length < 8) {
     errEl.textContent = 'La contraseña debe tener al menos 8 caracteres.';
     errEl.classList.remove('hidden');
@@ -225,7 +222,6 @@ export async function handleForcePasswordChange(e) {
   btn.textContent = 'Actualizando clave...';
 
   const { data: { user }, error: authError } = await db.auth.updateUser({ password: p1 });
-
   if (authError) {
     btn.disabled = false;
     btn.textContent = 'Guardar contraseña y entrar';
@@ -255,12 +251,11 @@ export async function handleForcePasswordChange(e) {
 async function initializePanelData() {
   const isSuperadmin = currentUserRole === 'superadmin';
   document.getElementById('tab-admin')?.classList.toggle('hidden', !isSuperadmin);
+  document.getElementById('mobile-tab-admin')?.classList.toggle('hidden', !isSuperadmin);
   document.getElementById('btn-wa-simulator')?.classList.toggle('hidden', !isSuperadmin);
 
   const badge = document.getElementById('admin-user-badge');
-  if (badge) {
-    badge.textContent = `${currentUserEmail} · ROL: ${currentUserRole.toUpperCase()}`;
-  }
+  if (badge) badge.textContent = `${currentUserEmail} · ROL: ${currentUserRole.toUpperCase()}`;
 
   await loadInitialData();
   subscribeRealtime();
@@ -325,7 +320,6 @@ function mapZones(zonesData, closuresData) {
   return zoneStore.state.zones;
 }
 
-// ==================== RECARGAS QUIRÚRGICAS POR TABLA ====================
 async function reloadBookingsOnly() {
   const selectedDate = document.getElementById('service-date')?.value || getLocalDateString();
   const { data, error } = await db
@@ -419,7 +413,7 @@ export async function loadInitialData() {
   bookingStore.setBookings(mapBookings(resReservas.data));
   waitlistStore.setItems(mapWaitlist(resEspera.data));
 
-  await loadStockData(db);
+  await loadStockData(db, currentUserRole);
 
   document.dispatchEvent(new CustomEvent('stores:updated'));
 }
@@ -431,6 +425,8 @@ function subscribeRealtime() {
   }
 
   setRealtimeIndicator('CONNECTING');
+
+  const reloadStock = () => scheduleReload('stock', () => loadStockData(db, currentUserRole));
 
   realtimeChannel = db
     .channel(`panel-${TENANT_ID}`)
@@ -449,6 +445,7 @@ function subscribeRealtime() {
         } else {
           scheduleReload('reservas', reloadBookingsOnly);
         }
+        reloadStock(); // Actualiza previsión semanal automáticamente
       }
     )
     .on(
@@ -468,28 +465,15 @@ function subscribeRealtime() {
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'cierres_zona', filter: `tenant_id=eq.${TENANT_ID}` },
-      () => {
-        scheduleReload('zonas', reloadZonesAndClosuresOnly);
-      }
+      () => scheduleReload('zonas', reloadZonesAndClosuresOnly)
     )
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'bebidas_camara_lotes', filter: `tenant_id=eq.${TENANT_ID}` },
-      () => scheduleReload('stock', () => loadStockData(db))
-    )
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'bebidas_frigo_stock', filter: `tenant_id=eq.${TENANT_ID}` },
-      () => scheduleReload('stock', () => loadStockData(db))
-    )
-    .on(
-      'postgres_changes',
-      { event: '*', schema: 'public', table: 'bebidas_pedidos', filter: `tenant_id=eq.${TENANT_ID}` },
-      () => scheduleReload('stock', () => loadStockData(db))
-    )
-    .subscribe((status) => {
-      setRealtimeIndicator(status);
-    });
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'bebidas_camara_lotes', filter: `tenant_id=eq.${TENANT_ID}` }, reloadStock)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'bebidas_frigo_stock', filter: `tenant_id=eq.${TENANT_ID}` }, reloadStock)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'bebidas_pedidos', filter: `tenant_id=eq.${TENANT_ID}` }, reloadStock)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'bebidas_productos', filter: `tenant_id=eq.${TENANT_ID}` }, reloadStock)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'bebidas_movimientos', filter: `tenant_id=eq.${TENANT_ID}` }, reloadStock)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'eventos_semana', filter: `tenant_id=eq.${TENANT_ID}` }, reloadStock)
+    .subscribe((status) => setRealtimeIndicator(status));
 }
 
 export async function initAuth() {
@@ -508,6 +492,14 @@ export async function initAuth() {
     }
   });
 
+  // Resync automático al sacar el móvil del bolsillo
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && isSessionActive && navigator.onLine) {
+      loadStockData(db, currentUserRole);
+      reloadBookingsOnly();
+    }
+  });
+
   const dateInput = document.getElementById('service-date');
   if (dateInput) {
     dateInput.value = getLocalDateString();
@@ -517,18 +509,13 @@ export async function initAuth() {
   }
 
   db.auth.onAuthStateChange((event) => {
-    if (event === 'SIGNED_OUT') {
-      clearLocalSessionState();
-    }
+    if (event === 'SIGNED_OUT') clearLocalSessionState();
   });
 
   try {
     const { data: { session }, error: sessionError } = await db.auth.getSession();
-    if (sessionError) {
-      console.warn('Session check failed:', sessionError.message);
-    } else if (session) {
-      await unlockApp();
-    }
+    if (sessionError) console.warn('Session check failed:', sessionError.message);
+    else if (session) await unlockApp();
   } catch (e) {
     console.warn('Auth initialization error:', e.message);
   }

@@ -12,7 +12,7 @@ import { waitlistStore } from './stores/WaitlistStore.js';
 // Modules
 import { initAuth } from './modules/auth.js';
 import { initBookings } from './modules/bookings.js';
-import { initStock } from './modules/stock.js';
+import { initStock } from './modules/stock/index.js';
 import { initWaitlist } from './modules/waitlist.js';
 import { initCRM } from './modules/crm.js';
 import { initAdmin } from './modules/admin.js';

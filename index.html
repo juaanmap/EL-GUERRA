@@ -74,7 +74,7 @@
         </div>
       </div>
 
-      <nav class="flex flex-wrap bg-stone-800 p-1 rounded-xl text-xs font-semibold gap-1">
+      <nav class="hidden md:flex flex-wrap bg-stone-800 p-1 rounded-xl text-xs font-semibold gap-1">
         <button type="button" data-tab="servicio" id="tab-servicio" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white shadow transition flex items-center gap-1.5">Servicio &amp; Salas</button>
         <button type="button" data-tab="crm" id="tab-crm" class="px-3.5 py-1.5 rounded-lg text-stone-300 hover:text-white transition flex items-center gap-1.5">Clientes CRM</button>
         <button type="button" data-tab="stock" id="tab-stock" class="px-3.5 py-1.5 rounded-lg text-stone-300 hover:text-white transition flex items-center gap-1.5">
@@ -84,14 +84,14 @@
         <button type="button" data-tab="admin" id="tab-admin" class="hidden px-3.5 py-1.5 rounded-lg text-amber-300 hover:text-white transition flex items-center gap-1.5">
           ★ Superadmin
         </button>
-        <button type="button" id="btn-header-theme" title="Cambiar tema claro/oscuro" class="bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-300 text-xs font-semibold px-2.5 py-2 rounded-lg transition">🌙</button>
       </nav>
 
-      <div class="flex items-center gap-2">
+      <div class="flex items-center gap-2 flex-wrap">
         <div id="realtime-status" title="Estado de la conexión en tiempo real" class="flex items-center gap-1.5 bg-stone-100 border border-stone-300 text-stone-700 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg">
           <span id="realtime-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
           <span id="realtime-label">Conectando...</span>
         </div>
+        <button type="button" id="btn-header-theme" title="Cambiar tema claro/oscuro" class="bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-300 text-xs font-semibold px-2.5 py-2 rounded-lg transition">🌙</button>
         <button type="button" id="btn-sound-toggle" title="Activar/silenciar aviso sonoro de WhatsApp y Voz IA" class="bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-300 text-xs font-semibold px-2.5 py-2 rounded-lg transition">🔔</button>
         <button type="button" id="btn-voice-demo" class="hidden flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow transition">
           🎙️ Demo Voz
@@ -110,7 +110,7 @@
   </header>
 
   <!-- CONTENIDO PRINCIPAL (NO SE IMPRIME) -->
-  <main class="no-print max-w-7xl mx-auto px-4 py-5">
+  <main class="no-print max-w-7xl mx-auto px-4 py-5 pb-24 md:pb-6">
 
     <!-- ==================== VISTA 1: SERVICIO & SALAS ==================== -->
     <section id="view-servicio" class="space-y-5">
@@ -581,6 +581,41 @@
     </div>
   </div>
 
+  <!-- ==================== MODAL 5: MINI-FACTURA / PEDIDO VALORADO ==================== -->
+  <div id="stock-invoice-modal" class="no-print hidden fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full overflow-hidden border border-stone-300 max-h-[88vh] flex flex-col">
+      <div class="bg-stone-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <h3 class="font-bold text-sm">🧾 Mini-Factura / Pedido Valorado</h3>
+        <button type="button" data-close-modal="invoice" class="text-white/80 hover:text-white text-lg font-bold px-2">&times;</button>
+      </div>
+      <div id="stock-invoice-body" class="p-5 overflow-y-auto"></div>
+      <div class="p-3 bg-stone-50 border-t border-stone-200 flex justify-end gap-2">
+        <button type="button" data-close-modal="invoice" class="px-4 py-2 rounded-lg text-xs font-bold bg-stone-900 text-white">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== BARRA INFERIOR APP MÓVIL ==================== -->
+  <nav id="mobile-bottom-nav" class="no-print md:hidden fixed bottom-0 inset-x-0 z-40 bg-stone-900 border-t border-stone-700 flex items-center safe-bottom-nav shadow-2xl">
+    <button type="button" data-tab="servicio" id="mobile-tab-servicio" class="flex-1 flex flex-col items-center justify-center py-2 text-[11px] font-bold text-emerald-400 transition">
+      <span class="text-base leading-none">🍽️</span>
+      <span class="mt-0.5">Servicio</span>
+    </button>
+    <button type="button" data-tab="stock" id="mobile-tab-stock" class="flex-1 flex flex-col items-center justify-center py-2 text-[11px] font-semibold text-stone-400 transition relative">
+      <span class="text-base leading-none">📦</span>
+      <span class="mt-0.5">Stock</span>
+      <span id="mobile-badge-caducidad" class="hidden absolute top-1 right-4 bg-rose-500 text-white text-[9px] font-black px-1.5 rounded-full">0</span>
+    </button>
+    <button type="button" data-tab="crm" id="mobile-tab-crm" class="flex-1 flex flex-col items-center justify-center py-2 text-[11px] font-semibold text-stone-400 transition">
+      <span class="text-base leading-none">👥</span>
+      <span class="mt-0.5">CRM</span>
+    </button>
+    <button type="button" data-tab="admin" id="mobile-tab-admin" class="hidden flex-1 flex flex-col items-center justify-center py-2 text-[11px] font-semibold text-stone-400 transition">
+      <span class="text-base leading-none">★</span>
+      <span class="mt-0.5">Admin</span>
+    </button>
+  </nav>
+
   <!-- ==================== HOJA DE IMPRESIÓN A4 ==================== -->
   <section id="print-sheet" class="hidden print:block p-4 text-black bg-white">
     <div class="flex justify-between items-end border-b-2 border-black pb-2.5 mb-4">
@@ -607,7 +642,7 @@
   </section>
 
   <!-- TOAST -->
-  <div id="toast" class="no-print fixed bottom-4 right-4 bg-stone-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-xl opacity-0 pointer-events-none transition-opacity duration-300 z-50"></div>
+  <div id="toast" class="no-print fixed bottom-20 md:bottom-4 right-4 bg-stone-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-xl opacity-0 pointer-events-none transition-opacity duration-300 z-50"></div>
 
   <script type="module" src="/src/main.js"></script>
 </body>
