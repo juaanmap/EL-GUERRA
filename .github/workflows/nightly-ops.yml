@@ -1,0 +1,31 @@
+name: Vigia Nocturno (Backup + Salud IA)
+
+on:
+  schedule:
+    # 02:00 UTC = 03:00 AM en España (invierno) / 04:00 AM (verano)
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  nightly-ops:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Ejecutar backup privado y parte diario IA
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TENANT_ID: ${{ secrets.TENANT_ID }}
+        run: node scripts/nightly-ops.mjs
