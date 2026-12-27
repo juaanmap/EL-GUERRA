@@ -3,35 +3,41 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>El Guerra · Gestión Integral &amp; CRM — Granada</title>
+  <title>El Guerra · Gestión de Sala y Bodega — Granada</title>
   <link rel="manifest" href="/EL-GUERRA/manifest.json" />
-  <meta name="theme-color" content="#1c1917" />
+  <meta name="theme-color" content="#fbf8f3" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <link rel="apple-touch-icon" href="/EL-GUERRA/logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
 </head>
-<body class="bg-stone-100 text-stone-800 font-sans antialiased">
+<body class="antialiased selection:bg-brand-100 selection:text-brand-800">
 
-  <!-- ==================== PANTALLA DE ACCESO SEGURO (LOGIN) ==================== -->
-  <div id="auth-screen" class="fixed inset-0 bg-stone-900 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 border-t-4 border-brand-600 space-y-5">
-      <div class="text-center space-y-2">
-        <img src="/EL-GUERRA/logo.svg" alt="El Guerra" class="h-16 w-auto mx-auto object-contain" />
-        <h1 class="font-bold text-lg text-stone-900">El Guerra · Acceso Sala y CRM</h1>
-        <p class="text-xs text-stone-500">Introduce tus credenciales de personal autorizado</p>
+  <!-- ==================== PANTALLA DE ACCESO (LOGIN EDITORIAL) ==================== -->
+  <div id="auth-screen" class="fixed inset-0 bg-[#1a1512] z-50 flex items-center justify-center p-4">
+    <div class="bg-[#fbf8f3] text-[#1f1a17] rounded-2xl shadow-2xl max-w-sm w-full p-7 border border-[#e5dccd] border-t-4 border-t-brand-500 space-y-6">
+      <div class="text-center space-y-2.5">
+        <img src="/EL-GUERRA/logo.svg" alt="Restaurante El Guerra" class="h-20 w-auto mx-auto object-contain" />
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-brand-600">Granada · Sala &amp; Bodega</p>
+          <h1 class="font-display text-2xl font-semibold text-[#1f1a17] mt-0.5">Acceso del equipo</h1>
+        </div>
+        <p class="text-xs text-[#6d6258]">Introduce tus credenciales de personal autorizado</p>
       </div>
-      <form id="login-form" class="space-y-3.5">
+      <form id="login-form" class="space-y-4">
         <div>
-          <label class="block text-xs font-semibold text-stone-700 mb-1">Correo electrónico</label>
-          <input type="email" id="login-email" autocomplete="username" required placeholder="recepcion@elguerra.es" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          <label class="block text-xs font-semibold text-[#473e37] mb-1.5">Correo electrónico</label>
+          <input type="email" id="login-email" autocomplete="username" required placeholder="recepcion@elguerra.es" class="eg-input w-full px-3.5 py-2.5 text-sm" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-stone-700 mb-1">Contraseña</label>
-          <input type="password" id="login-password" autocomplete="current-password" required placeholder="••••••••" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          <label class="block text-xs font-semibold text-[#473e37] mb-1.5">Contraseña</label>
+          <input type="password" id="login-password" autocomplete="current-password" required placeholder="••••••••" class="eg-input w-full px-3.5 py-2.5 text-sm" />
         </div>
-        <p id="login-error" class="hidden text-xs text-rose-600 font-semibold text-center"></p>
-        <button type="submit" id="login-btn" class="w-full bg-stone-900 hover:bg-stone-800 text-white font-bold py-2.5 rounded-lg text-sm shadow transition">
+        <p id="login-error" class="hidden text-xs text-rose-700 font-semibold text-center"></p>
+        <button type="submit" id="login-btn" class="eg-btn-primary w-full py-2.5 text-sm shadow-sm">
           Entrar al Panel
         </button>
       </form>
@@ -39,411 +45,468 @@
   </div>
 
   <!-- ==================== MODAL CAMBIO OBLIGATORIO DE CONTRASEÑA ==================== -->
-  <div id="force-password-modal" class="hidden fixed inset-0 bg-stone-950/90 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-6 border-t-4 border-amber-500 space-y-4">
+  <div id="force-password-modal" class="hidden fixed inset-0 bg-[#14110f]/90 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-[#fbf8f3] text-[#1f1a17] rounded-2xl shadow-2xl max-w-sm w-full p-6 border border-[#e5dccd] border-t-4 border-t-brand-500 space-y-4">
       <div class="text-center space-y-1">
-        <span class="inline-block text-[10px] font-bold uppercase tracking-wider bg-amber-100 text-amber-900 px-2.5 py-0.5 rounded-full">Seguridad Primer Acceso</span>
-        <h2 class="font-bold text-lg text-stone-900">Establece tu nueva contraseña</h2>
-        <p class="text-xs text-stone-500">Por seguridad, debes sustituir la clave temporal antes de entrar al panel de El Guerra.</p>
+        <span class="inline-block text-[10px] font-bold uppercase tracking-wider bg-brand-100 text-brand-700 px-2.5 py-0.5 rounded-full">Seguridad primer acceso</span>
+        <h2 class="font-display text-xl font-semibold">Nueva contraseña</h2>
+        <p class="text-xs text-[#6d6258]">Sustituye tu clave temporal antes de entrar al panel de El Guerra.</p>
       </div>
       <form id="force-password-form" class="space-y-3">
         <div>
-          <label class="block text-xs font-semibold text-stone-700 mb-1">Nueva contraseña (mín. 8 caracteres) *</label>
-          <input type="password" id="new-pass-1" autocomplete="new-password" minlength="8" required placeholder="Nueva clave segura" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          <label class="block text-xs font-semibold mb-1">Nueva contraseña (mín. 8 caracteres) *</label>
+          <input type="password" id="new-pass-1" autocomplete="new-password" minlength="8" required placeholder="Nueva clave segura" class="eg-input w-full px-3 py-2 text-sm" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-stone-700 mb-1">Repite la nueva contraseña *</label>
-          <input type="password" id="new-pass-2" autocomplete="new-password" minlength="8" required placeholder="Repite la clave" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
+          <label class="block text-xs font-semibold mb-1">Repite la nueva contraseña *</label>
+          <input type="password" id="new-pass-2" autocomplete="new-password" minlength="8" required placeholder="Repite la clave" class="eg-input w-full px-3 py-2 text-sm" />
         </div>
-        <p id="new-pass-error" class="hidden text-xs text-rose-600 font-semibold text-center"></p>
-        <button type="submit" id="new-pass-btn" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-lg text-sm shadow transition">
+        <p id="new-pass-error" class="hidden text-xs text-rose-700 font-semibold text-center"></p>
+        <button type="submit" id="new-pass-btn" class="eg-btn-primary w-full py-2.5 text-sm">
           Guardar contraseña y entrar
         </button>
       </form>
     </div>
   </div>
 
-  <!-- BARRA SUPERIOR DE NAVEGACIÓN -->
-  <header class="no-print bg-white text-stone-800 border-b-4 border-brand-500 shadow-sm sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <img src="/EL-GUERRA/logo.svg" alt="El Guerra" class="h-12 w-auto object-contain" />
-        <div class="border-l border-stone-300 pl-3">
-          <h1 class="font-bold text-sm leading-tight">El Guerra · Gestión Integral &amp; CRM</h1>
-          <p class="text-xs text-stone-500">Granada · Recepción, CRM y Control de Bebidas</p>
-        </div>
-      </div>
-
-      <nav class="hidden md:flex flex-wrap bg-stone-800 p-1 rounded-xl text-xs font-semibold gap-1">
-        <button type="button" data-tab="servicio" id="tab-servicio" class="px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white shadow transition flex items-center gap-1.5">Servicio &amp; Salas</button>
-        <button type="button" data-tab="crm" id="tab-crm" class="px-3.5 py-1.5 rounded-lg text-stone-300 hover:text-white transition flex items-center gap-1.5">Clientes CRM</button>
-        <button type="button" data-tab="stock" id="tab-stock" class="px-3.5 py-1.5 rounded-lg text-stone-300 hover:text-white transition flex items-center gap-1.5">
-          Stock Bebidas
-          <span id="badge-caducidad" class="bg-rose-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
-        </button>
-        <button type="button" data-tab="admin" id="tab-admin" class="hidden px-3.5 py-1.5 rounded-lg text-amber-300 hover:text-white transition flex items-center gap-1.5">
-          ★ Superadmin
-        </button>
-      </nav>
-
-      <div class="flex items-center gap-2 flex-wrap">
-        <div id="realtime-status" title="Estado de la conexión en tiempo real" class="flex items-center gap-1.5 bg-stone-100 border border-stone-300 text-stone-700 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg">
-          <span id="realtime-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
-          <span id="realtime-label">Conectando...</span>
-        </div>
-        <button type="button" id="btn-header-theme" title="Cambiar tema claro/oscuro" class="bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-300 text-xs font-semibold px-2.5 py-2 rounded-lg transition">🌙</button>
-        <button type="button" id="btn-sound-toggle" title="Activar/silenciar aviso sonoro de WhatsApp y Voz IA" class="bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-300 text-xs font-semibold px-2.5 py-2 rounded-lg transition">🔔</button>
-        <button type="button" id="btn-voice-demo" class="hidden flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow transition">
-          🎙️ Demo Voz
-        </button>
-        <button type="button" id="btn-wa-simulator" class="hidden flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-2 rounded-lg shadow transition">
-          <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
-          Simulador WA
-        </button>
-        <button type="button" id="btn-print" class="relative bg-stone-800 hover:bg-stone-700 text-white text-xs font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5">
-          Imprimir A4
-          <span id="print-pending-badge" class="hidden bg-amber-400 text-stone-950 text-[10px] font-black px-1.5 py-0.5 rounded-full">0</span>
-        </button>
-        <button type="button" id="btn-logout" title="Cerrar sesión" class="bg-stone-100 hover:bg-rose-100 text-stone-700 hover:text-rose-800 border border-stone-300 text-xs font-semibold px-2.5 py-2 rounded-lg transition">Salir</button>
+  <!-- ==================== SIDEBAR LATERAL FINA (SOLO ORDENADOR md+) ==================== -->
+  <aside class="no-print eg-sidebar hidden md:flex md:flex-col md:w-[228px] md:fixed md:inset-y-0 md:left-0 z-30">
+    <!-- Marca / Logotipo El Guerra -->
+    <div class="px-5 pt-5 pb-4 border-b border-[var(--eg-border)]">
+      <div class="flex flex-col items-start">
+        <img src="/EL-GUERRA/logo.svg" alt="El Guerra" class="eg-logo-mark h-14 w-auto object-contain" />
+        <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--eg-accent)] mt-2">Granada · Sala &amp; Bodega</p>
       </div>
     </div>
-  </header>
 
-  <!-- CONTENIDO PRINCIPAL (NO SE IMPRIME) -->
-  <main class="no-print max-w-7xl mx-auto px-4 py-5 pb-24 md:pb-6">
+    <!-- Navegación Principal -->
+    <nav class="flex-1 px-3 py-5 space-y-1 overflow-y-auto">
+      <p class="eg-label px-3 mb-2">Operativa</p>
 
-    <!-- ==================== VISTA 1: SERVICIO & SALAS ==================== -->
-    <section id="view-servicio" class="space-y-5">
+      <button type="button" data-tab="servicio" id="tab-servicio" class="eg-nav-item is-active">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
+        <span class="truncate">Servicio &amp; Salas</span>
+      </button>
 
-      <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-4 flex flex-wrap items-center justify-between gap-4">
-        <div class="flex flex-wrap items-center gap-3">
-          <div>
-            <label class="block text-[11px] font-bold uppercase text-stone-400">Fecha</label>
-            <input type="date" id="service-date" class="border border-stone-300 rounded-lg px-2.5 py-1.5 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500" />
-          </div>
-          <div>
-            <label class="block text-[11px] font-bold uppercase text-stone-400">Turno</label>
-            <div class="inline-flex rounded-lg bg-stone-100 p-1 border border-stone-200">
-              <button type="button" id="btn-mediodia" data-turno="Mediodía" class="px-3 py-1 rounded-md text-xs font-semibold bg-white shadow text-stone-900 transition">Mediodía</button>
-              <button type="button" id="btn-noche" data-turno="Noche" class="px-3 py-1 rounded-md text-xs font-semibold text-stone-600 hover:text-stone-900 transition">Noche</button>
-            </div>
+      <button type="button" data-tab="stock" id="tab-stock" class="eg-nav-item justify-between">
+        <span class="flex items-center gap-3 min-w-0">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+          <span class="truncate">Stock &amp; Bodega</span>
+        </span>
+        <span id="badge-caducidad" class="bg-brand-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums">0</span>
+      </button>
+
+      <button type="button" data-tab="crm" id="tab-crm" class="eg-nav-item">
+        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span class="truncate">Clientes CRM</span>
+      </button>
+
+      <div class="pt-3 mt-3 border-t border-[var(--eg-border)]">
+        <button type="button" data-tab="admin" id="tab-admin" class="hidden eg-nav-item">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>
+          <span class="truncate">Superadmin</span>
+        </button>
+      </div>
+    </nav>
+
+    <!-- Sello inferior editorial -->
+    <div class="p-4 border-t border-[var(--eg-border)]">
+      <div class="eg-card-muted px-3 py-2.5 flex items-center gap-2.5">
+        <span class="w-2 h-2 rounded-full bg-brand-500 shrink-0"></span>
+        <div class="min-w-0">
+          <p class="text-xs font-semibold truncate text-[var(--eg-ink)]">Restaurante El Guerra</p>
+          <p class="text-[10px] text-[var(--eg-ink-muted)] truncate">Gestión integral · Granada</p>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ==================== CONTENEDOR PRINCIPAL (DESPLAZADO A LA DERECHA EN PC) ==================== -->
+  <div id="app-shell-main" class="md:pl-[228px] min-h-screen flex flex-col">
+
+    <!-- BARRA SUPERIOR CONTEXTUAL COMPACTA -->
+    <header class="no-print eg-topbar sticky top-0 z-20">
+      <div class="max-w-7xl mx-auto px-4 lg:px-6 h-14 flex items-center justify-between gap-3">
+        <!-- Izquierda: Logo en móvil / Título editorial en escritorio -->
+        <div class="flex items-center gap-3 min-w-0">
+          <img src="/EL-GUERRA/logo.svg" alt="El Guerra" class="eg-logo-mark md:hidden h-9 w-auto object-contain shrink-0" />
+          <div class="min-w-0">
+            <h1 id="topbar-page-title" class="font-display text-lg md:text-xl font-semibold leading-tight text-[var(--eg-ink)] truncate">Servicio y Salas</h1>
+            <p id="topbar-page-subtitle" class="hidden sm:block text-[11px] text-[var(--eg-ink-muted)] truncate">Cuadrante diario, salones y lista de espera</p>
           </div>
         </div>
 
-        <div id="shift-summary-bar" class="flex flex-wrap items-center gap-2 text-xs"></div>
+        <!-- Derecha: Herramientas limpias y estado Realtime -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div id="realtime-status" title="Estado de conexión en tiempo real" class="flex items-center gap-1.5 bg-[var(--eg-surface)] border border-[var(--eg-border)] text-[var(--eg-ink-soft)] text-[11px] font-semibold px-2.5 py-1.5 rounded-lg">
+            <span id="realtime-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+            <span id="realtime-label" class="hidden sm:inline">Conectando...</span>
+          </div>
 
-        <div class="flex flex-wrap items-center gap-2 bg-stone-50 border border-stone-200 px-3 py-2 rounded-xl">
-          <span class="text-xs font-semibold text-stone-600">Clima:</span>
-          <button type="button" id="btn-lluvia" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-100 text-sky-800 border border-sky-300 hover:bg-sky-200 transition">
-            Modo Lluvia (Cerrar Exterior)
+          <button type="button" id="btn-voice-demo" class="hidden items-center gap-1.5 eg-btn-secondary text-xs px-2.5 py-1.5">
+            <svg class="w-3.5 h-3.5 text-brand-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+            <span class="hidden lg:inline">Demo Voz</span>
+          </button>
+
+          <button type="button" id="btn-wa-simulator" class="hidden items-center gap-1.5 eg-btn-secondary text-xs px-2.5 py-1.5">
+            <svg class="w-3.5 h-3.5 text-[#2f6b4f]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/></svg>
+            <span class="hidden lg:inline">Simulador WA</span>
+          </button>
+
+          <button type="button" id="btn-print" title="Imprimir cuadrante A4" class="relative eg-btn-primary text-xs px-3 py-1.5 flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg>
+            <span class="hidden sm:inline">Imprimir A4</span>
+            <span id="print-pending-badge" class="hidden bg-amber-300 text-stone-950 text-[10px] font-black px-1.5 py-0.5 rounded-full tabular-nums">0</span>
+          </button>
+
+          <button type="button" id="btn-sound-toggle" title="Activar o silenciar aviso sonoro" class="eg-icon-btn w-8 h-8 flex items-center justify-center text-xs font-semibold">🔔</button>
+          <button type="button" id="btn-header-theme" title="Cambiar modo día/noche" class="eg-icon-btn w-8 h-8 flex items-center justify-center text-xs font-semibold">🌙</button>
+          <button type="button" id="btn-logout" title="Cerrar sesión" class="eg-icon-btn h-8 px-2.5 flex items-center gap-1.5 text-xs font-semibold hover:text-rose-700">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+            <span class="hidden lg:inline">Salir</span>
           </button>
         </div>
       </div>
+    </header>
 
-      <div id="zone-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
+    <!-- CONTENIDO PRINCIPAL (NO SE IMPRIME) -->
+    <main class="no-print flex-1 max-w-7xl w-full mx-auto px-4 lg:px-6 py-5 pb-24 md:pb-8">
 
-      <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <div>
-            <h2 class="font-bold text-stone-800 text-sm">Previsión de Entradas por Franja (Cocina y Barra)</h2>
-            <p class="text-xs text-stone-500">Comensales confirmados por tramo horario para anticipar picos de pase.</p>
+      <!-- ==================== VISTA 1: SERVICIO & SALAS ==================== -->
+      <section id="view-servicio" class="space-y-5">
+
+        <!-- Barra de fecha, turno y clima -->
+        <div class="eg-card p-4 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-3">
+            <div>
+              <label class="eg-label block mb-1">Fecha de servicio</label>
+              <input type="date" id="service-date" class="eg-input px-3 py-1.5 text-sm font-medium" />
+            </div>
+            <div>
+              <label class="eg-label block mb-1">Turno</label>
+              <div class="inline-flex rounded-lg bg-[var(--eg-surface-muted)] p-1 border border-[var(--eg-border)]">
+                <button type="button" id="btn-mediodia" data-turno="Mediodía" class="px-3.5 py-1 rounded-md text-xs font-semibold bg-white shadow-xs text-stone-900 transition">Mediodía</button>
+                <button type="button" id="btn-noche" data-turno="Noche" class="px-3.5 py-1 rounded-md text-xs font-semibold text-stone-600 hover:text-stone-900 transition">Noche</button>
+              </div>
+            </div>
           </div>
-          <span id="peak-badge" class="text-xs font-semibold bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full"></span>
-        </div>
-        <div id="arrival-timeline" class="grid grid-cols-4 sm:grid-cols-7 gap-2"></div>
-      </div>
 
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <div id="shift-summary-bar" class="flex flex-wrap items-center gap-2 text-xs"></div>
 
-        <!-- Entrada rápida por teléfono o lista de espera -->
-        <div class="lg:col-span-4 bg-white rounded-xl shadow-sm border border-stone-200 p-4">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="font-bold text-stone-800 text-base">Nueva Reserva / Espera</h2>
-            <button type="button" id="btn-clear-form" class="text-[11px] text-stone-500 hover:text-stone-800 underline">Limpiar campos</button>
+          <div class="flex items-center gap-2 bg-[var(--eg-surface-muted)] border border-[var(--eg-border)] px-3 py-1.5 rounded-xl">
+            <svg class="w-4 h-4 text-sky-700 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/></svg>
+            <button type="button" id="btn-lluvia" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-100 text-sky-900 border border-sky-300 hover:bg-sky-200 transition">
+              Modo Lluvia (Cerrar Exterior)
+            </button>
           </div>
-
-          <form id="booking-form" class="space-y-3">
-            <p class="text-[10px] text-stone-400 leading-snug pt-1">
-              Uso exclusivo de sala y gestión de reservas (RGPD). Las alergias e intolerancias se tratan de forma confidencial solo para el servicio.
-            </p>
-            <div>
-              <label class="block text-xs font-semibold text-stone-700 mb-1">Teléfono del cliente *</label>
-              <input type="tel" id="f-phone" required placeholder="Ej: 611222333" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-brand-500" />
-              <div id="crm-alert" class="hidden mt-1.5 p-2 rounded-lg bg-amber-50 border border-amber-300 text-xs text-amber-900"></div>
-            </div>
-
-            <div>
-              <label class="block text-xs font-semibold text-stone-700 mb-1">Nombre *</label>
-              <input type="text" id="f-name" maxlength="80" required placeholder="Nombre y apellido" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm text-stone-900 focus:outline-none focus:ring-2 focus:ring-brand-500" />
-            </div>
-
-            <div class="grid grid-cols-2 gap-2.5">
-              <div>
-                <label class="block text-xs font-semibold text-stone-700 mb-1">Hora *</label>
-                <input type="time" id="f-time" value="14:30" required class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
-              </div>
-              <div>
-                <label class="block text-xs font-semibold text-stone-700 mb-1">Personas *</label>
-                <input type="number" id="f-pax" min="1" max="200" value="4" required class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
-              </div>
-            </div>
-
-            <div>
-              <label class="block text-xs font-semibold text-stone-700 mb-1">Salón / Zona *</label>
-              <select id="f-zone" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
-                <option value="La Casona">La Casona (Interior)</option>
-                <option value="Salón Andalucía">Salón Andalucía (Interior)</option>
-                <option value="Terraza">Terraza (Exterior)</option>
-                <option value="Los Toneles">Los Toneles (Exterior · Mesas altas)</option>
-              </select>
-            </div>
-
-            <div>
-              <div class="flex items-center justify-between mb-1">
-                <label class="block text-xs font-semibold text-stone-700">Notas para el cuadrante (hoy)</label>
-                <span class="text-[10px] text-stone-400">Etiquetas rápidas:</span>
-              </div>
-              <div id="quick-tags" class="flex flex-wrap gap-1 mb-1.5">
-                <button type="button" data-tag="Trona" class="tag-btn text-[10px] font-semibold bg-stone-100 hover:bg-brand-100 text-stone-700 px-2 py-0.5 rounded border border-stone-200">+ Trona</button>
-                <button type="button" data-tag="Alergia" class="tag-btn text-[10px] font-semibold bg-stone-100 hover:bg-rose-100 text-stone-700 px-2 py-0.5 rounded border border-stone-200">+ Alergia</button>
-                <button type="button" data-tag="Cumpleaños" class="tag-btn text-[10px] font-semibold bg-stone-100 hover:bg-amber-100 text-stone-700 px-2 py-0.5 rounded border border-stone-200">+ Cumpleaños</button>
-                <button type="button" data-tag="Menú cerrado" class="tag-btn text-[10px] font-semibold bg-stone-100 hover:bg-sky-100 text-stone-700 px-2 py-0.5 rounded border border-stone-200">+ Menú</button>
-              </div>
-              <input type="text" id="f-notes" maxlength="200" placeholder="Ej: Carrito bebé, mesa tranquila..." class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
-            </div>
-
-            <div>
-              <label class="block text-xs font-semibold text-stone-700 mb-1">Notas permanentes del cliente (CRM / Alergias)</label>
-              <input type="text" id="f-crm-notes" maxlength="200" placeholder="Ej: Alérgico a frutos secos, prefiere mesa junto a ventana..." class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-              <button type="submit" id="btn-submit-booking" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-3 rounded-lg text-xs shadow transition">
-                + Añadir Reserva
-              </button>
-              <button type="button" id="btn-add-waitlist" class="w-full bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 font-semibold py-2.5 px-3 rounded-lg text-xs transition">
-                A Lista de Espera
-              </button>
-            </div>
-          </form>
         </div>
 
-        <!-- Columna derecha: Aviso impresión + Reservas activas + Lista de espera -->
-        <div class="lg:col-span-8 space-y-5">
+        <div id="zone-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
 
-          <div id="print-status-banner" class="hidden rounded-xl border px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2"></div>
+        <div class="eg-card p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="font-display text-base font-semibold text-[var(--eg-ink)]">Previsión de entradas por franja</h2>
+              <p class="text-xs text-[var(--eg-ink-muted)]">Comensales confirmados por tramo horario para anticipar picos en cocina y barra.</p>
+            </div>
+            <span id="peak-badge" class="text-xs font-semibold bg-amber-100 text-amber-900 px-2.5 py-1 rounded-full"></span>
+          </div>
+          <div id="arrival-timeline" class="grid grid-cols-4 sm:grid-cols-7 gap-2 min-h-[68px]"></div>
+        </div>
 
-          <div class="bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden">
-            <div class="p-4 border-b border-stone-200 space-y-3">
-              <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+          <!-- Formulario lateral de reserva / lista de espera -->
+          <div class="lg:col-span-4 eg-card p-5">
+            <div class="flex items-center justify-between mb-3 pb-2.5 border-b border-[var(--eg-border)]">
+              <h2 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Nueva reserva</h2>
+              <button type="button" id="btn-clear-form" class="text-[11px] font-semibold text-[var(--eg-ink-muted)] hover:text-brand-600 underline underline-offset-2">Limpiar</button>
+            </div>
+
+            <form id="booking-form" class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Teléfono del cliente *</label>
+                <input type="tel" id="f-phone" required placeholder="Ej: 611222333" class="eg-input w-full px-3 py-2 text-sm font-mono" />
+                <div id="crm-alert" class="hidden mt-1.5 p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-xs text-amber-900"></div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Nombre *</label>
+                <input type="text" id="f-name" maxlength="80" required placeholder="Nombre y apellido" class="eg-input w-full px-3 py-2 text-sm" />
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
                 <div>
-                  <h2 class="font-bold text-stone-800 text-base">Reservas del Turno (<span id="list-turno-label">Mediodía</span>)</h2>
-                  <p class="text-xs text-stone-500">Filtra, edita, reconfirma asistencia o cambia de salón al instante.</p>
+                  <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Hora *</label>
+                  <input type="time" id="f-time" value="14:30" required class="eg-input w-full px-3 py-2 text-sm" />
                 </div>
-                <input type="text" id="booking-search" placeholder="Buscar nombre o teléfono..." class="border border-stone-300 rounded-lg px-3 py-1.5 text-xs w-56 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                <div>
+                  <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Personas *</label>
+                  <input type="number" id="f-pax" min="1" max="200" value="4" required class="eg-input w-full px-3 py-2 text-sm" />
+                </div>
               </div>
 
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div id="zone-filter-bar" class="flex flex-wrap gap-1.5">
-                  <button type="button" data-zone="TODAS" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-900 text-white">Todas</button>
-                  <button type="button" data-zone="La Casona" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200">Casona</button>
-                  <button type="button" data-zone="Salón Andalucía" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200">Andalucía</button>
-                  <button type="button" data-zone="Terraza" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200">Terraza</button>
-                  <button type="button" data-zone="Los Toneles" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200">Toneles</button>
-                </div>
-
-                <select id="status-filter" class="border border-stone-300 rounded-md px-2.5 py-1 text-xs font-medium bg-white text-stone-700">
-                  <option value="TODOS">Todos los estados</option>
-                  <option value="PENDIENTE">Pendientes de confirmar</option>
-                  <option value="ANTI_NO_SHOW">Reconfirmadas</option>
-                  <option value="CANCELADA">Canceladas</option>
+              <div>
+                <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Salón / Zona *</label>
+                <select id="f-zone" class="eg-input w-full px-3 py-2 text-sm">
+                  <option value="La Casona">La Casona (Interior)</option>
+                  <option value="Salón Andalucía">Salón Andalucía (Interior)</option>
+                  <option value="Terraza">Terraza (Exterior)</option>
+                  <option value="Los Toneles">Los Toneles (Exterior · Mesas altas)</option>
                 </select>
               </div>
-            </div>
 
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse">
-                <thead>
-                  <tr class="bg-stone-50 border-b border-stone-200 text-[11px] font-bold uppercase text-stone-500">
-                    <th class="py-2.5 px-3">Hora</th>
-                    <th class="py-2.5 px-3">Cliente</th>
-                    <th class="py-2.5 px-3 text-center">Pax</th>
-                    <th class="py-2.5 px-3">Salón</th>
-                    <th class="py-2.5 px-3">Estado / Reconf.</th>
-                    <th class="py-2.5 px-3 text-right">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody id="bookings-tbody" class="divide-y divide-stone-100 text-sm"></tbody>
-              </table>
-            </div>
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="block text-xs font-semibold text-[var(--eg-ink-soft)]">Notas de servicio (hoy)</label>
+                  <span class="text-[10px] text-[var(--eg-ink-muted)]">Etiquetas rápidas</span>
+                </div>
+                <div id="quick-tags" class="flex flex-wrap gap-1 mb-1.5">
+                  <button type="button" data-tag="Trona" class="tag-btn text-[10px] font-semibold bg-[var(--eg-surface-muted)] hover:bg-brand-100 text-[var(--eg-ink-soft)] px-2 py-0.5 rounded border border-[var(--eg-border)]">+ Trona</button>
+                  <button type="button" data-tag="Alergia" class="tag-btn text-[10px] font-semibold bg-[var(--eg-surface-muted)] hover:bg-rose-100 text-[var(--eg-ink-soft)] px-2 py-0.5 rounded border border-[var(--eg-border)]">+ Alergia</button>
+                  <button type="button" data-tag="Cumpleaños" class="tag-btn text-[10px] font-semibold bg-[var(--eg-surface-muted)] hover:bg-amber-100 text-[var(--eg-ink-soft)] px-2 py-0.5 rounded border border-[var(--eg-border)]">+ Cumpleaños</button>
+                  <button type="button" data-tag="Menú cerrado" class="tag-btn text-[10px] font-semibold bg-[var(--eg-surface-muted)] hover:bg-sky-100 text-[var(--eg-ink-soft)] px-2 py-0.5 rounded border border-[var(--eg-border)]">+ Menú</button>
+                </div>
+                <input type="text" id="f-notes" maxlength="200" placeholder="Ej: Carrito bebé, mesa tranquila..." class="eg-input w-full px-3 py-2 text-sm" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Notas permanentes CRM / Alergias</label>
+                <input type="text" id="f-crm-notes" maxlength="200" placeholder="Ej: Alérgico a frutos secos, prefiere ventana..." class="eg-input w-full px-3 py-2 text-sm" />
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+                <button type="submit" id="btn-submit-booking" class="eg-btn-primary w-full py-2.5 px-3 text-xs">
+                  + Añadir Reserva
+                </button>
+                <button type="button" id="btn-add-waitlist" class="eg-btn-secondary w-full py-2.5 px-3 text-xs">
+                  A Lista de Espera
+                </button>
+              </div>
+
+              <p class="text-[10px] text-[var(--eg-ink-muted)] leading-snug pt-1">
+                Uso exclusivo de sala y reservas (RGPD). Alergias e intolerancias tratadas de forma confidencial solo para el servicio.
+              </p>
+            </form>
           </div>
 
-          <div class="bg-white rounded-xl shadow-sm border border-amber-200 overflow-hidden">
-            <div class="p-3.5 bg-amber-50/80 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <h3 class="font-bold text-amber-950 text-sm">Lista de Espera Inteligente (<span id="waitlist-count">0</span>)</h3>
-                <span class="text-[11px] text-amber-800">Si cae una cancelación, sube al cliente a reservas en 1 clic.</span>
+          <!-- Columna derecha: Aviso impresión + Tabla reservas + Lista espera -->
+          <div class="lg:col-span-8 space-y-5">
+
+            <div id="print-status-banner" class="hidden rounded-xl border px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2"></div>
+
+            <div class="eg-card overflow-hidden">
+              <div class="p-4 border-b border-[var(--eg-border)] space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Reservas del turno (<span id="list-turno-label">Mediodía</span>)</h2>
+                    <p class="text-xs text-[var(--eg-ink-muted)]">Filtra, edita, reconfirma asistencia o reubica de salón al instante.</p>
+                  </div>
+                  <input type="text" id="booking-search" placeholder="Buscar nombre o teléfono..." class="eg-input px-3 py-1.5 text-xs w-full sm:w-56" />
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div id="zone-filter-bar" class="flex flex-wrap gap-1.5">
+                    <button type="button" data-zone="TODAS" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-900 text-white">Todas</button>
+                    <button type="button" data-zone="La Casona" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200">Casona</button>
+                    <button type="button" data-zone="Salón Andalucía" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200">Andalucía</button>
+                    <button type="button" data-zone="Terraza" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200">Terraza</button>
+                    <button type="button" data-zone="Los Toneles" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200">Toneles</button>
+                  </div>
+
+                  <select id="status-filter" class="eg-input px-2.5 py-1 text-xs font-medium">
+                    <option value="TODOS">Todos los estados</option>
+                    <option value="PENDIENTE">Pendientes de confirmar</option>
+                    <option value="ANTI_NO_SHOW">Reconfirmadas</option>
+                    <option value="CANCELADA">Canceladas</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                  <thead>
+                    <tr class="bg-[var(--eg-surface-muted)] border-b border-[var(--eg-border)] text-[10px] font-bold uppercase tracking-wider text-[var(--eg-ink-muted)]">
+                      <th class="py-2.5 px-3">Hora</th>
+                      <th class="py-2.5 px-3">Cliente</th>
+                      <th class="py-2.5 px-3 text-center">Pax</th>
+                      <th class="py-2.5 px-3">Salón</th>
+                      <th class="py-2.5 px-3">Estado</th>
+                      <th class="py-2.5 px-3 text-right">Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody id="bookings-tbody" class="divide-y divide-[var(--eg-border)] text-sm"></tbody>
+                </table>
               </div>
             </div>
-            <div id="waitlist-container" class="divide-y divide-stone-100 text-sm"></div>
+
+            <div class="eg-card overflow-hidden border-amber-300/70">
+              <div class="p-3.5 bg-amber-50/70 border-b border-amber-200/80 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 class="font-display text-base font-semibold text-amber-950">Lista de espera (<span id="waitlist-count">0</span>)</h3>
+                  <span class="text-[11px] text-amber-800">Si cae una cancelación, sube al cliente a reservas en un clic.</span>
+                </div>
+              </div>
+              <div id="waitlist-container" class="divide-y divide-[var(--eg-border)] text-sm"></div>
+            </div>
+
           </div>
-
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- ==================== VISTA 2: CLIENTES CRM ==================== -->
-    <section id="view-crm" class="hidden space-y-4">
-      <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-4 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 class="font-bold text-stone-800 text-base">Fichero de Clientes Habituales y Preferencias</h2>
-          <p class="text-xs text-stone-500">Base de memoria compartida entre teléfono y WhatsApp.</p>
-        </div>
-        <input type="text" id="crm-search" placeholder="Buscar por nombre o teléfono..." class="border border-stone-300 rounded-lg px-3 py-1.5 text-sm w-64 focus:outline-none focus:ring-2 focus:ring-brand-500" />
-      </div>
-
-      <div class="bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden">
-        <table class="w-full text-left border-collapse">
-          <thead>
-            <tr class="bg-stone-50 border-b border-stone-200 text-[11px] font-bold uppercase text-stone-500">
-              <th class="py-3 px-4">Cliente</th>
-              <th class="py-3 px-4">Teléfono</th>
-              <th class="py-3 px-4 text-center">Visitas</th>
-              <th class="py-3 px-4">Salón Habitual</th>
-              <th class="py-3 px-4">Preferencias / Notas Permanentes</th>
-              <th class="py-3 px-4 text-right">Reserva Rápida</th>
-            </tr>
-          </thead>
-          <tbody id="crm-tbody" class="divide-y divide-stone-100 text-sm"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- ==================== VISTA 3: STOCK & CADUCIDADES BEBIDAS ==================== -->
-    <section id="view-stock" class="hidden space-y-4">
-      <div id="stock-kpi-bar" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
-      <div id="stock-subtabs" class="flex flex-wrap gap-2"></div>
-      <div id="stock-dynamic-content" class="space-y-4"></div>
-    </section>
-
-    <!-- ==================== VISTA 4: PANEL SUPERADMIN ==================== -->
-    <section id="view-admin" class="hidden space-y-5">
-      <div class="bg-stone-900 text-white rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 border border-stone-700">
-        <div>
-          <span class="text-[10px] font-bold uppercase tracking-widest bg-amber-500 text-stone-950 px-2 py-0.5 rounded">Control Total</span>
-          <h2 class="font-bold text-lg mt-1">Centro de Mando — El Guerra</h2>
-          <p class="text-xs text-stone-400">Ajustes rápidos de interfaz, seguridad, salones y copias de datos.</p>
-        </div>
-        <div id="admin-user-badge" class="text-xs bg-stone-800 border border-stone-700 px-3 py-2 rounded-lg font-mono text-amber-300"></div>
-      </div>
-
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-4 flex flex-col justify-between space-y-3">
+      <!-- ==================== VISTA 2: CLIENTES CRM ==================== -->
+      <section id="view-crm" class="hidden space-y-4">
+        <div class="eg-card p-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 class="font-bold text-stone-800 text-sm">Apariencia de Pantalla</h3>
-            <p class="text-xs text-stone-500 mt-1">Alterna entre modo día y modo noche para evitar deslumbramientos en barra.</p>
+            <h2 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Fichero de clientes habituales</h2>
+            <p class="text-xs text-[var(--eg-ink-muted)]">Memoria compartida entre recepción telefónica, sala y WhatsApp.</p>
           </div>
-          <button type="button" id="btn-theme-toggle" class="w-full bg-stone-900 hover:bg-stone-800 text-white font-semibold py-2.5 px-3 rounded-lg text-xs transition">
-            🌙 Activar Modo Oscuro
-          </button>
+          <input type="text" id="crm-search" placeholder="Buscar por nombre o teléfono..." class="eg-input px-3.5 py-2 text-sm w-full sm:w-64" />
         </div>
 
-        <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-4 flex flex-col justify-between space-y-3">
-          <div>
-            <h3 class="font-bold text-stone-800 text-sm">Copia de Seguridad (Excel / CSV)</h3>
-            <p class="text-xs text-stone-500 mt-1">Descarga al instante tu base de clientes o el cuadrante del día.</p>
+        <div class="eg-card overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-[var(--eg-surface-muted)] border-b border-[var(--eg-border)] text-[10px] font-bold uppercase tracking-wider text-[var(--eg-ink-muted)]">
+                  <th class="py-3 px-4">Cliente</th>
+                  <th class="py-3 px-4">Teléfono</th>
+                  <th class="py-3 px-4 text-center">Visitas</th>
+                  <th class="py-3 px-4">Salón habitual</th>
+                  <th class="py-3 px-4">Preferencias / Notas</th>
+                  <th class="py-3 px-4 text-right">Reserva rápida</th>
+                </tr>
+              </thead>
+              <tbody id="crm-tbody" class="divide-y divide-[var(--eg-border)] text-sm"></tbody>
+            </table>
           </div>
-          <div class="grid grid-cols-2 gap-2">
-            <button type="button" id="btn-export-clientes" class="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2 px-2.5 rounded-lg text-xs transition">
-              📥 Clientes CRM
-            </button>
-            <button type="button" id="btn-export-reservas" class="bg-sky-700 hover:bg-sky-800 text-white font-semibold py-2 px-2.5 rounded-lg text-xs transition">
-              📥 Reservas Hoy
+        </div>
+      </section>
+
+      <!-- ==================== VISTA 3: STOCK & BODEGA ==================== -->
+      <section id="view-stock" class="hidden space-y-4">
+        <div id="stock-kpi-bar" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+        <div id="stock-subtabs" class="flex flex-wrap gap-2"></div>
+        <div id="stock-dynamic-content" class="space-y-4"></div>
+      </section>
+
+      <!-- ==================== VISTA 4: PANEL SUPERADMIN ==================== -->
+      <section id="view-admin" class="hidden space-y-5">
+        <div class="bg-[#1e1916] text-[#f5efe8] rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 border border-[#3a3029]">
+          <div>
+            <span class="text-[10px] font-bold uppercase tracking-[0.2em] bg-brand-500 text-white px-2.5 py-0.5 rounded">Control total</span>
+            <h2 class="font-display text-2xl font-semibold mt-1.5">Centro de mando · El Guerra</h2>
+            <p class="text-xs text-[#b7aa9e]">Apariencia, copias de seguridad, aforos, equipo y auditoría.</p>
+          </div>
+          <div id="admin-user-badge" class="text-xs bg-[#2a231f] border border-[#453a32] px-3 py-2 rounded-lg font-mono text-[#e8b4a8]"></div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="eg-card p-4 flex flex-col justify-between space-y-3">
+            <div>
+              <h3 class="font-display text-base font-semibold text-[var(--eg-ink)]">Apariencia de pantalla</h3>
+              <p class="text-xs text-[var(--eg-ink-muted)] mt-1">Alterna entre Bistró Día y Turno Noche para trabajar sin deslumbrar en barra.</p>
+            </div>
+            <button type="button" id="btn-theme-toggle" class="eg-btn-secondary w-full py-2.5 px-3 text-xs">
+              Activar Modo Oscuro
             </button>
           </div>
-        </div>
 
-        <div class="bg-white rounded-xl shadow-sm border border-stone-200 p-4 space-y-2.5">
-          <h3 class="font-bold text-stone-800 text-sm">Cambiar mi Contraseña</h3>
-          <form id="admin-password-form" class="space-y-2">
-            <input type="password" id="admin-new-pass" autocomplete="new-password" minlength="8" required placeholder="Nueva contraseña (mín. 8 car.)" class="w-full border border-stone-300 rounded-lg px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500" />
-            <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-2 px-3 rounded-lg text-xs transition">
-              Actualizar Contraseña
-            </button>
-          </form>
-        </div>
-      </div>
+          <div class="eg-card p-4 flex flex-col justify-between space-y-3">
+            <div>
+              <h3 class="font-display text-base font-semibold text-[var(--eg-ink)]">Copia de seguridad (CSV)</h3>
+              <p class="text-xs text-[var(--eg-ink-muted)] mt-1">Exporta al instante tu base de clientes o el cuadrante completo del día.</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="btn-export-clientes" class="eg-btn-primary py-2 px-2.5 text-xs">
+                Clientes CRM
+              </button>
+              <button type="button" id="btn-export-reservas" class="eg-btn-secondary py-2 px-2.5 text-xs">
+                Reservas Hoy
+              </button>
+            </div>
+          </div>
 
-      <div class="bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden">
-        <div class="p-4 border-b border-stone-200 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 class="font-bold text-stone-800 text-base">Configuración de Salones y Aforos Orientativos</h3>
-            <p class="text-xs text-stone-500">Modifica la capacidad máxima de cada salón directamente en la base de datos.</p>
+          <div class="eg-card p-4 space-y-2.5">
+            <h3 class="font-display text-base font-semibold text-[var(--eg-ink)]">Cambiar mi contraseña</h3>
+            <form id="admin-password-form" class="space-y-2">
+              <input type="password" id="admin-new-pass" autocomplete="new-password" minlength="8" required placeholder="Nueva contraseña (mín. 8 car.)" class="eg-input w-full px-3 py-2 text-xs" />
+              <button type="submit" class="eg-btn-primary w-full py-2 px-3 text-xs">
+                Actualizar contraseña
+              </button>
+            </form>
           </div>
         </div>
-        <div id="admin-zones-grid" class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
-      </div>
 
-      <div class="bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden">
-        <div class="p-4 border-b border-stone-200">
-          <h3 class="font-bold text-stone-800 text-base">Usuarios y Permisos del Equipo</h3>
-          <p class="text-xs text-stone-500">Estado de las cuentas autorizadas en el sistema.</p>
-        </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="bg-stone-50 border-b border-stone-200 text-[11px] font-bold uppercase text-stone-500">
-                <th class="py-3 px-4">Correo del Usuario</th>
-                <th class="py-3 px-4">Restaurante</th>
-                <th class="py-3 px-4">Rol Actual</th>
-                <th class="py-3 px-4 text-right">Estado Acceso</th>
-              </tr>
-            </thead>
-            <tbody id="admin-users-tbody" class="divide-y divide-stone-100 text-sm"></tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="bg-white rounded-xl shadow-sm border border-stone-200 overflow-hidden">
-        <div class="p-4 border-b border-stone-200 flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 class="font-bold text-stone-800 text-base">Historial de Auditoría (Reservas)</h3>
-            <p class="text-xs text-stone-500">Últimos 40 movimientos registrados automáticamente en base de datos.</p>
+        <div class="eg-card overflow-hidden">
+          <div class="p-4 border-b border-[var(--eg-border)]">
+            <h3 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Salones y aforos orientativos</h3>
+            <p class="text-xs text-[var(--eg-ink-muted)]">Ajusta la capacidad de cada zona directamente en la base de datos.</p>
           </div>
-          <div class="flex items-center gap-2">
-            <select id="audit-action-filter" class="border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs font-medium bg-white text-stone-700">
-              <option value="TODOS">Todas las acciones</option>
-              <option value="INSERT">Altas nuevas</option>
-              <option value="UPDATE">Modificaciones / Cancelaciones</option>
-              <option value="DELETE">Borrados físicos</option>
-            </select>
-            <button type="button" id="btn-refresh-audit" class="bg-stone-900 hover:bg-stone-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg transition">
-              Actualizar
-            </button>
+          <div id="admin-zones-grid" class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+        </div>
+
+        <div class="eg-card overflow-hidden">
+          <div class="p-4 border-b border-[var(--eg-border)]">
+            <h3 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Usuarios y permisos del equipo</h3>
+            <p class="text-xs text-[var(--eg-ink-muted)]">Cuentas autorizadas actualmente en el sistema.</p>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-[var(--eg-surface-muted)] border-b border-[var(--eg-border)] text-[10px] font-bold uppercase tracking-wider text-[var(--eg-ink-muted)]">
+                  <th class="py-3 px-4">Correo del usuario</th>
+                  <th class="py-3 px-4">Restaurante</th>
+                  <th class="py-3 px-4">Rol actual</th>
+                  <th class="py-3 px-4 text-right">Estado acceso</th>
+                </tr>
+              </thead>
+              <tbody id="admin-users-tbody" class="divide-y divide-[var(--eg-border)] text-sm"></tbody>
+            </table>
           </div>
         </div>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse">
-            <thead>
-              <tr class="bg-stone-50 border-b border-stone-200 text-[11px] font-bold uppercase text-stone-500">
-                <th class="py-2.5 px-4">Fecha / Hora</th>
-                <th class="py-2.5 px-4">Usuario</th>
-                <th class="py-2.5 px-4">Acción</th>
-                <th class="py-2.5 px-4">Reserva</th>
-                <th class="py-2.5 px-4">Detalle del cambio</th>
-              </tr>
-            </thead>
-            <tbody id="admin-audit-tbody" class="divide-y divide-stone-100 text-xs"></tbody>
-          </table>
+
+        <div class="eg-card overflow-hidden">
+          <div class="p-4 border-b border-[var(--eg-border)] flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Historial de auditoría</h3>
+              <p class="text-xs text-[var(--eg-ink-muted)]">Últimos 40 movimientos registrados automáticamente en reservas.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <select id="audit-action-filter" class="eg-input px-2.5 py-1.5 text-xs font-medium">
+                <option value="TODOS">Todas las acciones</option>
+                <option value="INSERT">Altas nuevas</option>
+                <option value="UPDATE">Modificaciones / Cancelaciones</option>
+                <option value="DELETE">Borrados físicos</option>
+              </select>
+              <button type="button" id="btn-refresh-audit" class="eg-btn-primary text-xs px-3 py-1.5">
+                Actualizar
+              </button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-[var(--eg-surface-muted)] border-b border-[var(--eg-border)] text-[10px] font-bold uppercase tracking-wider text-[var(--eg-ink-muted)]">
+                  <th class="py-2.5 px-4">Fecha / Hora</th>
+                  <th class="py-2.5 px-4">Usuario</th>
+                  <th class="py-2.5 px-4">Acción</th>
+                  <th class="py-2.5 px-4">Reserva</th>
+                  <th class="py-2.5 px-4">Detalle del cambio</th>
+                </tr>
+              </thead>
+              <tbody id="admin-audit-tbody" class="divide-y divide-[var(--eg-border)] text-xs"></tbody>
+            </table>
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-  </main>
+    </main>
+  </div>
 
-  <!-- ==================== MODAL 1: SIMULADOR WHATSAPP (SOLO PRUEBA) ==================== -->
-  <div id="wa-modal" class="no-print hidden fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-stone-300">
+  <!-- ==================== MODAL 1: SIMULADOR WHATSAPP ==================== -->
+  <div id="wa-modal" class="no-print hidden fixed inset-0 bg-[#14110f]/65 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-[var(--eg-surface)] rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-[var(--eg-border)]">
       <div class="bg-[#075E54] text-white px-4 py-3 flex items-center justify-between">
         <div class="flex items-center gap-2.5">
           <div class="w-9 h-9 rounded-full bg-emerald-400 text-stone-950 font-black flex items-center justify-center text-sm">EG</div>
@@ -454,10 +517,9 @@
         </div>
         <button type="button" data-close-modal="wa" class="text-white/80 hover:text-white text-lg font-bold px-2">&times;</button>
       </div>
-
-      <div class="bg-stone-100 px-3 py-2 border-b border-stone-200 flex items-center justify-between gap-2 text-xs">
-        <span class="font-semibold text-stone-600">Simular flujo:</span>
-        <select id="wa-persona" class="border border-slate-300 rounded px-2 py-1 bg-white font-medium">
+      <div class="bg-[var(--eg-surface-muted)] px-3 py-2 border-b border-[var(--eg-border)] flex items-center justify-between gap-2 text-xs">
+        <span class="font-semibold text-[var(--eg-ink-soft)]">Simular flujo:</span>
+        <select id="wa-persona" class="eg-input px-2 py-1 text-xs font-medium">
           <option value="nuevo">1. Cliente Nuevo (Pide nombre + datos)</option>
           <option value="habitual">2. Habitual (Memoria CRM)</option>
           <option value="grupo">3. Grupo Grande (16 pax)</option>
@@ -465,59 +527,58 @@
           <option value="aviso_lluvia">5. Aviso Lluvia / Reubicación</option>
         </select>
       </div>
-
       <div id="wa-chat-body" class="p-4 h-72 overflow-y-auto space-y-2.5 bg-[#ECE5DD] text-sm"></div>
-      <div id="wa-buttons-area" class="p-3 bg-stone-50 border-t border-stone-200 flex flex-wrap gap-1.5 justify-center"></div>
+      <div id="wa-buttons-area" class="p-3 bg-[var(--eg-surface-muted)] border-t border-[var(--eg-border)] flex flex-wrap gap-1.5 justify-center"></div>
     </div>
   </div>
 
   <!-- ==================== MODAL 2: PROTOCOLO LLUVIA ==================== -->
-  <div id="rain-modal" class="no-print hidden fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-stone-300">
-      <div class="bg-sky-800 text-white px-5 py-3.5 flex items-center justify-between">
-        <h3 class="font-bold text-base">Protocolo Lluvia: Reubicación de Exterior</h3>
+  <div id="rain-modal" class="no-print hidden fixed inset-0 bg-[#14110f]/65 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-[var(--eg-surface)] rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-[var(--eg-border)]">
+      <div class="bg-sky-900 text-white px-5 py-3.5 flex items-center justify-between">
+        <h3 class="font-display text-lg font-semibold">Protocolo lluvia · Reubicación exterior</h3>
         <button type="button" data-close-modal="rain" class="text-white/80 hover:text-white text-lg font-bold">&times;</button>
       </div>
       <div class="p-5 space-y-4">
-        <p class="text-sm text-stone-600">
-          Al cerrar las zonas exteriores, tienes <strong id="rain-count" class="text-stone-900">0 reservas</strong> en exterior que necesitan reubicación en interior:
+        <p class="text-sm text-[var(--eg-ink-soft)]">
+          Al cerrar las zonas exteriores, tienes <strong id="rain-count" class="text-[var(--eg-ink)]">0 reservas</strong> en exterior que necesitan reubicación en interior:
         </p>
-        <div id="rain-affected-list" class="max-h-48 overflow-y-auto divide-y divide-stone-200 border border-stone-200 rounded-lg text-xs"></div>
+        <div id="rain-affected-list" class="max-h-48 overflow-y-auto divide-y divide-[var(--eg-border)] border border-[var(--eg-border)] rounded-lg text-xs"></div>
         <div class="flex flex-wrap justify-end gap-2 pt-2">
-          <button type="button" data-close-modal="rain" class="px-3.5 py-2 rounded-lg text-xs font-semibold text-stone-600 hover:bg-stone-100">Cancelar</button>
-          <button type="button" data-relocate-zone="La Casona" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-stone-800 hover:bg-stone-700 text-white">Mover todas a La Casona</button>
-          <button type="button" data-relocate-zone="Salón Andalucía" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Mover todas a Salón Andalucía</button>
+          <button type="button" data-close-modal="rain" class="eg-btn-secondary px-3.5 py-2 text-xs">Cancelar</button>
+          <button type="button" data-relocate-zone="La Casona" class="eg-btn-secondary px-3.5 py-2 text-xs">Mover a La Casona</button>
+          <button type="button" data-relocate-zone="Salón Andalucía" class="eg-btn-primary px-3.5 py-2 text-xs">Mover a Salón Andalucía</button>
         </div>
       </div>
     </div>
   </div>
 
   <!-- ==================== MODAL 3: EDICIÓN RÁPIDA ==================== -->
-  <div id="edit-modal" class="no-print hidden fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-stone-300">
-      <div class="bg-stone-900 text-white px-5 py-3.5 flex items-center justify-between">
-        <h3 class="font-bold text-base">Editar Reserva</h3>
+  <div id="edit-modal" class="no-print hidden fixed inset-0 bg-[#14110f]/65 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-[var(--eg-surface)] rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-[var(--eg-border)]">
+      <div class="bg-[#1e1916] text-white px-5 py-3.5 flex items-center justify-between">
+        <h3 class="font-display text-lg font-semibold">Editar reserva</h3>
         <button type="button" data-close-modal="edit" class="text-white/80 hover:text-white text-lg font-bold">&times;</button>
       </div>
       <form id="edit-booking-form" class="p-5 space-y-3 text-sm">
         <input type="hidden" id="edit-id" />
         <div>
-          <label class="block text-xs font-semibold text-stone-700 mb-1">Nombre del cliente</label>
-          <input type="text" id="edit-name" maxlength="80" required class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm" />
+          <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Nombre del cliente</label>
+          <input type="text" id="edit-name" maxlength="80" required class="eg-input w-full px-3 py-2 text-sm" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-semibold text-stone-700 mb-1">Hora</label>
-            <input type="time" id="edit-time" required class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm" />
+            <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Hora</label>
+            <input type="time" id="edit-time" required class="eg-input w-full px-3 py-2 text-sm" />
           </div>
           <div>
-            <label class="block text-xs font-semibold text-stone-700 mb-1">Comensales (Pax)</label>
-            <input type="number" id="edit-pax" min="1" max="200" required class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm" />
+            <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Comensales (Pax)</label>
+            <input type="number" id="edit-pax" min="1" max="200" required class="eg-input w-full px-3 py-2 text-sm" />
           </div>
         </div>
         <div>
-          <label class="block text-xs font-semibold text-stone-700 mb-1">Salón / Zona</label>
-          <select id="edit-zone" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm bg-white">
+          <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Salón / Zona</label>
+          <select id="edit-zone" class="eg-input w-full px-3 py-2 text-sm">
             <option value="La Casona">La Casona</option>
             <option value="Salón Andalucía">Salón Andalucía</option>
             <option value="Terraza">Terraza</option>
@@ -525,93 +586,83 @@
           </select>
         </div>
         <div>
-          <label class="block text-xs font-semibold text-stone-700 mb-1">Notas de sala</label>
-          <input type="text" id="edit-notes" maxlength="200" class="w-full border border-stone-300 rounded-lg px-3 py-2 text-sm" />
+          <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Notas de sala</label>
+          <input type="text" id="edit-notes" maxlength="200" class="eg-input w-full px-3 py-2 text-sm" />
         </div>
         <div class="flex justify-end gap-2 pt-2">
-          <button type="button" data-close-modal="edit" class="px-4 py-2 rounded-lg text-xs font-semibold text-stone-600 hover:bg-stone-100">Cancelar</button>
-          <button type="submit" id="btn-save-edit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white">Guardar Cambios</button>
+          <button type="button" data-close-modal="edit" class="eg-btn-secondary px-4 py-2 text-xs">Cancelar</button>
+          <button type="submit" id="btn-save-edit" class="eg-btn-primary px-4 py-2 text-xs">Guardar cambios</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- ==================== MODAL 4: DEMO VOZ IA (GRATUITA) ==================== -->
-  <div id="voice-demo-modal" class="no-print hidden fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-stone-300 flex flex-col max-h-[88vh]">
-      <div class="bg-stone-900 text-white px-4 py-3 flex items-center justify-between">
+  <!-- ==================== MODAL 4: DEMO VOZ IA ==================== -->
+  <div id="voice-demo-modal" class="no-print hidden fixed inset-0 bg-[#14110f]/65 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-[var(--eg-surface)] rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-[var(--eg-border)] flex flex-col max-h-[88vh]">
+      <div class="bg-[#1e1916] text-white px-4 py-3 flex items-center justify-between">
         <div class="flex items-center gap-2.5">
           <span id="voice-demo-dot" class="w-2.5 h-2.5 rounded-full bg-stone-400"></span>
           <div>
-            <p class="font-bold text-sm leading-tight">El Guerra · Laboratorio Voz IA (Gratis)</p>
+            <p class="font-display font-semibold text-base leading-tight">Laboratorio Voz IA</p>
             <p id="voice-demo-status" class="text-[11px] text-stone-300">Pulsa "Iniciar llamada" o escribe abajo</p>
           </div>
         </div>
         <button type="button" id="btn-voice-demo-close" class="text-white/80 hover:text-white text-lg font-bold px-2">&times;</button>
       </div>
 
-      <div class="bg-stone-100 px-4 py-2 border-b border-stone-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="bg-[var(--eg-surface-muted)] px-4 py-2 border-b border-[var(--eg-border)] flex flex-wrap items-center justify-between gap-2 text-xs">
         <div class="flex items-center gap-2">
-          <button type="button" id="btn-voice-call-toggle" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition">
-            📞 Iniciar llamada
-          </button>
-          <button type="button" id="btn-voice-mic" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition">
-            🎙️ Hablar
-          </button>
-          <button type="button" id="btn-voice-reset" title="Limpiar conversación" class="bg-white hover:bg-stone-200 text-stone-700 border border-stone-300 text-xs font-semibold px-2.5 py-2 rounded-lg transition">
-            Reiniciar
-          </button>
+          <button type="button" id="btn-voice-call-toggle" class="eg-btn-primary text-xs px-3 py-1.5">Iniciar llamada</button>
+          <button type="button" id="btn-voice-mic" class="eg-btn-secondary text-xs px-3 py-1.5">Hablar</button>
+          <button type="button" id="btn-voice-reset" title="Limpiar conversación" class="eg-icon-btn text-xs font-semibold px-2.5 py-1.5">Reiniciar</button>
         </div>
-        <div class="flex items-center gap-3 text-[11px] text-stone-600">
-          <label class="flex items-center gap-1 cursor-pointer">
-            <input type="checkbox" id="voice-demo-tts" checked /> Voz
-          </label>
-          <label class="flex items-center gap-1 cursor-pointer">
-            <input type="checkbox" id="voice-demo-autolisten" checked /> Manos libres
-          </label>
+        <div class="flex items-center gap-3 text-[11px] text-[var(--eg-ink-soft)]">
+          <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="voice-demo-tts" checked /> Voz</label>
+          <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" id="voice-demo-autolisten" checked /> Manos libres</label>
         </div>
       </div>
 
-      <div id="voice-demo-chat" class="p-4 h-80 overflow-y-auto space-y-2.5 bg-stone-50 text-xs"></div>
+      <div id="voice-demo-chat" class="p-4 h-80 overflow-y-auto space-y-2.5 bg-[var(--eg-canvas)] text-xs"></div>
 
-      <form id="voice-demo-form" class="p-3 bg-white border-t border-stone-200 flex gap-2">
-        <input type="text" id="voice-demo-input" placeholder="O escribe aquí como si hablaras por teléfono..." class="flex-1 border border-stone-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-        <button type="submit" class="bg-stone-900 hover:bg-stone-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition">Enviar</button>
+      <form id="voice-demo-form" class="p-3 bg-[var(--eg-surface)] border-t border-[var(--eg-border)] flex gap-2">
+        <input type="text" id="voice-demo-input" placeholder="O escribe aquí como si hablaras por teléfono..." class="eg-input flex-1 px-3 py-2 text-xs" />
+        <button type="submit" class="eg-btn-primary text-xs px-3.5 py-2">Enviar</button>
       </form>
     </div>
   </div>
 
   <!-- ==================== MODAL 5: MINI-FACTURA / PEDIDO VALORADO ==================== -->
-  <div id="stock-invoice-modal" class="no-print hidden fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-xl w-full overflow-hidden border border-stone-300 max-h-[88vh] flex flex-col">
-      <div class="bg-stone-900 text-white px-5 py-3.5 flex items-center justify-between">
-        <h3 class="font-bold text-sm">🧾 Mini-Factura / Pedido Valorado</h3>
+  <div id="stock-invoice-modal" class="no-print hidden fixed inset-0 bg-[#14110f]/65 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-[var(--eg-surface)] rounded-2xl shadow-2xl max-w-xl w-full overflow-hidden border border-[var(--eg-border)] max-h-[88vh] flex flex-col">
+      <div class="bg-[#1e1916] text-white px-5 py-3.5 flex items-center justify-between">
+        <h3 class="font-display text-lg font-semibold">Pedido valorado orientativo</h3>
         <button type="button" data-close-modal="invoice" class="text-white/80 hover:text-white text-lg font-bold px-2">&times;</button>
       </div>
       <div id="stock-invoice-body" class="p-5 overflow-y-auto"></div>
-      <div class="p-3 bg-stone-50 border-t border-stone-200 flex justify-end gap-2">
-        <button type="button" data-close-modal="invoice" class="px-4 py-2 rounded-lg text-xs font-bold bg-stone-900 text-white">Cerrar</button>
+      <div class="p-3 bg-[var(--eg-surface-muted)] border-t border-[var(--eg-border)] flex justify-end gap-2">
+        <button type="button" data-close-modal="invoice" class="eg-btn-primary px-4 py-2 text-xs">Cerrar</button>
       </div>
     </div>
   </div>
 
-  <!-- ==================== BARRA INFERIOR APP MÓVIL ==================== -->
-  <nav id="mobile-bottom-nav" class="no-print md:hidden fixed bottom-0 inset-x-0 z-40 bg-stone-900 border-t border-stone-700 flex items-center safe-bottom-nav shadow-2xl">
-    <button type="button" data-tab="servicio" id="mobile-tab-servicio" class="flex-1 flex flex-col items-center justify-center py-2 text-[11px] font-bold text-emerald-400 transition">
-      <span class="text-base leading-none">🍽️</span>
+  <!-- ==================== BARRA INFERIOR APP MÓVIL (SOLO < md) ==================== -->
+  <nav id="mobile-bottom-nav" class="no-print eg-mobile-nav md:hidden fixed bottom-0 inset-x-0 z-40 flex items-center shadow-lg">
+    <button type="button" data-tab="servicio" id="mobile-tab-servicio" class="eg-mobile-item is-active flex-1 flex flex-col items-center justify-center py-2 text-[11px] font-semibold">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/></svg>
       <span class="mt-0.5">Servicio</span>
     </button>
-    <button type="button" data-tab="stock" id="mobile-tab-stock" class="flex-1 flex flex-col items-center justify-center py-2 text-[11px] font-semibold text-stone-400 transition relative">
-      <span class="text-base leading-none">📦</span>
+    <button type="button" data-tab="stock" id="mobile-tab-stock" class="eg-mobile-item flex-1 flex flex-col items-center justify-center py-2 text-[11px] font-semibold relative">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
       <span class="mt-0.5">Stock</span>
-      <span id="mobile-badge-caducidad" class="hidden absolute top-1 right-4 bg-rose-500 text-white text-[9px] font-black px-1.5 rounded-full">0</span>
+      <span id="mobile-badge-caducidad" class="hidden absolute top-1 right-4 bg-brand-500 text-white text-[9px] font-black px-1.5 rounded-full tabular-nums">0</span>
     </button>
-    <button type="button" data-tab="crm" id="mobile-tab-crm" class="flex-1 flex flex-col items-center justify-center py-2 text-[11px] font-semibold text-stone-400 transition">
-      <span class="text-base leading-none">👥</span>
+    <button type="button" data-tab="crm" id="mobile-tab-crm" class="eg-mobile-item flex-1 flex flex-col items-center justify-center py-2 text-[11px] font-semibold">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
       <span class="mt-0.5">CRM</span>
     </button>
-    <button type="button" data-tab="admin" id="mobile-tab-admin" class="hidden flex-1 flex flex-col items-center justify-center py-2 text-[11px] font-semibold text-stone-400 transition">
-      <span class="text-base leading-none">★</span>
+    <button type="button" data-tab="admin" id="mobile-tab-admin" class="hidden eg-mobile-item flex-1 flex flex-col items-center justify-center py-2 text-[11px] font-semibold">
+      <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>
       <span class="mt-0.5">Admin</span>
     </button>
   </nav>
@@ -642,7 +693,7 @@
   </section>
 
   <!-- TOAST -->
-  <div id="toast" class="no-print fixed bottom-20 md:bottom-4 right-4 bg-stone-900 text-white text-xs font-medium px-4 py-3 rounded-xl shadow-xl opacity-0 pointer-events-none transition-opacity duration-300 z-50"></div>
+  <div id="toast" class="no-print fixed bottom-20 md:bottom-5 right-4 bg-[#1e1916] text-[#fbf8f3] border border-[#3a3029] text-xs font-medium px-4 py-3 rounded-xl shadow-xl opacity-0 pointer-events-none transition-opacity duration-300 z-50"></div>
 
   <script type="module" src="/src/main.js"></script>
 </body>

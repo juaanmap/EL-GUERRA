@@ -3,6 +3,7 @@ import { customerStore } from '../stores/CustomerStore.js';
 import { showToast, escapeHTML } from '../utils/dom.js';
 import { switchTab } from './ui.js';
 import { lookupCustomer } from './bookings.js';
+import { icon } from '../utils/icons.js';
 
 export function initCRM() {
   customerStore.subscribe(() => renderCrmTable());
@@ -29,21 +30,24 @@ function renderCrmTable() {
   if (filtered.length === 0) {
     const msg = customerStore.searchQuery
       ? 'Ningún cliente coincide con la búsqueda.'
-      : 'Aún no hay clientes guardados.';
-    tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-stone-400 text-sm">${msg}</td></tr>`;
+      : 'Aún no hay clientes guardados en el fichero.';
+    tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-[var(--eg-ink-muted)] text-xs">${msg}</td></tr>`;
     return;
   }
 
   tbody.innerHTML = filtered.map(c => `
-    <tr class="hover:bg-stone-50">
-      <td class="py-3 px-4 font-semibold text-stone-900">${escapeHTML(c.name)}</td>
-      <td class="py-3 px-4 font-mono text-xs text-stone-600">${escapeHTML(c.phone)}</td>
-      <td class="py-3 px-4 text-center"><span class="bg-emerald-100 text-emerald-800 font-bold text-xs px-2 py-0.5 rounded-full">${c.visits}</span></td>
-      <td class="py-3 px-4 font-medium text-stone-700">${escapeHTML(c.favZone)}</td>
-      <td class="py-3 px-4 text-xs text-stone-600">${escapeHTML(c.notes)}</td>
+    <tr class="hover:bg-[var(--eg-surface-muted)]/70 transition">
+      <td class="py-3 px-4 font-semibold text-[var(--eg-ink)]">${escapeHTML(c.name)}</td>
+      <td class="py-3 px-4 font-mono text-xs text-[var(--eg-ink-soft)] tabular-nums">${escapeHTML(c.phone)}</td>
+      <td class="py-3 px-4 text-center tabular-nums">
+        <span class="bg-[var(--eg-olive-soft)] text-[var(--eg-olive)] font-bold text-xs px-2.5 py-0.5 rounded-full">${c.visits}</span>
+      </td>
+      <td class="py-3 px-4 font-medium text-[var(--eg-ink-soft)]">${escapeHTML(c.favZone)}</td>
+      <td class="py-3 px-4 text-xs text-[var(--eg-ink-muted)]">${escapeHTML(c.notes || '—')}</td>
       <td class="py-3 px-4 text-right">
-        <button type="button" data-quick-book="${escapeHTML(c.phone)}" class="bg-stone-900 hover:bg-stone-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
-          Reservar en ${escapeHTML(c.favZone)}
+        <button type="button" data-quick-book="${escapeHTML(c.phone)}" class="eg-btn-secondary inline-flex items-center gap-1.5 text-xs px-3 py-1.5">
+          <span>Reservar en ${escapeHTML(c.favZone)}</span>
+          ${icon('arrowRight', 'w-3.5 h-3.5 text-[var(--eg-accent)]')}
         </button>
       </td>
     </tr>

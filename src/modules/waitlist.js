@@ -146,22 +146,22 @@ function renderWaitlist() {
   if (!container) return;
 
   if (turnoWaitlist.length === 0) {
-    container.innerHTML = '<p class="p-4 text-xs text-stone-400 text-center">No hay clientes en lista de espera para este turno.</p>';
+    container.innerHTML = '<p class="p-5 text-xs text-[var(--eg-ink-muted)] text-center">No hay clientes en lista de espera para este turno.</p>';
     return;
   }
 
   container.innerHTML = turnoWaitlist.map(w => `
-    <div class="p-3 flex flex-wrap items-center justify-between gap-2 hover:bg-amber-50/40">
+    <div class="p-3.5 flex flex-wrap items-center justify-between gap-2 hover:bg-[var(--eg-surface-muted)]/60 transition">
       <div>
-        <span class="font-mono font-bold text-xs text-stone-700">${escapeHTML(w.time)}</span> ·
-        <strong class="text-stone-900">${escapeHTML(w.name)}</strong>
-        <span class="text-xs font-bold bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded ml-1">${w.pax} pax</span>
-        <span class="text-xs text-stone-600 ml-1">(${escapeHTML(w.zone)})</span>
-        <div class="text-[11px] text-stone-500 font-mono">${escapeHTML(w.phone)} ${w.notes ? `· <span class="font-sans text-stone-700">${escapeHTML(w.notes)}</span>` : ''}</div>
+        <span class="font-mono font-semibold text-xs text-[var(--eg-ink-soft)] tabular-nums">${escapeHTML(w.time)}</span> ·
+        <strong class="text-[var(--eg-ink)]">${escapeHTML(w.name)}</strong>
+        <span class="text-xs font-bold bg-[var(--eg-ochre-soft)] text-[var(--eg-ochre)] px-1.5 py-0.5 rounded ml-1 tabular-nums">${w.pax} pax</span>
+        <span class="text-xs text-[var(--eg-ink-soft)] ml-1">(${escapeHTML(w.zone)})</span>
+        <div class="text-[11px] text-[var(--eg-ink-muted)] font-mono mt-0.5">${escapeHTML(w.phone)}${w.notes ? ` · <span class="font-sans text-[var(--eg-ink-soft)]">${escapeHTML(w.notes)}</span>` : ''}</div>
       </div>
       <div class="flex items-center gap-1.5">
-        <button type="button" data-action="promote" data-id="${w.id}" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Pasar a Reservas</button>
-        <button type="button" data-action="remove" data-id="${w.id}" title="Quitar de espera" class="text-stone-400 hover:text-rose-600 text-xs font-bold px-2 py-1">✕</button>
+        <button type="button" data-action="promote" data-id="${w.id}" class="eg-btn-primary text-xs px-3 py-1.5">Pasar a reservas</button>
+        <button type="button" data-action="remove" data-id="${w.id}" title="Quitar de espera" class="text-[var(--eg-ink-muted)] hover:text-rose-700 text-sm font-bold px-2 py-1">&times;</button>
       </div>
     </div>
   `).join('');

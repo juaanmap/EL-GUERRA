@@ -56,28 +56,32 @@ export async function loadAdminUsers() {
     .order('created_at');
 
   if (error) {
-    tbody.innerHTML = `<tr><td colspan="4" class="py-4 px-4 text-xs text-rose-600">No se pudieron cargar los usuarios: ${escapeHTML(error.message)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="4" class="py-4 px-4 text-xs text-rose-700">No se pudieron cargar los usuarios: ${escapeHTML(error.message)}</td></tr>`;
     return;
   }
 
   if (!data || data.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="4" class="py-4 px-4 text-xs text-stone-400">No hay perfiles registrados.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="4" class="py-4 px-4 text-xs text-[var(--eg-ink-muted)]">No hay perfiles registrados.</td></tr>';
     return;
   }
 
   tbody.innerHTML = data.map(u => `
-    <tr class="hover:bg-stone-50">
-      <td class="py-3 px-4 font-medium text-stone-900">${escapeHTML(u.email)}</td>
-      <td class="py-3 px-4 font-mono text-xs text-stone-500">${escapeHTML(u.tenant_id)}</td>
+    <tr class="hover:bg-[var(--eg-surface-muted)]/70 transition">
+      <td class="py-3 px-4 font-semibold text-[var(--eg-ink)]">${escapeHTML(u.email)}</td>
+      <td class="py-3 px-4 font-mono text-xs text-[var(--eg-ink-muted)]">${escapeHTML(u.tenant_id)}</td>
       <td class="py-3 px-4">
-        <span class="text-xs font-bold px-2 py-0.5 rounded-full ${u.rol === 'superadmin' ? 'bg-amber-100 text-amber-900' : 'bg-stone-100 text-stone-700'}">
+        <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
+          u.rol === 'superadmin'
+            ? 'bg-[var(--eg-accent-soft)] text-[var(--eg-accent)]'
+            : 'bg-[var(--eg-surface-muted)] text-[var(--eg-ink-soft)]'
+        }">
           ${escapeHTML(String(u.rol || 'sala').toUpperCase())}
         </span>
       </td>
-      <td class="py-3 px-4 text-right text-xs text-stone-500">
+      <td class="py-3 px-4 text-right text-xs">
         ${u.debe_cambiar_password
-          ? '<span class="text-amber-700 font-semibold">Pendiente cambio clave</span>'
-          : '<span class="text-emerald-700 font-semibold">Clave activa</span>'}
+          ? '<span class="text-[var(--eg-ochre)] font-semibold">Pendiente cambio clave</span>'
+          : '<span class="text-[var(--eg-olive)] font-semibold">Clave activa</span>'}
       </td>
     </tr>
   `).join('');
@@ -138,7 +142,7 @@ function getAuditBadge(row) {
   const prevEstado = row.datos_anteriores?.estado;
 
   if (row.accion === 'INSERT') {
-    return { label: 'ALTA', cls: 'bg-emerald-100 text-emerald-800' };
+    return { label: 'ALTA', cls: 'bg-[var(--eg-olive-soft)] text-[var(--eg-olive)]' };
   }
   if (row.accion === 'DELETE') {
     return { label: 'BORRADO', cls: 'bg-rose-200 text-rose-900' };
@@ -147,16 +151,16 @@ function getAuditBadge(row) {
     return { label: 'CANCELADA', cls: 'bg-rose-100 text-rose-800' };
   }
   if (prevEstado === 'Cancelada' && nextEstado !== 'Cancelada') {
-    return { label: 'REACTIVADA', cls: 'bg-emerald-100 text-emerald-800' };
+    return { label: 'REACTIVADA', cls: 'bg-[var(--eg-olive-soft)] text-[var(--eg-olive)]' };
   }
-  return { label: 'EDICIÓN', cls: 'bg-sky-100 text-sky-800' };
+  return { label: 'EDICIÓN', cls: 'bg-[var(--eg-ochre-soft)] text-[var(--eg-ochre)]' };
 }
 
 export async function loadAuditLogs() {
   const tbody = document.getElementById('admin-audit-tbody');
   if (!tbody) return;
 
-  tbody.innerHTML = '<tr><td colspan="5" class="py-5 px-4 text-center text-stone-400">Cargando historial...</td></tr>';
+  tbody.innerHTML = '<tr><td colspan="5" class="py-6 px-4 text-center text-[var(--eg-ink-muted)]">Cargando historial...</td></tr>';
 
   const actionFilter = document.getElementById('audit-action-filter')?.value || 'TODOS';
   const db = getDB();
@@ -175,12 +179,12 @@ export async function loadAuditLogs() {
   const { data, error } = await query;
 
   if (error) {
-    tbody.innerHTML = `<tr><td colspan="5" class="py-4 px-4 text-rose-600">No se pudo cargar la auditoría: ${escapeHTML(error.message)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="5" class="py-4 px-4 text-rose-700">No se pudo cargar la auditoría: ${escapeHTML(error.message)}</td></tr>`;
     return;
   }
 
   if (!data || data.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="5" class="py-6 px-4 text-center text-stone-400">No hay movimientos registrados todavía.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="5" class="py-6 px-4 text-center text-[var(--eg-ink-muted)]">No hay movimientos registrados todavía.</td></tr>';
     return;
   }
 
@@ -191,17 +195,17 @@ export async function loadAuditLogs() {
     const serviceInfo = [ref.fecha, ref.turno].filter(Boolean).join(' · ');
 
     return `
-      <tr class="hover:bg-stone-50">
-        <td class="py-2.5 px-4 font-mono text-stone-600 whitespace-nowrap">${escapeHTML(formatAuditDate(row.created_at))}</td>
-        <td class="py-2.5 px-4 text-stone-700 font-medium whitespace-nowrap">${escapeHTML(row.usuario_email || 'sistema')}</td>
+      <tr class="hover:bg-[var(--eg-surface-muted)]/70 transition">
+        <td class="py-2.5 px-4 font-mono text-[var(--eg-ink-muted)] whitespace-nowrap tabular-nums">${escapeHTML(formatAuditDate(row.created_at))}</td>
+        <td class="py-2.5 px-4 text-[var(--eg-ink-soft)] font-medium whitespace-nowrap">${escapeHTML(row.usuario_email || 'sistema')}</td>
         <td class="py-2.5 px-4 whitespace-nowrap">
           <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${badge.cls}">${badge.label}</span>
         </td>
         <td class="py-2.5 px-4">
-          <div class="font-semibold text-stone-900">${escapeHTML(ref.nombre || 'Sin nombre')}</div>
-          ${serviceInfo ? `<div class="text-[11px] text-stone-500">${escapeHTML(serviceInfo)}</div>` : ''}
+          <div class="font-semibold text-[var(--eg-ink)]">${escapeHTML(ref.nombre || 'Sin nombre')}</div>
+          ${serviceInfo ? `<div class="text-[11px] text-[var(--eg-ink-muted)]">${escapeHTML(serviceInfo)}</div>` : ''}
         </td>
-        <td class="py-2.5 px-4 text-stone-700">${escapeHTML(diffText)}</td>
+        <td class="py-2.5 px-4 text-[var(--eg-ink-soft)]">${escapeHTML(diffText)}</td>
       </tr>
     `;
   }).join('');
@@ -212,14 +216,14 @@ export function renderAdminZones() {
   if (!grid) return;
 
   grid.innerHTML = zoneStore.zones.map(z => `
-    <div class="border border-stone-200 rounded-xl p-3 bg-stone-50 space-y-2">
-      <div class="flex items-center justify-between">
-        <strong class="text-sm text-stone-900">${escapeHTML(z.name)}</strong>
-        <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${z.env === 'Exterior' ? 'bg-sky-100 text-sky-800' : 'bg-stone-200 text-stone-700'}">${escapeHTML(z.env)}</span>
+    <div class="eg-card-muted p-3.5 space-y-2.5">
+      <div class="flex items-center justify-between gap-2">
+        <strong class="font-display text-sm font-semibold text-[var(--eg-ink)]">${escapeHTML(z.name)}</strong>
+        <span class="eg-label px-1.5 py-0.5 rounded bg-[var(--eg-surface)] border border-[var(--eg-border)]">${escapeHTML(z.env)}</span>
       </div>
       <div class="flex items-center gap-2">
-        <input type="number" id="cap-zone-${z.id}" value="${z.capacity}" min="1" max="2000" class="w-full border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs font-bold bg-white" />
-        <button type="button" data-save-zone-id="${z.id}" data-save-zone-name="${escapeHTML(z.name)}" class="bg-stone-900 hover:bg-stone-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg whitespace-nowrap">Guardar</button>
+        <input type="number" id="cap-zone-${z.id}" value="${z.capacity}" min="1" max="2000" class="eg-input w-full px-2.5 py-1.5 text-xs font-bold tabular-nums" />
+        <button type="button" data-save-zone-id="${z.id}" data-save-zone-name="${escapeHTML(z.name)}" class="eg-btn-primary text-xs px-3 py-1.5 whitespace-nowrap">Guardar</button>
       </div>
     </div>
   `).join('');

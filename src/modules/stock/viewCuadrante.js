@@ -2,6 +2,7 @@
 import { stockStore } from '../../stores/StockStore.js';
 import { escapeHTML } from '../../utils/dom.js';
 import { getLocalDateString } from '../../utils/date.js';
+import { icon } from '../../utils/icons.js';
 
 const eur = (n) => `${Number(n || 0).toFixed(2)} €`;
 
@@ -32,51 +33,61 @@ export function renderCuadranteView() {
   });
 
   return `
-    <!-- BLOQUE 1: PREVISIÓN REAL DE RESERVAS + EVENTOS DE LA SEMANA -->
-    <div class="bg-white rounded-xl border border-stone-200 p-4 shadow-sm space-y-4">
+    <!-- BLOQUE 1: PREVISIÓN REAL DE RESERVAS + EVENTOS -->
+    <div class="eg-card p-5 space-y-4">
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <span class="text-[10px] font-black uppercase tracking-wider bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full">Conectado en directo a Reservas</span>
-          <h3 class="font-bold text-stone-900 text-base mt-1">Previsión Próximos 7 Días: <span class="text-indigo-700">${Number(forecast.total_pax)} comensales</span></h3>
-          <p class="text-xs text-stone-500">
-            Reservas confirmadas: <strong>${Number(forecast.pax_reservas)} pax</strong> · Eventos extra: <strong>${Number(forecast.pax_eventos)} pax</strong>
+          <span class="eg-label inline-flex items-center gap-1.5 text-[var(--eg-olive)] bg-[var(--eg-olive-soft)] px-2 py-0.5 rounded-full">
+            ${icon('calendar', 'w-3 h-3')} Conectado a reservas
+          </span>
+          <h3 class="font-display text-xl font-semibold text-[var(--eg-ink)] mt-1.5 tabular-nums">
+            Previsión próximos 7 días: <span class="text-[var(--eg-accent)]">${Number(forecast.total_pax)} comensales</span>
+          </h3>
+          <p class="text-xs text-[var(--eg-ink-muted)] mt-0.5 tabular-nums">
+            Reservas confirmadas: <strong class="text-[var(--eg-ink-soft)]">${Number(forecast.pax_reservas)} pax</strong> · Eventos extra: <strong class="text-[var(--eg-ink-soft)]">${Number(forecast.pax_eventos)} pax</strong>
           </p>
         </div>
         <div class="flex flex-wrap gap-2">
           <button type="button" data-stock-action="ask-ai" ${aiLoading ? 'disabled' : ''}
-            class="min-h-[44px] sm:min-h-0 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold px-4 py-2 rounded-xl shadow transition">
-            ${aiLoading ? '⏳ Analizando semana...' : '✨ Consultar Asesor IA'}
+            class="min-h-[44px] sm:min-h-0 eg-btn-primary disabled:opacity-50 text-xs px-4 py-2 inline-flex items-center gap-1.5 shadow-xs">
+            ${icon('sparkles', 'w-3.5 h-3.5')}
+            <span>${aiLoading ? 'Analizando semana...' : 'Consultar Asesor IA'}</span>
           </button>
           <button type="button" data-stock-action="apply-formula-all"
-            class="min-h-[44px] sm:min-h-0 bg-stone-900 hover:bg-stone-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition">
-            ↻ Recalcular cajas
+            class="min-h-[44px] sm:min-h-0 eg-btn-secondary text-xs px-3.5 py-2 inline-flex items-center gap-1.5">
+            ${icon('refresh', 'w-3.5 h-3.5')}
+            <span>Recalcular cajas</span>
           </button>
         </div>
       </div>
 
       <!-- Calendario 7 días -->
-      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 tabular-nums">
         ${(forecast.dias || []).map(d => {
           const heavy = Number(d.total_dia) >= 120;
           return `
-            <div class="rounded-xl border p-2.5 text-xs ${heavy ? 'bg-amber-50 border-amber-300' : 'bg-stone-50 border-stone-200'}">
+            <div class="rounded-xl border p-3 text-xs transition ${
+              heavy
+                ? 'bg-[var(--eg-accent-soft)] border-[var(--eg-accent)]/40'
+                : 'bg-[var(--eg-surface-muted)] border-[var(--eg-border)]'
+            }">
               <div class="flex items-center justify-between">
-                <span class="font-bold capitalize text-stone-700">${escapeHTML(formatShortDay(d.fecha))}</span>
-                ${heavy ? '<span class="text-[10px] font-black text-amber-800">PICO</span>' : ''}
+                <span class="font-bold capitalize text-[var(--eg-ink-soft)]">${escapeHTML(formatShortDay(d.fecha))}</span>
+                ${heavy ? '<span class="text-[9px] font-bold uppercase tracking-wider text-[var(--eg-accent)]">Pico</span>' : ''}
               </div>
-              <p class="text-lg font-black text-stone-900 mt-0.5">${Number(d.total_dia)} <span class="text-[10px] font-semibold text-stone-500">pax</span></p>
-              <p class="text-[10px] text-stone-500">Res: ${Number(d.pax_reservas)}${Number(d.pax_eventos) > 0 ? ` · Ev: +${Number(d.pax_eventos)}` : ''}</p>
+              <p class="font-display text-xl font-semibold text-[var(--eg-ink)] mt-1">${Number(d.total_dia)} <span class="font-sans text-[10px] font-medium text-[var(--eg-ink-muted)]">pax</span></p>
+              <p class="text-[10px] text-[var(--eg-ink-muted)] mt-0.5">Res ${Number(d.pax_reservas)}${Number(d.pax_eventos) > 0 ? ` · Ev +${Number(d.pax_eventos)}` : ''}</p>
             </div>
           `;
         }).join('')}
       </div>
 
       ${(forecast.grupos_destacados || []).length > 0 ? `
-        <div class="bg-sky-50 border border-sky-200 rounded-xl p-3 text-xs space-y-1">
-          <p class="font-bold text-sky-900">Grupos y menús detectados en Reservas:</p>
+        <div class="eg-card-muted p-3 text-xs space-y-1.5">
+          <p class="eg-label text-[var(--eg-ink-soft)]">Grupos y menús detectados en reservas</p>
           <div class="flex flex-wrap gap-1.5">
             ${forecast.grupos_destacados.map(g => `
-              <span class="bg-white border border-sky-200 px-2 py-0.5 rounded-lg text-[11px]">
+              <span class="bg-[var(--eg-surface)] border border-[var(--eg-border)] px-2.5 py-1 rounded-lg text-[11px] tabular-nums">
                 <strong>${escapeHTML(formatShortDay(g.fecha))}</strong> · ${escapeHTML(g.nombre)} (${Number(g.personas)} pax · ${escapeHTML(g.zona)})
               </span>
             `).join('')}
@@ -84,24 +95,22 @@ export function renderCuadranteView() {
         </div>
       ` : ''}
 
-      <!-- Añadir Evento Extra de la semana (bodas, comuniones, catering) -->
-      <div class="border-t border-stone-200 pt-3 space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <p class="text-xs font-bold text-stone-700">Eventos extra de la semana (bodas, comuniones, grupos fuera de reserva)</p>
-        </div>
+      <!-- Eventos extra -->
+      <div class="border-t border-[var(--eg-border)] pt-3.5 space-y-2.5">
+        <p class="eg-label">Eventos extra de la semana (bodas, comuniones, grupos fuera de reserva)</p>
         <form data-stock-form="add-event" class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
           <div class="sm:col-span-3">
-            <input type="date" name="fecha" value="${getLocalDateString()}" required class="w-full border border-stone-300 rounded-lg px-2.5 py-2 text-xs" />
+            <input type="date" name="fecha" value="${getLocalDateString()}" required class="eg-input w-full px-2.5 py-2 text-xs" />
           </div>
           <div class="sm:col-span-4">
-            <input type="text" name="titulo" required maxlength="80" placeholder="Ej: Comunión Salón Andalucía" class="w-full border border-stone-300 rounded-lg px-2.5 py-2 text-xs" />
+            <input type="text" name="titulo" required maxlength="80" placeholder="Ej: Comunión Salón Andalucía" class="eg-input w-full px-2.5 py-2 text-xs" />
           </div>
           <div class="sm:col-span-2">
-            <input type="number" name="comensales_extra" min="1" max="1000" value="80" inputmode="numeric" required placeholder="Pax" class="w-full border border-stone-300 rounded-lg px-2.5 py-2 text-xs" />
+            <input type="number" name="comensales_extra" min="1" max="1000" value="80" inputmode="numeric" required placeholder="Pax" class="eg-input w-full px-2.5 py-2 text-xs" />
           </div>
           <div class="sm:col-span-3">
-            <button type="submit" class="w-full min-h-[44px] sm:min-h-0 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3 rounded-lg text-xs transition">
-              + Añadir Evento
+            <button type="submit" class="w-full min-h-[44px] sm:min-h-0 eg-btn-secondary py-2 px-3 text-xs">
+              + Añadir evento
             </button>
           </div>
         </form>
@@ -109,7 +118,7 @@ export function renderCuadranteView() {
         ${stockStore.events.length > 0 ? `
           <div class="flex flex-wrap gap-2">
             ${stockStore.events.map(ev => `
-              <div class="flex items-center gap-2 bg-amber-50 border border-amber-300 rounded-lg px-2.5 py-1.5 text-xs">
+              <div class="flex items-center gap-2 bg-[var(--eg-ochre-soft)] border border-[var(--eg-ochre)]/30 rounded-lg px-2.5 py-1.5 text-xs tabular-nums">
                 <span><strong>${escapeHTML(formatShortDay(ev.fecha))}</strong> · ${escapeHTML(ev.titulo)} (<strong>+${Number(ev.comensales_extra)} pax</strong>)</span>
                 <button type="button" data-stock-action="delete-event" data-id="${Number(ev.id)}" class="text-rose-700 hover:text-rose-900 font-black px-1">&times;</button>
               </div>
@@ -118,21 +127,24 @@ export function renderCuadranteView() {
         ` : ''}
       </div>
 
-      <!-- Resultado del Asesor IA -->
+      <!-- Diagnóstico Asesor IA -->
       ${aiAdvice ? `
-        <div class="bg-indigo-50 border border-indigo-300 rounded-xl p-4 space-y-2.5">
+        <div class="bg-[var(--eg-accent-soft)] border border-[var(--eg-accent)]/30 rounded-xl p-4 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <p class="font-bold text-indigo-900 text-sm">🤖 Diagnóstico del Asesor IA</p>
+            <p class="font-display font-semibold text-[var(--eg-ink)] text-base flex items-center gap-1.5">
+              ${icon('sparkles', 'w-4 h-4 text-[var(--eg-accent)]')} Diagnóstico del Asesor IA
+            </p>
             ${Array.isArray(aiAdvice.ajustes) && aiAdvice.ajustes.length > 0 ? `
               <button type="button" data-stock-action="apply-ai-adjustments"
-                class="min-h-[44px] sm:min-h-0 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold px-3.5 py-1.5 rounded-lg shadow transition">
-                ⚡ Aplicar ${aiAdvice.ajustes.length} ajuste(s) al cuadrante
+                class="min-h-[44px] sm:min-h-0 eg-btn-primary text-xs px-3.5 py-1.5 inline-flex items-center gap-1.5">
+                ${icon('zap', 'w-3.5 h-3.5')}
+                <span>Aplicar ${aiAdvice.ajustes.length} ajuste(s)</span>
               </button>
             ` : ''}
           </div>
-          <p class="text-xs text-stone-800 leading-relaxed">${escapeHTML(aiAdvice.resumen || '')}</p>
+          <p class="text-xs text-[var(--eg-ink)] leading-relaxed">${escapeHTML(aiAdvice.resumen || '')}</p>
           ${Array.isArray(aiAdvice.alertas) && aiAdvice.alertas.length > 0 ? `
-            <ul class="text-xs text-stone-700 space-y-1 list-disc pl-4">
+            <ul class="text-xs text-[var(--eg-ink-soft)] space-y-1 list-disc pl-4">
               ${aiAdvice.alertas.map(a => `<li>${escapeHTML(String(a))}</li>`).join('')}
             </ul>
           ` : ''}
@@ -140,45 +152,47 @@ export function renderCuadranteView() {
       ` : ''}
     </div>
 
-    <!-- RESUMEN DE INVERSIÓN ESTIMADA DE ESTA SEMANA -->
-    <div class="bg-stone-900 text-white rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+    <!-- INVERSIÓN ESTIMADA SEMANAL -->
+    <div class="bg-[#1e1916] text-[#f5efe8] rounded-xl p-5 flex flex-wrap items-center justify-between gap-3 border border-[#3a3029]">
       <div>
-        <p class="text-[11px] uppercase tracking-wider text-stone-400 font-bold">Inversión Estimada del Cuadrante Actual</p>
-        <p class="text-xs text-stone-300">Base imponible: ${eur(grandSubtotal)} · IVA incl. según producto</p>
+        <p class="text-[10px] uppercase tracking-[0.18em] text-[#b7aa9e] font-bold">Inversión estimada del cuadrante</p>
+        <p class="text-xs text-[#c5bab0] mt-0.5 tabular-nums">Base imponible: ${eur(grandSubtotal)} · IVA aplicado por producto</p>
       </div>
-      <div class="text-right">
-        <p class="text-2xl font-black text-emerald-400">${eur(grandTotal)}</p>
-        ${Number(forecast.total_pax) > 0 ? `<p class="text-[11px] text-stone-300">Coste bebida estimado: <strong>${eur(grandTotal / forecast.total_pax)} / comensal</strong></p>` : ''}
+      <div class="text-right tabular-nums">
+        <p class="font-display text-3xl font-semibold text-[#f5efe8]">${eur(grandTotal)}</p>
+        ${Number(forecast.total_pax) > 0 ? `<p class="text-[11px] text-[#d9a89e]">Coste bebida estimado: <strong>${eur(grandTotal / forecast.total_pax)} / comensal</strong></p>` : ''}
       </div>
     </div>
 
-    <!-- BLOQUE 2: CUADRANTE POR PROVEEDOR (CON PRECIOS, MÍNIMOS, MINI-FACTURA Y WHATSAPP) -->
+    <!-- BLOQUE 2: CUADRANTE POR PROVEEDOR -->
     <div class="space-y-4">
       ${provSummaries.map(({ prov, calc }) => {
         const minEur = Number(prov.pedido_minimo_eur || 0);
         const belowMin = calc.total > 0 && minEur > 0 && calc.total < minEur;
 
         return `
-          <div class="bg-white rounded-xl border border-stone-200 shadow-sm overflow-hidden">
-            <div class="p-4 bg-stone-50 border-b border-stone-200 flex flex-wrap items-center justify-between gap-3">
+          <div class="eg-card overflow-hidden">
+            <div class="p-4 bg-[var(--eg-surface-muted)] border-b border-[var(--eg-border)] flex flex-wrap items-center justify-between gap-3">
               <div>
                 <div class="flex items-center gap-2 flex-wrap">
-                  <h4 class="font-bold text-stone-900 text-base">${escapeHTML(prov.nombre)}</h4>
-                  <span class="text-[11px] font-semibold bg-white border border-stone-300 text-stone-700 px-2 py-0.5 rounded-full">🚚 ${escapeHTML(prov.dias_reparto || 'A convenir')}</span>
-                  ${minEur > 0 ? `<span class="text-[11px] font-semibold ${belowMin ? 'bg-amber-200 text-amber-900' : 'bg-stone-200 text-stone-700'} px-2 py-0.5 rounded-full">Mín: ${eur(minEur)}</span>` : ''}
+                  <h4 class="font-display font-semibold text-[var(--eg-ink)] text-lg">${escapeHTML(prov.nombre)}</h4>
+                  <span class="inline-flex items-center gap-1 text-[11px] font-semibold bg-[var(--eg-surface)] border border-[var(--eg-border)] text-[var(--eg-ink-soft)] px-2.5 py-0.5 rounded-full">
+                    ${icon('truck', 'w-3 h-3 text-[var(--eg-accent)]')} ${escapeHTML(prov.dias_reparto || 'A convenir')}
+                  </span>
+                  ${minEur > 0 ? `<span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full tabular-nums ${belowMin ? 'bg-[var(--eg-ochre-soft)] text-[var(--eg-ochre)]' : 'bg-[var(--eg-surface)] border border-[var(--eg-border)] text-[var(--eg-ink-muted)]'}">Mín. ${eur(minEur)}</span>` : ''}
                 </div>
-                ${prov.notas ? `<p class="text-[11px] text-stone-500 mt-0.5">${escapeHTML(prov.notas)}</p>` : ''}
+                ${prov.notas ? `<p class="text-[11px] text-[var(--eg-ink-muted)] mt-0.5">${escapeHTML(prov.notas)}</p>` : ''}
               </div>
-              <div class="text-right">
-                <p class="text-lg font-black text-stone-900">${eur(calc.total)}</p>
-                <p class="text-[11px] text-stone-500">${calc.totalBoxes} cajas/uds · Base ${eur(calc.subtotal)}</p>
+              <div class="text-right tabular-nums">
+                <p class="font-display text-xl font-semibold text-[var(--eg-ink)]">${eur(calc.total)}</p>
+                <p class="text-[11px] text-[var(--eg-ink-muted)]">${calc.totalBoxes} cajas/uds · Base ${eur(calc.subtotal)}</p>
               </div>
             </div>
 
             ${calc.prods.length === 0 ? `
-              <p class="p-4 text-xs text-stone-400">Sin bebidas asignadas a este proveedor. Asígnalas en Proveedores y Precios.</p>
+              <p class="p-4 text-xs text-[var(--eg-ink-muted)]">Sin bebidas asignadas a este proveedor. Asígnalas en Proveedores y Precios.</p>
             ` : `
-              <div class="divide-y divide-stone-100">
+              <div class="divide-y divide-[var(--eg-border)]">
                 ${calc.prods.map(p => {
                   const cam = stockStore.getCameraTotal(p.id);
                   const pat = stockStore.getPatioTotal(p.id);
@@ -189,42 +203,44 @@ export function renderCuadranteView() {
                   const shortWarn = qty < sug;
 
                   return `
-                    <div class="p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <div class="p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
                       <div class="min-w-[190px] flex-1">
-                        <p class="font-bold text-stone-900 text-sm">${escapeHTML(p.nombre)}</p>
-                        <p class="text-[11px] text-stone-500">
-                          Cám: <strong>${cam}</strong> · Patio: <strong>${pat}</strong> · Mín: ${Number(p.stock_minimo_camara)} ·
-                          <span class="${shortWarn ? 'text-rose-600 font-bold' : 'text-indigo-700 font-semibold'}">Sugerido: ${sug}</span> ·
+                        <p class="font-semibold text-[var(--eg-ink)] text-sm">${escapeHTML(p.nombre)}</p>
+                        <p class="text-[11px] text-[var(--eg-ink-muted)] mt-0.5 tabular-nums">
+                          Cámara <strong class="text-[var(--eg-ink-soft)]">${cam}</strong> · Patio <strong class="text-[var(--eg-ink-soft)]">${pat}</strong> · Mín ${Number(p.stock_minimo_camara)} ·
+                          <span class="${shortWarn ? 'text-[var(--eg-accent)] font-bold' : 'text-[var(--eg-olive)] font-semibold'}">Sugerido ${sug}</span> ·
                           <span>${eur(cost.precio_caja)}/${escapeHTML(p.unidad)}</span>
                         </p>
                       </div>
-                      <div class="flex items-center gap-2">
+                      <div class="flex items-center gap-2 tabular-nums">
                         <button type="button" data-stock-action="draft-step" data-id="${Number(p.id)}" data-delta="-1"
-                          class="w-11 h-11 sm:w-9 sm:h-9 rounded-lg bg-stone-100 hover:bg-stone-200 border border-stone-300 font-black text-base text-stone-800">-</button>
+                          class="eg-icon-btn w-11 h-11 sm:w-9 sm:h-9 font-bold text-base">−</button>
                         <input type="number" min="0" max="999" inputmode="numeric" value="${Number(qty)}"
                           data-stock-input="draft-qty" data-id="${Number(p.id)}"
-                          class="w-16 h-11 sm:h-9 text-center font-black border border-stone-300 rounded-lg text-sm" />
+                          class="eg-input w-16 h-11 sm:h-9 text-center font-bold text-sm" />
                         <button type="button" data-stock-action="draft-step" data-id="${Number(p.id)}" data-delta="1"
-                          class="w-11 h-11 sm:w-9 sm:h-9 rounded-lg bg-stone-100 hover:bg-stone-200 border border-stone-300 font-black text-base text-stone-800">+</button>
-                        <span class="w-20 text-right font-bold text-stone-800">${eur(lineEur)}</span>
+                          class="eg-icon-btn w-11 h-11 sm:w-9 sm:h-9 font-bold text-base">+</button>
+                        <span class="w-20 text-right font-mono font-semibold text-[var(--eg-ink)]">${eur(lineEur)}</span>
                       </div>
                     </div>
                   `;
                 }).join('')}
               </div>
 
-              <div class="p-3 bg-stone-50 border-t border-stone-200 flex flex-wrap items-center justify-between gap-2">
-                <div class="text-[11px] ${belowMin ? 'text-amber-800 font-bold' : 'text-stone-500'}">
-                  ${belowMin ? `⚠️ Falta ${eur(minEur - calc.total)} para el pedido mínimo de ${escapeHTML(prov.nombre)}` : 'Listo para generar pedido valorado o enviar por WhatsApp'}
+              <div class="p-3.5 bg-[var(--eg-surface-muted)] border-t border-[var(--eg-border)] flex flex-wrap items-center justify-between gap-2">
+                <div class="text-[11px] flex items-center gap-1.5 ${belowMin ? 'text-[var(--eg-ochre)] font-semibold' : 'text-[var(--eg-ink-muted)]'}">
+                  ${belowMin ? `${icon('alert', 'w-3.5 h-3.5')} Faltan ${eur(minEur - calc.total)} para el pedido mínimo` : 'Listo para valorar o enviar por WhatsApp'}
                 </div>
                 <div class="flex flex-wrap gap-2">
                   <button type="button" data-stock-action="open-invoice-draft" data-id="${Number(prov.id)}" ${calc.lines.length === 0 ? 'disabled' : ''}
-                    class="min-h-[44px] sm:min-h-0 bg-white hover:bg-stone-200 disabled:opacity-40 text-stone-800 border border-stone-300 text-xs font-bold px-3 py-2 rounded-lg transition">
-                    🧾 Mini-Factura
+                    class="min-h-[44px] sm:min-h-0 eg-btn-secondary disabled:opacity-40 text-xs px-3 py-2 inline-flex items-center gap-1.5">
+                    ${icon('receipt', 'w-3.5 h-3.5')}
+                    <span>Mini-Factura</span>
                   </button>
                   <button type="button" data-stock-action="send-provider-order" data-id="${Number(prov.id)}" ${calc.lines.length === 0 ? 'disabled' : ''}
-                    class="min-h-[44px] sm:min-h-0 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-40 text-white text-xs font-bold px-3.5 py-2 rounded-lg shadow transition">
-                    📲 Pedir por WhatsApp
+                    class="min-h-[44px] sm:min-h-0 bg-[var(--eg-olive)] hover:opacity-90 disabled:opacity-40 text-white text-xs font-semibold px-3.5 py-2 rounded-lg inline-flex items-center gap-1.5 transition">
+                    ${icon('send', 'w-3.5 h-3.5')}
+                    <span>Pedir por WhatsApp</span>
                   </button>
                 </div>
               </div>
@@ -234,40 +250,40 @@ export function renderCuadranteView() {
       }).join('')}
     </div>
 
-    <!-- BLOQUE 3: PEDIDOS EN CURSO Y RECEPCIÓN PARCIAL / TOTAL DE CAMIONES -->
+    <!-- BLOQUE 3: PEDIDOS EN CURSO -->
     <div class="space-y-3 pt-2">
-      <h4 class="font-bold text-stone-700 text-xs uppercase tracking-wider px-1">Camiones Pendientes de Recibir (${pendingOrders.length})</h4>
+      <h4 class="eg-label px-1">Camiones pendientes de recibir (${pendingOrders.length})</h4>
       ${pendingOrders.length === 0 ? `
-        <div class="bg-white rounded-xl border border-stone-200 p-5 text-center text-stone-400 text-xs">
+        <div class="eg-card p-6 text-center text-[var(--eg-ink-muted)] text-xs">
           No tienes pedidos pendientes de descarga.
         </div>
       ` : pendingOrders.map(o => {
         const isReceiving = stockStore.expandedReceiveOrderId === o.id;
         const badgeCls = o.estado === 'Parcial'
-          ? 'bg-amber-200 text-amber-900'
+          ? 'bg-[var(--eg-ochre-soft)] text-[var(--eg-ochre)]'
           : o.estado === 'Pedido'
-          ? 'bg-sky-100 text-sky-900'
-          : 'bg-stone-200 text-stone-800';
+          ? 'bg-[var(--eg-olive-soft)] text-[var(--eg-olive)]'
+          : 'bg-[var(--eg-surface-muted)] text-[var(--eg-ink-soft)]';
 
         return `
-          <div class="bg-white rounded-xl border border-stone-200 p-4 shadow-sm space-y-3">
+          <div class="eg-card p-4 space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div class="flex items-center gap-2">
-                  <span class="font-bold text-sm text-stone-900">#${Number(o.id)} · ${escapeHTML(o.proveedor)}</span>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-display font-semibold text-base text-[var(--eg-ink)]">#${Number(o.id)} · ${escapeHTML(o.proveedor)}</span>
                   <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${badgeCls}">${escapeHTML(o.estado)}</span>
-                  <span class="font-mono text-xs font-bold text-emerald-700">${eur(o.total_eur)}</span>
+                  <span class="font-mono text-xs font-bold text-[var(--eg-olive)] tabular-nums">${eur(o.total_eur)}</span>
                 </div>
-                <p class="text-[11px] text-stone-500">Pedido: ${escapeHTML(o.fecha_pedido || '')}</p>
+                <p class="text-[11px] text-[var(--eg-ink-muted)] tabular-nums">Pedido: ${escapeHTML(o.fecha_pedido || '')}</p>
               </div>
               <div class="flex flex-wrap gap-1.5">
                 <button type="button" data-stock-action="open-invoice-saved" data-id="${Number(o.id)}"
-                  class="min-h-[44px] sm:min-h-0 bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-300 text-xs font-bold px-3 py-1.5 rounded-lg">
-                  🧾 Factura
+                  class="min-h-[44px] sm:min-h-0 eg-btn-secondary text-xs px-3 py-1.5 inline-flex items-center gap-1.5">
+                  ${icon('receipt', 'w-3.5 h-3.5')} Factura
                 </button>
                 <button type="button" data-stock-action="toggle-receive" data-id="${Number(o.id)}"
-                  class="min-h-[44px] sm:min-h-0 bg-stone-900 hover:bg-stone-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg">
-                  ✅ ${isReceiving ? 'Cerrar' : 'Recibir Camión'}
+                  class="min-h-[44px] sm:min-h-0 eg-btn-primary text-xs px-3 py-1.5 inline-flex items-center gap-1.5">
+                  ${icon('check', 'w-3.5 h-3.5')} ${isReceiving ? 'Cerrar' : 'Recibir camión'}
                 </button>
                 <button type="button" data-stock-action="cancel-order" data-id="${Number(o.id)}"
                   class="min-h-[44px] sm:min-h-0 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold px-2.5 py-1.5 rounded-lg">
@@ -277,26 +293,26 @@ export function renderCuadranteView() {
             </div>
 
             ${!isReceiving ? `
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 bg-stone-50 p-3 rounded-lg border border-stone-200 text-xs">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 eg-card-muted p-3 text-xs tabular-nums">
                 ${(o.lineas || []).map(l => {
                   const ped = Number(l.cantidad_pedida || 0);
                   const rec = Number(l.cantidad_recibida || 0);
                   const rem = Math.max(0, ped - rec);
                   return `
                     <div class="flex justify-between gap-2">
-                      <span>• ${escapeHTML(String(l.nombre || ''))}</span>
-                      <strong>${rec > 0 ? `${rec}/${ped} (faltan ${rem})` : `${ped} ${escapeHTML(String(l.unidad || 'cajas'))}`}</strong>
+                      <span class="text-[var(--eg-ink-soft)]">• ${escapeHTML(String(l.nombre || ''))}</span>
+                      <strong class="text-[var(--eg-ink)]">${rec > 0 ? `${rec}/${ped} (faltan ${rem})` : `${ped} ${escapeHTML(String(l.unidad || 'cajas'))}`}</strong>
                     </div>
                   `;
                 }).join('')}
               </div>
             ` : `
-              <form data-stock-form="receive-order" data-order-id="${Number(o.id)}" class="bg-emerald-50/70 border border-emerald-300 rounded-xl p-3.5 space-y-3">
+              <form data-stock-form="receive-order" data-order-id="${Number(o.id)}" class="bg-[var(--eg-olive-soft)] border border-[var(--eg-olive)]/30 rounded-xl p-3.5 space-y-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
-                  <p class="text-xs font-bold text-emerald-950">Indica lo descargado hoy (si falta algo, el pedido quedará en estado Parcial):</p>
+                  <p class="text-xs font-semibold text-[var(--eg-ink)]">Indica lo descargado hoy (si falta algo, el pedido quedará en estado Parcial):</p>
                   <div class="flex items-center gap-1.5 text-xs">
-                    <span class="font-semibold">Descargar en:</span>
-                    <select name="ubicacion_id" class="border border-stone-300 rounded-lg px-2 py-1.5 text-xs bg-white">
+                    <span class="font-semibold text-[var(--eg-ink-soft)]">Descargar en:</span>
+                    <select name="ubicacion_id" class="eg-input px-2 py-1.5 text-xs">
                       ${storageLocs.map(loc => `<option value="${Number(loc.id)}">${escapeHTML(loc.nombre)}</option>`).join('')}
                     </select>
                   </div>
@@ -307,26 +323,26 @@ export function renderCuadranteView() {
                     const rec = Number(l.cantidad_recibida || 0);
                     const pendingQty = Math.max(0, ped - rec);
                     return `
-                      <div data-receive-row data-product-id="${Number(l.producto_id)}" class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-white p-2.5 rounded-lg border border-emerald-200 text-xs">
-                        <div class="sm:col-span-5 font-semibold text-stone-900">
+                      <div data-receive-row data-product-id="${Number(l.producto_id)}" class="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-[var(--eg-surface)] p-2.5 rounded-lg border border-[var(--eg-border)] text-xs">
+                        <div class="sm:col-span-5 font-semibold text-[var(--eg-ink)]">
                           ${escapeHTML(String(l.nombre || ''))}
-                          <span class="text-stone-400">(pendiente: ${pendingQty})</span>
+                          <span class="text-[var(--eg-ink-muted)] font-normal">(pendiente: ${pendingQty})</span>
                         </div>
                         <div class="sm:col-span-3 flex items-center gap-1.5">
-                          <label class="text-[11px] text-stone-500">Entran:</label>
-                          <input type="number" name="qty_rec" min="0" max="9999" inputmode="numeric" value="${pendingQty}" class="w-20 border border-stone-300 rounded-lg px-2 py-1.5 font-bold" />
+                          <label class="text-[11px] text-[var(--eg-ink-muted)]">Entran:</label>
+                          <input type="number" name="qty_rec" min="0" max="9999" inputmode="numeric" value="${pendingQty}" class="eg-input w-20 px-2 py-1.5 font-bold" />
                         </div>
                         <div class="sm:col-span-4 flex items-center gap-1.5">
-                          <label class="text-[11px] text-stone-500">Cad.:</label>
-                          <input type="date" name="cad_rec" value="${getLocalDateString(180)}" class="flex-1 border border-stone-300 rounded-lg px-2 py-1.5" />
+                          <label class="text-[11px] text-[var(--eg-ink-muted)]">Cad.:</label>
+                          <input type="date" name="cad_rec" value="${getLocalDateString(180)}" class="eg-input flex-1 px-2 py-1.5" />
                         </div>
                       </div>
                     `;
                   }).join('')}
                 </div>
                 <div class="flex justify-end">
-                  <button type="submit" class="min-h-[44px] sm:min-h-0 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs px-4 py-2 rounded-lg shadow transition">
-                    Confirmar Entrada Atómica
+                  <button type="submit" class="min-h-[44px] sm:min-h-0 bg-[var(--eg-olive)] hover:opacity-90 text-white font-semibold text-xs px-4 py-2 rounded-lg transition">
+                    Confirmar entrada atómica
                   </button>
                 </div>
               </form>

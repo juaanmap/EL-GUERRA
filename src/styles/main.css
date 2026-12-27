@@ -1,33 +1,346 @@
 @import "tailwindcss";
 
-/* ==================== VARIABLES DE MARCA (EL GUERRA) ==================== */
+/* ==================== PALETA DE MARCA REAL (EL GUERRA · GRANADA) ==================== */
 @theme {
-  --color-brand-50: #fef2f2;
-  --color-brand-100: #fee2e2;
-  --color-brand-200: #fecaca;
-  --color-brand-300: #fca5a5;
-  --color-brand-400: #f87171;
-  --color-brand-500: #b91c1c;
-  --color-brand-600: #991b1b;
-  --color-brand-700: #7f1d1d;
-  --color-brand-800: #691818;
-  --color-brand-900: #450a0a;
+  --color-brand-50: #fbf3f1;
+  --color-brand-100: #f5e2de;
+  --color-brand-200: #eac3ba;
+  --color-brand-300: #da9a8c;
+  --color-brand-400: #c36d5b;
+  --color-brand-500: #a44b3f;
+  --color-brand-600: #8c3b30;
+  --color-brand-700: #732f26;
+  --color-brand-800: #59231c;
+  --color-brand-900: #3d1712;
+
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
-/* ==================== UX MÓVIL (APP PWA) ==================== */
+@custom-variant dark (&:where(.dark-mode, .dark-mode *));
+
+/* ==================== TOKENS SEMÁNTICOS (BISTRÓ GRANADA · DÍA) ==================== */
+:root {
+  --eg-canvas: #fbf8f3;
+  --eg-sidebar: #f4eee4;
+  --eg-surface: #ffffff;
+  --eg-surface-muted: #f7f3eb;
+  --eg-surface-hover: #efe8dc;
+  --eg-border: #e5dccd;
+  --eg-border-strong: #d4c7b3;
+  --eg-ink: #1f1a17;
+  --eg-ink-soft: #5c524a;
+  --eg-ink-muted: #8a7e73;
+  --eg-accent: #a44b3f;
+  --eg-accent-hover: #8c3b30;
+  --eg-accent-soft: #f5e2de;
+  --eg-olive: #2f6b4f;
+  --eg-olive-soft: #e8f3ed;
+  --eg-ochre: #b2671d;
+  --eg-ochre-soft: #fdf3e6;
+}
+
+/* ==================== TOKENS SEMÁNTICOS (TURNO NOCHE) ==================== */
+html.dark-mode,
+body.dark-mode {
+  --eg-canvas: #14110f;
+  --eg-sidebar: #1a1613;
+  --eg-surface: #1f1b18;
+  --eg-surface-muted: #27221e;
+  --eg-surface-hover: #302a25;
+  --eg-border: #332c26;
+  --eg-border-strong: #473e36;
+  --eg-ink: #f5efe8;
+  --eg-ink-soft: #c5bab0;
+  --eg-ink-muted: #8e8277;
+  --eg-accent: #c96a5b;
+  --eg-accent-hover: #db7e6f;
+  --eg-accent-soft: rgba(201, 106, 91, 0.16);
+  --eg-olive: #4ea37a;
+  --eg-olive-soft: rgba(78, 163, 122, 0.14);
+  --eg-ochre: #e09a4e;
+  --eg-ochre-soft: rgba(224, 154, 78, 0.14);
+}
+
+/* ==================== BASE Y TIPOGRAFÍA EDITORIAL ==================== */
+html,
+body {
+  background-color: var(--eg-canvas);
+  color: var(--eg-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  font-variation-settings: "opsz" 32;
+  letter-spacing: -0.015em;
+}
+
+table,
+input[type="number"],
+input[type="time"],
+input[type="date"],
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==================== COMPONENTES EDITORIALES REUTILIZABLES ==================== */
+.eg-sidebar {
+  background-color: var(--eg-sidebar);
+  border-right: 1px solid var(--eg-border);
+}
+
+.eg-topbar {
+  background-color: color-mix(in srgb, var(--eg-canvas) 88%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--eg-border);
+}
+
+.eg-card {
+  background-color: var(--eg-surface);
+  border: 1px solid var(--eg-border);
+  border-radius: 0.875rem;
+}
+
+.eg-card-muted {
+  background-color: var(--eg-surface-muted);
+  border: 1px solid var(--eg-border);
+  border-radius: 0.75rem;
+}
+
+.eg-label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--eg-ink-muted);
+}
+
+.eg-input {
+  background-color: var(--eg-surface);
+  color: var(--eg-ink);
+  border: 1px solid var(--eg-border-strong);
+  border-radius: 0.625rem;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+.eg-input:focus {
+  outline: none;
+  border-color: var(--eg-accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--eg-accent) 18%, transparent);
+}
+
+.eg-btn-primary {
+  background-color: var(--eg-accent);
+  color: #ffffff;
+  font-weight: 600;
+  border-radius: 0.625rem;
+  transition: background-color 150ms ease, transform 100ms ease;
+}
+
+.eg-btn-primary:hover {
+  background-color: var(--eg-accent-hover);
+}
+
+.eg-btn-primary:active {
+  transform: scale(0.985);
+}
+
+.eg-btn-secondary {
+  background-color: var(--eg-surface);
+  color: var(--eg-ink);
+  border: 1px solid var(--eg-border-strong);
+  font-weight: 600;
+  border-radius: 0.625rem;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.eg-btn-secondary:hover {
+  background-color: var(--eg-surface-hover);
+}
+
+.eg-icon-btn {
+  background-color: var(--eg-surface);
+  color: var(--eg-ink-soft);
+  border: 1px solid var(--eg-border);
+  border-radius: 0.625rem;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.eg-icon-btn:hover {
+  background-color: var(--eg-surface-hover);
+  color: var(--eg-ink);
+  border-color: var(--eg-border-strong);
+}
+
+/* ==================== NAVEGACIÓN SIDEBAR (DESKTOP) ==================== */
+.eg-nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.625rem 0.875rem;
+  border-radius: 0.625rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--eg-ink-soft);
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.eg-nav-item:hover {
+  background-color: var(--eg-surface-hover);
+  color: var(--eg-ink);
+}
+
+.eg-nav-item.is-active {
+  background-color: var(--eg-accent-soft);
+  color: var(--eg-accent);
+  font-weight: 700;
+}
+
+.eg-nav-item.is-active::before {
+  content: "";
+  position: absolute;
+  left: -12px;
+  top: 22%;
+  bottom: 22%;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background-color: var(--eg-accent);
+}
+
+/* ==================== BARRA INFERIOR APP MÓVIL ==================== */
+.eg-mobile-nav {
+  background-color: color-mix(in srgb, var(--eg-surface) 92%, transparent);
+  backdrop-filter: blur(14px);
+  border-top: 1px solid var(--eg-border);
+  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+}
+
+.eg-mobile-item {
+  color: var(--eg-ink-muted);
+  transition: color 150ms ease;
+}
+
+.eg-mobile-item.is-active {
+  color: var(--eg-accent);
+  font-weight: 700;
+}
+
+/* ==================== UX MÓVIL (EVITAR ZOOM iOS EN INPUTS) ==================== */
 @media (max-width: 767px) {
   #view-stock input,
   #view-stock select,
-  #view-stock textarea {
+  #view-stock textarea,
+  #view-servicio input,
+  #view-servicio select {
     font-size: 16px !important;
   }
 }
 
-.safe-bottom-nav {
-  padding-bottom: max(0.35rem, env(safe-area-inset-bottom));
+/* ==================== COMPATIBILIDAD MODO OSCURO PARA VISTAS DINÁMICAS ==================== */
+html.dark-mode body {
+  background-color: var(--eg-canvas) !important;
+  color: var(--eg-ink) !important;
 }
 
-/* ==================== REGLAS DE IMPRESIÓN A4 ==================== */
+.dark-mode .bg-white {
+  background-color: var(--eg-surface) !important;
+  color: var(--eg-ink) !important;
+  border-color: var(--eg-border) !important;
+}
+
+.dark-mode .bg-stone-50,
+.dark-mode .bg-stone-100 {
+  background-color: var(--eg-surface-muted) !important;
+  color: var(--eg-ink) !important;
+  border-color: var(--eg-border) !important;
+}
+
+.dark-mode input,
+.dark-mode select,
+.dark-mode textarea {
+  background-color: #14110f !important;
+  color: var(--eg-ink) !important;
+  border-color: var(--eg-border-strong) !important;
+}
+
+.dark-mode .text-stone-900,
+.dark-mode .text-stone-800,
+.dark-mode .text-stone-700 { color: var(--eg-ink) !important; }
+
+.dark-mode .text-stone-600,
+.dark-mode .text-stone-500,
+.dark-mode .text-stone-400 { color: var(--eg-ink-muted) !important; }
+
+.dark-mode .divide-stone-100 > :not([hidden]) ~ :not([hidden]),
+.dark-mode .border-stone-200,
+.dark-mode .border-stone-300 { border-color: var(--eg-border) !important; }
+
+.dark-mode .bg-amber-50,
+.dark-mode .bg-amber-50\/70,
+.dark-mode .bg-amber-50\/80,
+.dark-mode .bg-amber-50\/60,
+.dark-mode .bg-amber-50\/40 {
+  background-color: #2c2013 !important;
+  color: #f5d09c !important;
+  border-color: #6b461c !important;
+}
+
+.dark-mode .bg-emerald-50,
+.dark-mode .bg-emerald-50\/70,
+.dark-mode .bg-emerald-50\/40 {
+  background-color: #132920 !important;
+  color: #a9e5c6 !important;
+  border-color: #1f5c41 !important;
+}
+
+.dark-mode .bg-sky-50 {
+  background-color: #122431 !important;
+  color: #bae6fd !important;
+  border-color: #1e4d6b !important;
+}
+
+.dark-mode .bg-indigo-50,
+.dark-mode .bg-indigo-100 {
+  background-color: #211d38 !important;
+  color: #d1ceff !important;
+  border-color: #463f78 !important;
+}
+
+.dark-mode .bg-rose-50,
+.dark-mode .bg-rose-50\/70,
+.dark-mode .bg-rose-50\/40,
+.dark-mode .bg-rose-50\/30,
+.dark-mode .bg-rose-100 {
+  background-color: #2e1719 !important;
+  color: #fecdd3 !important;
+  border-color: #6e272e !important;
+}
+
+.dark-mode .text-amber-950,
+.dark-mode .text-amber-900,
+.dark-mode .text-amber-800 { color: #f5c176 !important; }
+
+.dark-mode .text-indigo-900,
+.dark-mode .text-indigo-800,
+.dark-mode .text-indigo-700 { color: #c4bfff !important; }
+
+.dark-mode .text-emerald-950,
+.dark-mode .text-emerald-900,
+.dark-mode .text-sky-900,
+.dark-mode .text-rose-800,
+.dark-mode .text-rose-700 { color: var(--eg-ink) !important; }
+
+/* Ajuste del logo en modo noche para mantener contraste cálido */
+.dark-mode .eg-logo-mark {
+  filter: brightness(1.18) contrast(1.06);
+}
+
+/* ==================== REGLAS DE IMPRESIÓN A4 (INTACTAS) ==================== */
 @page {
   size: A4 portrait;
   margin: 10mm;
@@ -35,6 +348,7 @@
 
 @media print {
   .no-print { display: none !important; }
+  #app-shell-main { padding-left: 0 !important; }
   #print-sheet { display: block !important; }
   body { background: #ffffff !important; color: #000000 !important; }
   .print-logo { filter: grayscale(100%) contrast(135%); }
@@ -49,101 +363,3 @@
     font-size: 10px;
   }
 }
-
-/* ==================== MODO OSCURO (TURNO NOCHE) ==================== */
-@custom-variant dark (&:where(.dark-mode, .dark-mode *));
-
-html.dark-mode,
-body.dark-mode,
-html.dark-mode body {
-  background-color: #0c0a09 !important;
-  color: #f5f5f4 !important;
-}
-
-.dark-mode header,
-.dark-mode .bg-white {
-  background-color: #1c1917 !important;
-  color: #f5f5f4 !important;
-  border-color: #292524 !important;
-}
-
-.dark-mode .bg-stone-50,
-.dark-mode .bg-stone-100 {
-  background-color: #292524 !important;
-  color: #e7e5e4 !important;
-  border-color: #44403c !important;
-}
-
-.dark-mode input,
-.dark-mode select,
-.dark-mode textarea {
-  background-color: #0c0a09 !important;
-  color: #f5f5f4 !important;
-  border-color: #44403c !important;
-}
-
-.dark-mode .text-stone-900,
-.dark-mode .text-stone-800,
-.dark-mode .text-stone-700 { color: #f5f5f4 !important; }
-
-.dark-mode .text-stone-600,
-.dark-mode .text-stone-500 { color: #a8a29e !important; }
-
-.dark-mode .divide-stone-100 > :not([hidden]) ~ :not([hidden]),
-.dark-mode .border-stone-200,
-.dark-mode .border-stone-300 { border-color: #292524 !important; }
-
-.dark-mode .bg-amber-50,
-.dark-mode .bg-amber-50\/70,
-.dark-mode .bg-amber-50\/80,
-.dark-mode .bg-amber-50\/60,
-.dark-mode .bg-amber-50\/40 {
-  background-color: #2c2112 !important;
-  color: #fde68a !important;
-  border-color: #78350f !important;
-}
-
-.dark-mode .bg-emerald-50,
-.dark-mode .bg-emerald-50\/70,
-.dark-mode .bg-emerald-50\/40 {
-  background-color: #0d281f !important;
-  color: #a7f3d0 !important;
-  border-color: #065f46 !important;
-}
-
-.dark-mode .bg-sky-50 {
-  background-color: #0e2433 !important;
-  color: #bae6fd !important;
-  border-color: #075985 !important;
-}
-
-.dark-mode .bg-indigo-50,
-.dark-mode .bg-indigo-100 {
-  background-color: #1e1b4b !important;
-  color: #c7d2fe !important;
-  border-color: #4338ca !important;
-}
-
-.dark-mode .bg-rose-50,
-.dark-mode .bg-rose-50\/70,
-.dark-mode .bg-rose-50\/40,
-.dark-mode .bg-rose-50\/30,
-.dark-mode .bg-rose-100 {
-  background-color: #2f1419 !important;
-  color: #fecdd3 !important;
-  border-color: #881337 !important;
-}
-
-.dark-mode .text-amber-950,
-.dark-mode .text-amber-900,
-.dark-mode .text-amber-800 { color: #fcd34d !important; }
-
-.dark-mode .text-indigo-900,
-.dark-mode .text-indigo-800,
-.dark-mode .text-indigo-700 { color: #a5b4fc !important; }
-
-.dark-mode .text-emerald-950,
-.dark-mode .text-emerald-900,
-.dark-mode .text-sky-900,
-.dark-mode .text-rose-800,
-.dark-mode .text-rose-700 { color: #f5f5f4 !important; }

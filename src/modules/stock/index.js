@@ -1,4 +1,4 @@
-// src/modules/stock/index.js — Orquestador del Módulo Stock de Bebidas (Skeletons + Optimismo + Idempotencia)
+// src/modules/stock/index.js — Orquestador del Módulo Stock & Bodega (Bistró Granada + Optimismo + Idempotencia)
 import { stockStore } from '../../stores/StockStore.js';
 import {
   generateIdempotencyKey,
@@ -28,6 +28,7 @@ import { renderFrigosView } from './viewFrigos.js';
 import { renderFinanzasView } from './viewFinanzas.js';
 import { showToast, escapeHTML } from '../../utils/dom.js';
 import { getLocalDateString } from '../../utils/date.js';
+import { icon } from '../../utils/icons.js';
 
 let isBusy = false;
 let lastRenderedTab = null;
@@ -42,25 +43,25 @@ export function initStock() {
 
 function renderSkeletons(kpiWrap, tabsWrap, contentWrap) {
   kpiWrap.innerHTML = Array.from({ length: 4 }).map(() => `
-    <div class="bg-white rounded-xl border border-stone-200 p-3.5 shadow-sm min-h-[86px] animate-pulse space-y-2">
-      <div class="h-3 w-24 bg-stone-200 rounded"></div>
-      <div class="h-6 w-16 bg-stone-200 rounded"></div>
-      <div class="h-2.5 w-28 bg-stone-100 rounded"></div>
+    <div class="eg-card p-4 min-h-[92px] animate-pulse space-y-2.5">
+      <div class="h-3 w-24 bg-[var(--eg-surface-hover)] rounded"></div>
+      <div class="h-7 w-20 bg-[var(--eg-surface-hover)] rounded"></div>
+      <div class="h-2.5 w-28 bg-[var(--eg-surface-muted)] rounded"></div>
     </div>
   `).join('');
 
   tabsWrap.innerHTML = Array.from({ length: 3 }).map(() => `
-    <div class="h-9 w-36 bg-stone-200 rounded-xl animate-pulse"></div>
+    <div class="h-9 w-36 bg-[var(--eg-surface-hover)] rounded-xl animate-pulse"></div>
   `).join('');
 
   contentWrap.innerHTML = `
-    <div class="bg-white rounded-xl border border-stone-200 p-4 shadow-sm min-h-[340px] animate-pulse space-y-4">
-      <div class="h-4 w-56 bg-stone-200 rounded"></div>
+    <div class="eg-card p-5 min-h-[340px] animate-pulse space-y-4">
+      <div class="h-4 w-56 bg-[var(--eg-surface-hover)] rounded"></div>
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-        ${Array.from({ length: 8 }).map(() => '<div class="h-14 bg-stone-100 rounded-xl border border-stone-200"></div>').join('')}
+        ${Array.from({ length: 8 }).map(() => '<div class="h-14 bg-[var(--eg-surface-muted)] rounded-xl border border-[var(--eg-border)]"></div>').join('')}
       </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
-        ${Array.from({ length: 4 }).map(() => '<div class="h-28 bg-stone-100 rounded-xl border border-stone-200"></div>').join('')}
+        ${Array.from({ length: 4 }).map(() => '<div class="h-28 bg-[var(--eg-surface-muted)] rounded-xl border border-[var(--eg-border)]"></div>').join('')}
       </div>
     </div>
   `;
@@ -100,59 +101,62 @@ function renderStockModule(forceFull = false) {
   const pendingOrders = stockStore.getPendingOrdersCount();
   const weeklyPax = stockStore.getWeeklyPax();
 
-  // KPIs con min-h fija anti-CLS y cero datos de dinero para rol sala
+  // KPIs editoriales con min-h anti-CLS y separación estricta por rol
   kpiWrap.innerHTML = `
-    <div class="bg-white rounded-xl border border-stone-200 p-3.5 shadow-sm min-h-[86px]">
-      <p class="text-[11px] font-bold uppercase text-stone-400">❄️ Cámara / ☀️ Patio</p>
-      <p class="text-xl font-black text-stone-900 mt-0.5">${totalCam} <span class="text-xs font-semibold text-stone-400">/ ${totalPatio}</span></p>
-      <p class="text-[11px] mt-0.5 ${lowCount > 0 ? 'text-rose-600 font-bold' : 'text-emerald-700'}">
-        ${lowCount > 0 ? `⚠️ ${lowCount} bajo mínimo` : '✓ Mínimos cubiertos'}
+    <div class="eg-card p-4 min-h-[92px]">
+      <p class="eg-label flex items-center gap-1.5">${icon('snowflake', 'w-3.5 h-3.5 text-[var(--eg-accent)]')} Cámara / Patio</p>
+      <p class="font-display text-2xl font-semibold text-[var(--eg-ink)] mt-1 tabular-nums">${totalCam} <span class="font-sans text-xs font-medium text-[var(--eg-ink-muted)]">/ ${totalPatio}</span></p>
+      <p class="text-[11px] mt-1 flex items-center gap-1 ${lowCount > 0 ? 'text-[var(--eg-accent)] font-semibold' : 'text-[var(--eg-olive)] font-medium'}">
+        ${lowCount > 0 ? `${icon('alert', 'w-3 h-3')} ${lowCount} bajo mínimo` : `${icon('check', 'w-3 h-3')} Mínimos cubiertos`}
       </p>
     </div>
-    <div class="bg-white rounded-xl border ${alertsCount > 0 ? 'border-rose-300 bg-rose-50/40' : 'border-stone-200'} p-3.5 shadow-sm min-h-[86px]">
-      <p class="text-[11px] font-bold uppercase text-stone-400">Caducidades (≤45d)</p>
-      <p class="text-xl font-black ${alertsCount > 0 ? 'text-rose-700' : 'text-stone-900'} mt-0.5">${alertsCount} <span class="text-xs font-semibold text-stone-500">lotes</span></p>
-      <p class="text-[11px] text-stone-500 mt-0.5">FEFO automático activo</p>
+    <div class="eg-card p-4 min-h-[92px] ${alertsCount > 0 ? 'border-rose-300 bg-rose-50/40' : ''}">
+      <p class="eg-label flex items-center gap-1.5">${icon('alert', 'w-3.5 h-3.5 text-[var(--eg-ochre)]')} Caducidades ≤45d</p>
+      <p class="font-display text-2xl font-semibold mt-1 tabular-nums ${alertsCount > 0 ? 'text-rose-700' : 'text-[var(--eg-ink)]'}">${alertsCount} <span class="font-sans text-xs font-medium text-[var(--eg-ink-muted)]">lotes</span></p>
+      <p class="text-[11px] text-[var(--eg-ink-muted)] mt-1">Rotación FEFO activa</p>
     </div>
-    <div class="bg-white rounded-xl border border-stone-200 p-3.5 shadow-sm min-h-[86px]">
-      <p class="text-[11px] font-bold uppercase text-stone-400">Previsión 7 Días</p>
-      <p class="text-xl font-black text-indigo-700 mt-0.5">${weeklyPax} <span class="text-xs font-semibold text-stone-500">pax</span></p>
-      <p class="text-[11px] text-stone-500 mt-0.5">Reservas + Eventos</p>
+    <div class="eg-card p-4 min-h-[92px]">
+      <p class="eg-label flex items-center gap-1.5">${icon('calendar', 'w-3.5 h-3.5 text-[var(--eg-olive)]')} Previsión 7 días</p>
+      <p class="font-display text-2xl font-semibold text-[var(--eg-ink)] mt-1 tabular-nums">${weeklyPax} <span class="font-sans text-xs font-medium text-[var(--eg-ink-muted)]">pax</span></p>
+      <p class="text-[11px] text-[var(--eg-ink-muted)] mt-1">Reservas + Eventos</p>
     </div>
     ${isAdmin ? `
-      <div class="bg-white rounded-xl border border-stone-200 p-3.5 shadow-sm min-h-[86px]">
-        <p class="text-[11px] font-bold uppercase text-stone-400">Camiones Pendientes</p>
-        <p class="text-xl font-black text-stone-900 mt-0.5">${pendingOrders}</p>
-        <p class="text-[11px] text-stone-500 mt-0.5">Pedidos por descargar</p>
+      <div class="eg-card p-4 min-h-[92px]">
+        <p class="eg-label flex items-center gap-1.5">${icon('truck', 'w-3.5 h-3.5 text-[var(--eg-accent)]')} En tránsito</p>
+        <p class="font-display text-2xl font-semibold text-[var(--eg-ink)] mt-1 tabular-nums">${pendingOrders}</p>
+        <p class="text-[11px] text-[var(--eg-ink-muted)] mt-1">Camiones por descargar</p>
       </div>
     ` : `
-      <div class="bg-white rounded-xl border border-stone-200 p-3.5 shadow-sm min-h-[86px]">
-        <p class="text-[11px] font-bold uppercase text-stone-400">Frigoríficos Guía</p>
-        <p class="text-xl font-black text-stone-900 mt-0.5">${stockStore.getFridges().length}</p>
-        <p class="text-[11px] text-stone-500 mt-0.5">Barras y salones</p>
+      <div class="eg-card p-4 min-h-[92px]">
+        <p class="eg-label flex items-center gap-1.5">${icon('fridge', 'w-3.5 h-3.5 text-[var(--eg-olive)]')} Frigoríficos guía</p>
+        <p class="font-display text-2xl font-semibold text-[var(--eg-ink)] mt-1 tabular-nums">${stockStore.getFridges().length}</p>
+        <p class="text-[11px] text-[var(--eg-ink-muted)] mt-1">Barras y salones</p>
       </div>
     `}
   `;
 
   const tab = stockStore.activeTab;
-  const tabBtn = (id, label, count = 0) => {
+  const tabBtn = (id, iconName, label, count = 0) => {
     const active = tab === id;
     return `
       <button type="button" data-stock-action="subtab" data-tab="${id}"
-        class="min-h-[42px] sm:min-h-0 px-3.5 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 ${
-          active ? 'bg-stone-900 text-white shadow' : 'bg-white text-stone-700 hover:bg-stone-200 border border-stone-200'
+        class="min-h-[42px] sm:min-h-0 px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-2 ${
+          active
+            ? 'bg-[var(--eg-accent)] text-white shadow-xs'
+            : 'bg-[var(--eg-surface)] text-[var(--eg-ink-soft)] hover:bg-[var(--eg-surface-hover)] border border-[var(--eg-border)]'
         }">
-        ${label}
-        ${count > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] ${active ? 'bg-amber-400 text-stone-950' : 'bg-rose-100 text-rose-800'}">${count}</span>` : ''}
+        ${icon(iconName, 'w-3.5 h-3.5')}
+        <span>${label}</span>
+        ${count > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${active ? 'bg-white/20 text-white' : 'bg-[var(--eg-accent-soft)] text-[var(--eg-accent)]'}">${count}</span>` : ''}
       </button>
     `;
   };
 
   tabsWrap.innerHTML = `
-    ${isAdmin ? tabBtn('cuadrante', '📊 Cuadrante Semanal & IA', pendingOrders) : ''}
-    ${tabBtn('almacen', '📦 Cámara y Patio', lowCount + alertsCount)}
-    ${tabBtn('frigos', '🧊 Guía 15 Frigos')}
-    ${isAdmin ? tabBtn('finanzas', '💶 Proveedores y Precios') : ''}
+    ${isAdmin ? tabBtn('cuadrante', 'calendar', 'Cuadrante Semanal & IA', pendingOrders) : ''}
+    ${tabBtn('almacen', 'box', 'Cámara y Patio', lowCount + alertsCount)}
+    ${tabBtn('frigos', 'fridge', 'Guía 15 Frigos')}
+    ${isAdmin ? tabBtn('finanzas', 'euro', 'Proveedores y Precios') : ''}
   `;
 
   const activeEl = document.activeElement;
@@ -181,21 +185,21 @@ function openInvoiceModal(orderObj) {
   const lines = orderObj.lineas || [];
   body.innerHTML = `
     <div class="space-y-4 text-xs">
-      <div class="flex flex-wrap justify-between gap-2 border-b border-stone-200 pb-3">
+      <div class="flex flex-wrap justify-between gap-2 border-b border-[var(--eg-border)] pb-3">
         <div>
-          <p class="font-black text-base text-stone-900">Restaurante El Guerra · Granada</p>
-          <p class="text-stone-500">Pedido valorado orientativo para comprobación de albarán</p>
+          <p class="font-display font-semibold text-base text-[var(--eg-ink)]">Restaurante El Guerra · Granada</p>
+          <p class="text-[var(--eg-ink-muted)]">Pedido valorado orientativo para comprobación de albarán</p>
         </div>
         <div class="text-right">
-          <p class="font-bold text-stone-900">${escapeHTML(orderObj.proveedor || '')}</p>
-          <p class="text-stone-500">Fecha: ${escapeHTML(orderObj.fecha_pedido || getLocalDateString())}</p>
+          <p class="font-bold text-[var(--eg-ink)]">${escapeHTML(orderObj.proveedor || '')}</p>
+          <p class="text-[var(--eg-ink-muted)] tabular-nums">Fecha: ${escapeHTML(orderObj.fecha_pedido || getLocalDateString())}</p>
         </div>
       </div>
 
       <div class="overflow-x-auto">
         <table class="w-full text-left border-collapse">
           <thead>
-            <tr class="bg-stone-100 border-b border-stone-200 text-[10px] font-bold uppercase text-stone-500">
+            <tr class="bg-[var(--eg-surface-muted)] border-b border-[var(--eg-border)] text-[10px] font-bold uppercase tracking-wider text-[var(--eg-ink-muted)]">
               <th class="py-2 px-2">Bebida</th>
               <th class="py-2 px-2 text-center">Cant.</th>
               <th class="py-2 px-2 text-right">Precio/u</th>
@@ -203,10 +207,10 @@ function openInvoiceModal(orderObj) {
               <th class="py-2 px-2 text-right">Base</th>
             </tr>
           </thead>
-          <tbody class="divide-y divide-stone-100">
+          <tbody class="divide-y divide-[var(--eg-border)] tabular-nums">
             ${lines.map(l => `
               <tr>
-                <td class="py-2 px-2 font-semibold text-stone-900">${escapeHTML(String(l.nombre || ''))}</td>
+                <td class="py-2 px-2 font-semibold text-[var(--eg-ink)]">${escapeHTML(String(l.nombre || ''))}</td>
                 <td class="py-2 px-2 text-center font-bold">${Number(l.cantidad_pedida || 0)} ${escapeHTML(String(l.unidad || ''))}</td>
                 <td class="py-2 px-2 text-right font-mono">${eur(l.precio_caja)}</td>
                 <td class="py-2 px-2 text-right font-mono">${Number(l.iva_pct ?? 10)}%</td>
@@ -217,10 +221,10 @@ function openInvoiceModal(orderObj) {
         </table>
       </div>
 
-      <div class="bg-stone-50 border border-stone-200 rounded-xl p-3 space-y-1 text-right">
-        <p class="text-stone-600">Base imponible: <strong class="font-mono">${eur(orderObj.subtotal_eur)}</strong></p>
-        <p class="text-stone-600">IVA estimado: <strong class="font-mono">${eur(orderObj.iva_eur)}</strong></p>
-        <p class="text-base font-black text-stone-900 pt-1 border-t border-stone-200">Total estimado: <span class="font-mono text-emerald-700">${eur(orderObj.total_eur)}</span></p>
+      <div class="eg-card-muted p-3.5 space-y-1 text-right tabular-nums">
+        <p class="text-[var(--eg-ink-soft)]">Base imponible: <strong class="font-mono">${eur(orderObj.subtotal_eur)}</strong></p>
+        <p class="text-[var(--eg-ink-soft)]">IVA estimado: <strong class="font-mono">${eur(orderObj.iva_eur)}</strong></p>
+        <p class="font-display text-lg font-semibold text-[var(--eg-ink)] pt-1.5 border-t border-[var(--eg-border)]">Total estimado: <span class="font-mono text-[var(--eg-olive)]">${eur(orderObj.total_eur)}</span></p>
       </div>
     </div>
   `;
@@ -249,7 +253,6 @@ async function runSafe(fn, okMsg = '') {
   }
 }
 
-// Ejecuta acciones táctiles al instante en UI y reconcilia/revierte en segundo plano
 async function runOptimistic({ applyLocal, remoteCall, okMsg }) {
   const local = applyLocal();
   if (!local.ok) {
@@ -506,11 +509,8 @@ function setupDelegation() {
   });
 
   root.addEventListener('input', (e) => {
-    // Si cambian cantidades/fechas en una recepción abierta, regeneramos su clave de idempotencia
     const receiveForm = e.target.closest('form[data-stock-form="receive-order"]');
-    if (receiveForm) {
-      delete receiveForm.dataset.idemKey;
-    }
+    if (receiveForm) delete receiveForm.dataset.idemKey;
 
     if (e.target.id === 'stock-almacen-search') {
       stockStore.setAlmacenSearch(e.target.value);
@@ -523,9 +523,8 @@ function setupDelegation() {
 
   root.addEventListener('change', (e) => {
     const receiveForm = e.target.closest('form[data-stock-form="receive-order"]');
-    if (receiveForm) {
-      delete receiveForm.dataset.idemKey;
-    }
+    if (receiveForm) delete receiveForm.dataset.idemKey;
+
     if (e.target.dataset?.stockInput === 'draft-qty') {
       renderStockModule(true);
     }
@@ -574,10 +573,7 @@ function setupDelegation() {
         caducidad: row.querySelector('[name="cad_rec"]').value,
       }));
 
-      // Mantiene la misma clave si falla la red y el usuario pulsa reintentar
-      if (!form.dataset.idemKey) {
-        form.dataset.idemKey = generateIdempotencyKey();
-      }
+      if (!form.dataset.idemKey) form.dataset.idemKey = generateIdempotencyKey();
       const idemKey = form.dataset.idemKey;
       const submitBtn = form.querySelector('button[type="submit"]');
       const origLabel = submitBtn?.textContent;
@@ -601,7 +597,7 @@ function setupDelegation() {
         } finally {
           if (submitBtn) {
             submitBtn.disabled = false;
-            submitBtn.textContent = origLabel || 'Confirmar Entrada Atómica';
+            submitBtn.textContent = origLabel || 'Confirmar entrada atómica';
           }
         }
       });

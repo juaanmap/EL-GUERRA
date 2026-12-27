@@ -1,4 +1,4 @@
-// src/modules/ui.js — Navegación híbrida (PC + App Móvil) y cierre unificado de modales
+// src/modules/ui.js — Navegación Sidebar PC + Barra Móvil y cierre de modales
 import { getCurrentUserRole } from './auth.js';
 
 const MODAL_IDS = {
@@ -8,7 +8,16 @@ const MODAL_IDS = {
   invoice: 'stock-invoice-modal',
 };
 
+const TAB_META = {
+  servicio: { title: 'Servicio y Salas', subtitle: 'Cuadrante diario, salones y lista de espera' },
+  stock: { title: 'Stock y Bodega', subtitle: 'Cámara central, patio, previsión semanal y proveedores' },
+  crm: { title: 'Clientes CRM', subtitle: 'Fichero de habituales, preferencias y alergias' },
+  admin: { title: 'Dirección', subtitle: 'Aforos, equipo, auditoría y copias de seguridad' },
+};
+
 export function switchTab(tab) {
+  const safeTab = tab === 'admin' && getCurrentUserRole() !== 'superadmin' ? 'servicio' : tab;
+
   ['servicio', 'crm', 'stock', 'admin'].forEach(t => {
     const view = document.getElementById('view-' + t);
     const btn = document.getElementById('tab-' + t);
@@ -22,24 +31,20 @@ export function switchTab(tab) {
       return;
     }
 
-    const isActive = t === tab;
+    const isActive = t === safeTab;
     view.classList.toggle('hidden', !isActive);
-
-    if (btn) {
-      btn.className = isActive
-        ? 'px-3.5 py-1.5 rounded-lg bg-emerald-600 text-white shadow transition flex items-center gap-1.5'
-        : `px-3.5 py-1.5 rounded-lg ${t === 'admin' ? 'text-amber-300' : 'text-stone-300'} hover:text-white transition flex items-center gap-1.5`;
-    }
-
-    if (mobBtn) {
-      mobBtn.className = isActive
-        ? 'flex-1 flex flex-col items-center justify-center py-2 text-[11px] font-bold text-emerald-400 transition relative'
-        : 'flex-1 flex flex-col items-center justify-center py-2 text-[11px] font-semibold text-stone-400 hover:text-white transition relative';
-    }
+    btn?.classList.toggle('is-active', isActive);
+    mobBtn?.classList.toggle('is-active', isActive);
   });
 
+  const meta = TAB_META[safeTab];
+  const titleEl = document.getElementById('topbar-page-title');
+  const subEl = document.getElementById('topbar-page-subtitle');
+  if (meta && titleEl) titleEl.textContent = meta.title;
+  if (meta && subEl) subEl.textContent = meta.subtitle;
+
   window.scrollTo({ top: 0, behavior: 'smooth' });
-  document.dispatchEvent(new CustomEvent('tab:changed', { detail: { tab } }));
+  document.dispatchEvent(new CustomEvent('tab:changed', { detail: { tab: safeTab } }));
 }
 
 export function closeModal(name) {

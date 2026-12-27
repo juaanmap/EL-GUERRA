@@ -9,6 +9,7 @@ import { closeEditModal } from './ui.js';
 import { showToast, escapeHTML, syncZoneSelects } from '../utils/dom.js';
 import { normalizeTime } from '../utils/date.js';
 import { isValidPhone, cleanPhone, validateBookingForm } from '../utils/validation.js';
+import { icon } from '../utils/icons.js';
 import { TENANT_ID } from '../config.js';
 
 export function initBookings() {
@@ -52,18 +53,13 @@ function syncTurnoUI() {
   const label = document.getElementById('list-turno-label');
   if (label) label.textContent = turno;
 
+  const activeCls = 'px-3.5 py-1 rounded-md text-xs font-bold bg-[var(--eg-surface)] text-[var(--eg-accent)] shadow-xs border border-[var(--eg-border)] transition';
+  const idleCls = 'px-3.5 py-1 rounded-md text-xs font-semibold text-[var(--eg-ink-soft)] hover:text-[var(--eg-ink)] border border-transparent transition';
+
   const btnMed = document.getElementById('btn-mediodia');
   const btnNoc = document.getElementById('btn-noche');
-  if (btnMed) {
-    btnMed.className = turno === 'Mediodía'
-      ? 'px-3 py-1 rounded-md text-xs font-semibold bg-white shadow text-stone-900 transition'
-      : 'px-3 py-1 rounded-md text-xs font-semibold text-stone-600 hover:text-stone-900 transition';
-  }
-  if (btnNoc) {
-    btnNoc.className = turno === 'Noche'
-      ? 'px-3 py-1 rounded-md text-xs font-semibold bg-white shadow text-stone-900 transition'
-      : 'px-3 py-1 rounded-md text-xs font-semibold text-stone-600 hover:text-stone-900 transition';
-  }
+  if (btnMed) btnMed.className = turno === 'Mediodía' ? activeCls : idleCls;
+  if (btnNoc) btnNoc.className = turno === 'Noche' ? activeCls : idleCls;
 }
 
 function setupZoneFilters() {
@@ -78,8 +74,8 @@ function syncZoneFilterUI() {
   const activeZone = zoneStore.currentZoneFilter;
   document.querySelectorAll('#zone-filter-bar .filter-btn').forEach(btn => {
     btn.className = btn.dataset.zone === activeZone
-      ? 'filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-900 text-white'
-      : 'filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200';
+      ? 'filter-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-[var(--eg-accent)] text-white shadow-xs transition'
+      : 'filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--eg-surface-muted)] text-[var(--eg-ink-soft)] hover:bg-[var(--eg-surface-hover)] border border-[var(--eg-border)] transition';
   });
 }
 
@@ -104,14 +100,12 @@ function setupSearchAndStatus() {
 }
 
 function setupDelegatedActions() {
-  // Activar / cerrar zona individual desde las tarjetas
   document.getElementById('zone-cards')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-toggle-zone]');
     if (!btn) return;
     toggleZoneActive(btn.dataset.toggleZone);
   });
 
-  // Acciones en la tabla de reservas
   const tbody = document.getElementById('bookings-tbody');
   tbody?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-action]');
@@ -314,17 +308,18 @@ function renderShiftSummary() {
   const confirmedAntiNoShow = turnoList.filter(b => b.waConfirmed).length;
 
   container.innerHTML = `
-    <div class="bg-stone-100 border border-stone-200 px-3 py-1.5 rounded-lg">
-      <span class="text-stone-500">Total turno:</span>
-      <strong class="text-stone-900 ml-1">${totalPax} pax</strong> <span class="text-stone-500">(${turnoList.length} res.)</span>
+    <div class="bg-[var(--eg-surface-muted)] border border-[var(--eg-border)] px-3 py-1.5 rounded-lg tabular-nums">
+      <span class="text-[var(--eg-ink-muted)]">Turno:</span>
+      <strong class="text-[var(--eg-ink)] ml-1">${totalPax} pax</strong>
+      <span class="text-[var(--eg-ink-muted)]">(${turnoList.length} res.)</span>
     </div>
-    <div class="bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-lg text-emerald-900">
-      <span>WA: <strong>${waCount}</strong> · Voz IA: <strong>${vozCount}</strong> · Tel: <strong>${telCount}</strong></span>
+    <div class="bg-[var(--eg-olive-soft)] border border-[var(--eg-olive)]/25 px-3 py-1.5 rounded-lg text-[var(--eg-olive)] tabular-nums">
+      WA <strong>${waCount}</strong> · Voz <strong>${vozCount}</strong> · Tel <strong>${telCount}</strong>
     </div>
-    <div class="bg-sky-50 border border-sky-200 px-3 py-1.5 rounded-lg text-sky-900">
-      <span>Reconfirmadas: <strong>${confirmedAntiNoShow}/${turnoList.length}</strong></span>
+    <div class="bg-[var(--eg-surface-muted)] border border-[var(--eg-border)] px-3 py-1.5 rounded-lg text-[var(--eg-ink-soft)] tabular-nums">
+      Reconf. <strong class="text-[var(--eg-ink)]">${confirmedAntiNoShow}/${turnoList.length}</strong>
     </div>
-    ${cancelledTurno > 0 ? `<div class="bg-rose-50 border border-rose-200 px-2.5 py-1.5 rounded-lg text-rose-800">Canceladas: <strong>${cancelledTurno}</strong></div>` : ''}
+    ${cancelledTurno > 0 ? `<div class="bg-rose-50 border border-rose-200 px-2.5 py-1.5 rounded-lg text-rose-800 tabular-nums">Canceladas <strong>${cancelledTurno}</strong></div>` : ''}
   `;
 }
 
@@ -343,22 +338,29 @@ function renderZones() {
     const pct = Math.min(100, Math.round((pax / Math.max(1, z.capacity)) * 100));
 
     return `
-      <div class="bg-white rounded-xl border ${!z.active ? 'border-stone-300 opacity-65' : over ? 'border-amber-400' : 'border-stone-200'} p-3.5 shadow-sm">
+      <div class="eg-card p-4 transition ${!z.active ? 'opacity-60' : over ? 'border-[var(--eg-ochre)]' : ''}">
         <div class="flex items-start justify-between gap-2">
           <div>
-            <span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded ${z.env === 'Exterior' ? 'bg-sky-100 text-sky-800' : 'bg-stone-100 text-stone-600'}">${escapeHTML(z.env)}</span>
-            <h3 class="font-bold text-stone-900 text-sm mt-1">${escapeHTML(z.name)}</h3>
+            <span class="eg-label inline-block px-1.5 py-0.5 rounded bg-[var(--eg-surface-muted)]">${escapeHTML(z.env)}</span>
+            <h3 class="font-display font-semibold text-[var(--eg-ink)] text-base mt-1">${escapeHTML(z.name)}</h3>
           </div>
-          <button type="button" data-toggle-zone="${escapeHTML(z.name)}" class="text-[11px] font-semibold px-2 py-0.5 rounded border ${z.active ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}">
+          <button type="button" data-toggle-zone="${escapeHTML(z.name)}"
+            class="text-[11px] font-bold px-2.5 py-0.5 rounded-full border transition ${
+              z.active
+                ? 'bg-[var(--eg-olive-soft)] text-[var(--eg-olive)] border-[var(--eg-olive)]/25'
+                : 'bg-rose-50 text-rose-700 border-rose-200'
+            }">
             ${z.active ? 'Activa' : 'Cerrada'}
           </button>
         </div>
-        <div class="mt-3 flex items-baseline justify-between">
-          <span class="text-xl font-black ${over ? 'text-amber-600' : 'text-stone-900'}">${pax} <span class="text-xs font-normal text-stone-400">/ ${z.capacity} orient.</span></span>
-          ${over ? '<span class="text-[10px] font-bold bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">+Aforo flexible</span>' : ''}
+        <div class="mt-3 flex items-baseline justify-between tabular-nums">
+          <span class="font-display text-2xl font-semibold ${over ? 'text-[var(--eg-ochre)]' : 'text-[var(--eg-ink)]'}">
+            ${pax} <span class="font-sans text-xs font-medium text-[var(--eg-ink-muted)]">/ ${z.capacity} orient.</span>
+          </span>
+          ${over ? '<span class="text-[10px] font-bold bg-[var(--eg-ochre-soft)] text-[var(--eg-ochre)] px-1.5 py-0.5 rounded">Aforo flexible</span>' : ''}
         </div>
-        <div class="w-full bg-stone-100 h-1.5 rounded-full mt-2 overflow-hidden">
-          <div class="h-full ${over ? 'bg-amber-500' : 'bg-emerald-500'}" style="width: ${pct}%"></div>
+        <div class="w-full bg-[var(--eg-surface-muted)] h-1.5 rounded-full mt-2.5 overflow-hidden">
+          <div class="h-full rounded-full transition-all duration-300 ${over ? 'bg-[var(--eg-ochre)]' : 'bg-[var(--eg-olive)]'}" style="width: ${pct}%"></div>
         </div>
       </div>
     `;
@@ -426,9 +428,15 @@ function renderTimeline() {
   container.innerHTML = slotData.map(item => {
     const isPeak = item.pax === maxPax && maxPax > 0;
     return `
-      <div class="rounded-lg border ${isPeak ? 'border-amber-400 bg-amber-50' : 'border-stone-200 bg-stone-50'} p-2 text-center">
-        <p class="text-xs font-mono font-bold text-stone-700">${item.time}</p>
-        <p class="text-sm font-black ${isPeak ? 'text-amber-700' : 'text-stone-900'} mt-0.5">${item.pax} <span class="text-[10px] font-normal">pax</span></p>
+      <div class="rounded-lg border p-2.5 text-center tabular-nums transition ${
+        isPeak
+          ? 'border-[var(--eg-accent)] bg-[var(--eg-accent-soft)]'
+          : 'border-[var(--eg-border)] bg-[var(--eg-surface-muted)]'
+      }">
+        <p class="text-[11px] font-mono font-semibold text-[var(--eg-ink-soft)]">${item.time}</p>
+        <p class="text-base font-bold mt-0.5 ${isPeak ? 'text-[var(--eg-accent)]' : 'text-[var(--eg-ink)]'}">
+          ${item.pax} <span class="text-[10px] font-normal text-[var(--eg-ink-muted)]">pax</span>
+        </p>
       </div>
     `;
   }).join('');
@@ -465,7 +473,7 @@ function renderBookings() {
   list.sort((a, b) => a.time.localeCompare(b.time));
 
   if (list.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-stone-400 text-sm">No hay reservas registradas con este filtro.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="6" class="py-10 text-center text-[var(--eg-ink-muted)] text-xs">No hay reservas registradas con este filtro.</td></tr>';
     return;
   }
 
@@ -474,44 +482,46 @@ function renderBookings() {
     const isCancelled = b.status === 'Cancelada';
     const printState = getBookingPrintState(b);
     const printTag = printState === 'new'
-      ? '<span class="inline-block text-[10px] font-black px-1.5 py-0.5 rounded bg-amber-300 text-stone-950 ml-1">NUEVA TRAS IMPRIMIR</span>'
+      ? '<span class="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-300 text-stone-950 ml-1.5">NUEVA TRAS IMPRIMIR</span>'
       : printState === 'modified'
-        ? '<span class="inline-block text-[10px] font-black px-1.5 py-0.5 rounded bg-sky-200 text-sky-950 ml-1">EDITADA</span>'
+        ? '<span class="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-200 text-sky-950 ml-1.5">EDITADA</span>'
         : '';
     const statusBadgeClass = isCancelled
       ? 'bg-rose-100 text-rose-800'
-      : isPending ? 'bg-amber-200 text-amber-900' : 'bg-emerald-100 text-emerald-800';
+      : isPending
+        ? 'bg-[var(--eg-ochre-soft)] text-[var(--eg-ochre)]'
+        : 'bg-[var(--eg-olive-soft)] text-[var(--eg-olive)]';
 
     return `
-      <tr class="${isCancelled ? 'bg-rose-50/40 opacity-75' : isPending ? 'bg-amber-50/70' : 'hover:bg-stone-50'}">
-        <td class="py-2.5 px-3 font-mono font-bold text-stone-800">${escapeHTML(b.time)}</td>
+      <tr class="transition ${isCancelled ? 'bg-rose-50/40 opacity-70' : isPending ? 'bg-amber-50/60' : 'hover:bg-[var(--eg-surface-muted)]/70'}">
+        <td class="py-2.5 px-3 font-mono font-semibold text-xs text-[var(--eg-ink)] tabular-nums">${escapeHTML(b.time)}</td>
         <td class="py-2.5 px-3">
-          <div class="font-bold text-stone-900 text-sm ${isCancelled ? 'line-through' : ''}">${escapeHTML(b.name)}${printTag}</div>
-          <div class="text-xs text-stone-500 font-mono">${escapeHTML(b.phone)} ${b.notes ? `· <span class="text-stone-700 font-sans">${escapeHTML(b.notes)}</span>` : ''}</div>
+          <div class="font-semibold text-[var(--eg-ink)] text-sm ${isCancelled ? 'line-through' : ''}">${escapeHTML(b.name)}${printTag}</div>
+          <div class="text-xs text-[var(--eg-ink-muted)] font-mono">${escapeHTML(b.phone)}${b.notes ? ` · <span class="text-[var(--eg-ink-soft)] font-sans">${escapeHTML(b.notes)}</span>` : ''}</div>
         </td>
-        <td class="py-2.5 px-3 text-center">
-          <span class="inline-block font-bold px-2 py-0.5 rounded bg-stone-100 text-stone-800">${b.pax}</span>
+        <td class="py-2.5 px-3 text-center tabular-nums">
+          <span class="inline-block font-bold text-xs px-2 py-0.5 rounded-md bg-[var(--eg-surface-muted)] border border-[var(--eg-border)] text-[var(--eg-ink)]">${b.pax}</span>
         </td>
         <td class="py-2.5 px-3">
-          <select ${isCancelled ? 'disabled' : ''} data-action="move-zone" data-id="${b.id}" class="border border-stone-300 rounded-md px-2 py-1 text-xs font-medium bg-white">
+          <select ${isCancelled ? 'disabled' : ''} data-action="move-zone" data-id="${b.id}" class="eg-input px-2 py-1 text-xs font-medium">
             ${zoneStore.zones.map(z => `<option value="${escapeHTML(z.name)}" ${b.zone === z.name ? 'selected' : ''}>${escapeHTML(z.name)}</option>`).join('')}
           </select>
         </td>
         <td class="py-2.5 px-3">
-          <div class="flex flex-wrap items-center gap-1">
+          <div class="flex flex-wrap items-center gap-1.5">
             <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${statusBadgeClass}">${escapeHTML(b.status)}</span>
             ${!isCancelled ? (b.waConfirmed
-              ? '<span class="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800">✓ Asiste</span>'
-              : `<button type="button" data-action="reconfirm" data-id="${b.id}" class="text-[10px] font-semibold px-1.5 py-0.5 rounded border border-stone-300 hover:border-sky-500 hover:text-sky-700 bg-white">Marcar Reconf.</button>`) : ''}
+              ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-[var(--eg-olive-soft)] text-[var(--eg-olive)]">${icon('check', 'w-3 h-3')} Asiste</span>`
+              : `<button type="button" data-action="reconfirm" data-id="${b.id}" class="text-[10px] font-semibold px-2 py-0.5 rounded border border-[var(--eg-border-strong)] hover:border-[var(--eg-accent)] hover:text-[var(--eg-accent)] bg-[var(--eg-surface)] transition">Reconfirmar</button>`) : ''}
           </div>
-          <span class="block text-[10px] text-stone-400 mt-0.5">Vía ${escapeHTML(b.origin)}</span>
+          <span class="block text-[10px] text-[var(--eg-ink-muted)] mt-0.5">Vía ${escapeHTML(b.origin)}</span>
         </td>
         <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
           ${isCancelled
-            ? `<button type="button" data-action="restore" data-id="${b.id}" class="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold px-2 py-1 rounded">Reactivar</button>`
-            : `${isPending ? `<button type="button" data-action="approve" data-id="${b.id}" class="bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-semibold px-2 py-1 rounded">Aprobar</button>` : ''}
-               <button type="button" data-action="edit" data-id="${b.id}" class="text-stone-600 hover:text-stone-900 bg-stone-100 hover:bg-stone-200 text-xs font-semibold px-2 py-1 rounded">Editar</button>
-               <button type="button" data-action="cancel" data-id="${b.id}" title="Cancelar reserva" class="text-stone-400 hover:text-rose-600 text-xs font-bold px-1.5 py-1">✕</button>`}
+            ? `<button type="button" data-action="restore" data-id="${b.id}" class="eg-btn-primary text-[11px] px-2.5 py-1">Reactivar</button>`
+            : `${isPending ? `<button type="button" data-action="approve" data-id="${b.id}" class="bg-[var(--eg-ochre)] hover:opacity-90 text-white text-[11px] font-semibold px-2.5 py-1 rounded-md">Aprobar</button>` : ''}
+               <button type="button" data-action="edit" data-id="${b.id}" class="eg-btn-secondary text-xs px-2.5 py-1">Editar</button>
+               <button type="button" data-action="cancel" data-id="${b.id}" title="Cancelar reserva" class="text-[var(--eg-ink-muted)] hover:text-rose-700 text-xs font-bold px-1.5 py-1">&times;</button>`}
         </td>
       </tr>
     `;
@@ -681,7 +691,7 @@ async function saveEditedBooking(e) {
   } finally {
     if (saveBtn) {
       saveBtn.disabled = false;
-      saveBtn.textContent = 'Guardar Cambios';
+      saveBtn.textContent = 'Guardar cambios';
     }
   }
 }
