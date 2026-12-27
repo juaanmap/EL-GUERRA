@@ -67,11 +67,14 @@ const BACKUP_TABLES = [
 ];
 
 function sbHeaders(extra = {}) {
-  return {
+  const headers = {
     apikey: SUPABASE_SERVICE_ROLE_KEY,
-    Authorization: `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
     ...extra,
   };
+  if (!SUPABASE_SERVICE_ROLE_KEY.startsWith('sb_secret_')) {
+    headers.Authorization = `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`;
+  }
+  return headers;
 }
 
 async function fetchTableRows(table) {
