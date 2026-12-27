@@ -1,22 +1,25 @@
 {
-  "name": "El Guerra · Gestión Integral & CRM",
+  "name": "El Guerra · Gestión de Sala y Bodega",
   "short_name": "El Guerra",
-  "description": "Sistema de gestión de reservas, CRM y stock para El Guerra (Granada)",
+  "description": "Recepción, reservas, CRM y control de bebidas — Granada",
   "start_url": "/EL-GUERRA/",
   "scope": "/EL-GUERRA/",
   "display": "standalone",
-  "background_color": "#1c1917",
-  "theme_color": "#1c1917",
-  "orientation": "portrait-primary",
+  "background_color": "#fbf8f3",
+  "theme_color": "#fbf8f3",
+  "orientation": "any",
   "icons": [
     {
-      "src": "/EL-GUERRA/icons.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "/EL-GUERRA/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/EL-GUERRA/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
       "purpose": "any maskable"
     }
-  ],
-  "categories": ["business", "productivity"],
-  "lang": "es",
-  "dir": "ltr"
+  ]
 }
