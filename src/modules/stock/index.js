@@ -1,6 +1,10 @@
-// src/modules/stock/index.js — Orquestador del Módulo Stock de Bebidas
+// src/modules/stock/index.js — Orquestador del Módulo Stock de Bebidas (Skeletons + Optimismo + Idempotencia)
 import { stockStore } from '../../stores/StockStore.js';
 import {
+  generateIdempotencyKey,
+  beginOptimisticOp,
+  endOptimisticOp,
+  getPendingOptimisticCount,
   rpcEntradaLote,
   rpcSalidaRapida,
   rpcMoverPatioCamara,
@@ -36,6 +40,32 @@ export function initStock() {
   renderStockModule();
 }
 
+function renderSkeletons(kpiWrap, tabsWrap, contentWrap) {
+  kpiWrap.innerHTML = Array.from({ length: 4 }).map(() => `
+    <div class="bg-white rounded-xl border border-stone-200 p-3.5 shadow-sm min-h-[86px] animate-pulse space-y-2">
+      <div class="h-3 w-24 bg-stone-200 rounded"></div>
+      <div class="h-6 w-16 bg-stone-200 rounded"></div>
+      <div class="h-2.5 w-28 bg-stone-100 rounded"></div>
+    </div>
+  `).join('');
+
+  tabsWrap.innerHTML = Array.from({ length: 3 }).map(() => `
+    <div class="h-9 w-36 bg-stone-200 rounded-xl animate-pulse"></div>
+  `).join('');
+
+  contentWrap.innerHTML = `
+    <div class="bg-white rounded-xl border border-stone-200 p-4 shadow-sm min-h-[340px] animate-pulse space-y-4">
+      <div class="h-4 w-56 bg-stone-200 rounded"></div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        ${Array.from({ length: 8 }).map(() => '<div class="h-14 bg-stone-100 rounded-xl border border-stone-200"></div>').join('')}
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2">
+        ${Array.from({ length: 4 }).map(() => '<div class="h-28 bg-stone-100 rounded-xl border border-stone-200"></div>').join('')}
+      </div>
+    </div>
+  `;
+}
+
 function renderStockModule(forceFull = false) {
   const alertsCount = stockStore.getAlertsCount();
   const badge = document.getElementById('badge-caducidad');
@@ -51,6 +81,12 @@ function renderStockModule(forceFull = false) {
   const contentWrap = document.getElementById('stock-dynamic-content');
   if (!kpiWrap || !tabsWrap || !contentWrap) return;
 
+  if (stockStore.loading) {
+    lastRenderedTab = null;
+    renderSkeletons(kpiWrap, tabsWrap, contentWrap);
+    return;
+  }
+
   const isAdmin = stockStore.isSuperadmin();
   const mainCam = stockStore.getMainCamera();
   const patio = stockStore.getPatio();
@@ -64,33 +100,33 @@ function renderStockModule(forceFull = false) {
   const pendingOrders = stockStore.getPendingOrdersCount();
   const weeklyPax = stockStore.getWeeklyPax();
 
-  // KPIs adaptados al rol (cero dinero para empleados)
+  // KPIs con min-h fija anti-CLS y cero datos de dinero para rol sala
   kpiWrap.innerHTML = `
-    <div class="bg-white rounded-xl border border-stone-200 p-3.5 shadow-sm">
+    <div class="bg-white rounded-xl border border-stone-200 p-3.5 shadow-sm min-h-[86px]">
       <p class="text-[11px] font-bold uppercase text-stone-400">❄️ Cámara / ☀️ Patio</p>
       <p class="text-xl font-black text-stone-900 mt-0.5">${totalCam} <span class="text-xs font-semibold text-stone-400">/ ${totalPatio}</span></p>
       <p class="text-[11px] mt-0.5 ${lowCount > 0 ? 'text-rose-600 font-bold' : 'text-emerald-700'}">
         ${lowCount > 0 ? `⚠️ ${lowCount} bajo mínimo` : '✓ Mínimos cubiertos'}
       </p>
     </div>
-    <div class="bg-white rounded-xl border ${alertsCount > 0 ? 'border-rose-300 bg-rose-50/40' : 'border-stone-200'} p-3.5 shadow-sm">
+    <div class="bg-white rounded-xl border ${alertsCount > 0 ? 'border-rose-300 bg-rose-50/40' : 'border-stone-200'} p-3.5 shadow-sm min-h-[86px]">
       <p class="text-[11px] font-bold uppercase text-stone-400">Caducidades (≤45d)</p>
       <p class="text-xl font-black ${alertsCount > 0 ? 'text-rose-700' : 'text-stone-900'} mt-0.5">${alertsCount} <span class="text-xs font-semibold text-stone-500">lotes</span></p>
       <p class="text-[11px] text-stone-500 mt-0.5">FEFO automático activo</p>
     </div>
-    <div class="bg-white rounded-xl border border-stone-200 p-3.5 shadow-sm">
+    <div class="bg-white rounded-xl border border-stone-200 p-3.5 shadow-sm min-h-[86px]">
       <p class="text-[11px] font-bold uppercase text-stone-400">Previsión 7 Días</p>
       <p class="text-xl font-black text-indigo-700 mt-0.5">${weeklyPax} <span class="text-xs font-semibold text-stone-500">pax</span></p>
       <p class="text-[11px] text-stone-500 mt-0.5">Reservas + Eventos</p>
     </div>
     ${isAdmin ? `
-      <div class="bg-white rounded-xl border border-stone-200 p-3.5 shadow-sm">
+      <div class="bg-white rounded-xl border border-stone-200 p-3.5 shadow-sm min-h-[86px]">
         <p class="text-[11px] font-bold uppercase text-stone-400">Camiones Pendientes</p>
         <p class="text-xl font-black text-stone-900 mt-0.5">${pendingOrders}</p>
         <p class="text-[11px] text-stone-500 mt-0.5">Pedidos por descargar</p>
       </div>
     ` : `
-      <div class="bg-white rounded-xl border border-stone-200 p-3.5 shadow-sm">
+      <div class="bg-white rounded-xl border border-stone-200 p-3.5 shadow-sm min-h-[86px]">
         <p class="text-[11px] font-bold uppercase text-stone-400">Frigoríficos Guía</p>
         <p class="text-xl font-black text-stone-900 mt-0.5">${stockStore.getFridges().length}</p>
         <p class="text-[11px] text-stone-500 mt-0.5">Barras y salones</p>
@@ -119,7 +155,6 @@ function renderStockModule(forceFull = false) {
     ${isAdmin ? tabBtn('finanzas', '💶 Proveedores y Precios') : ''}
   `;
 
-  // Protección anti-pérdida de foco al buscar en Cámara/Patio
   const activeEl = document.activeElement;
   if (!forceFull && tab === 'almacen' && lastRenderedTab === 'almacen' && activeEl?.id === 'stock-almacen-search') {
     const listEl = document.getElementById('stock-almacen-list');
@@ -127,7 +162,6 @@ function renderStockModule(forceFull = false) {
     return;
   }
 
-  // Protección anti-borrado si el usuario está escribiendo en un formulario de recepción o edición
   if (!forceFull && tab === lastRenderedTab && activeEl && contentWrap.contains(activeEl) && ['INPUT', 'SELECT', 'TEXTAREA'].includes(activeEl.tagName)) {
     return;
   }
@@ -215,6 +249,30 @@ async function runSafe(fn, okMsg = '') {
   }
 }
 
+// Ejecuta acciones táctiles al instante en UI y reconcilia/revierte en segundo plano
+async function runOptimistic({ applyLocal, remoteCall, okMsg }) {
+  const local = applyLocal();
+  if (!local.ok) {
+    showToast(local.mensaje || 'Operación no disponible', true);
+    return;
+  }
+
+  if (okMsg) showToast(okMsg);
+  const wasOnlyPending = getPendingOptimisticCount() === 0;
+  beginOptimisticOp();
+
+  try {
+    await remoteCall();
+    endOptimisticOp({ forceReload: true });
+  } catch (err) {
+    if (wasOnlyPending && local.prevBatches) {
+      stockStore.restoreBatches(local.prevBatches);
+    }
+    showToast('No se pudo guardar: ' + (err?.message || 'error de red'), true);
+    endOptimisticOp({ forceReload: true });
+  }
+}
+
 function setupDelegation() {
   const root = document.getElementById('view-stock');
   if (!root) return;
@@ -244,35 +302,62 @@ function setupDelegation() {
 
     if (action === 'quick-out') {
       const prod = stockStore.getProductById(btn.dataset.id);
-      runSafe(
-        () => rpcSalidaRapida({ producto_id: btn.dataset.id, ubicacion_id: btn.dataset.loc, cantidad: 1, motivo: 'salida_barra' }),
-        `-1 ${prod?.unidad || 'caja'} de ${prod?.nombre || ''} descontada (FEFO)`
-      );
+      const idemKey = generateIdempotencyKey();
+      runOptimistic({
+        applyLocal: () => stockStore.optimisticQuickOut(btn.dataset.id, btn.dataset.loc, 1, false),
+        remoteCall: () => rpcSalidaRapida({
+          producto_id: btn.dataset.id,
+          ubicacion_id: btn.dataset.loc,
+          cantidad: 1,
+          motivo: 'salida_barra',
+          idempotency_key: idemKey,
+          skipReload: true,
+        }),
+        okMsg: `-1 ${prod?.unidad || 'caja'} de ${prod?.nombre || ''} (FEFO)`,
+      });
       return;
     }
 
     if (action === 'move-patio-cam') {
       const prod = stockStore.getProductById(btn.dataset.id);
-      runSafe(
-        () => rpcMoverPatioCamara({ producto_id: btn.dataset.id, cantidad: 1 }),
-        `1 ${prod?.unidad || 'caja'} de ${prod?.nombre || ''} movida de Patio → Cámara`
-      );
+      const idemKey = generateIdempotencyKey();
+      runOptimistic({
+        applyLocal: () => stockStore.optimisticMovePatioToCamara(btn.dataset.id, 1),
+        remoteCall: () => rpcMoverPatioCamara({
+          producto_id: btn.dataset.id,
+          cantidad: 1,
+          idempotency_key: idemKey,
+          skipReload: true,
+        }),
+        okMsg: `1 ${prod?.unidad || 'caja'} de ${prod?.nombre || ''} → Cámara`,
+      });
       return;
     }
 
     if (action === 'lote-merma') {
-      runSafe(
-        () => rpcSalidaRapida({ producto_id: btn.dataset.id, ubicacion_id: btn.dataset.loc, cantidad: 1, motivo: 'merma' }),
-        'Merma registrada (-1)'
-      );
+      const idemKey = generateIdempotencyKey();
+      runOptimistic({
+        applyLocal: () => stockStore.optimisticQuickOut(btn.dataset.id, btn.dataset.loc, 1, true),
+        remoteCall: () => rpcSalidaRapida({
+          producto_id: btn.dataset.id,
+          ubicacion_id: btn.dataset.loc,
+          cantidad: 1,
+          motivo: 'merma',
+          idempotency_key: idemKey,
+          skipReload: true,
+        }),
+        okMsg: 'Merma registrada (-1)',
+      });
       return;
     }
 
     if (action === 'lote-priority') {
-      runSafe(
-        () => toggleLotePrioridad(btn.dataset.id, btn.dataset.current === '1'),
-        'Prioridad de barra actualizada'
-      );
+      const currentVal = btn.dataset.current === '1';
+      runOptimistic({
+        applyLocal: () => stockStore.optimisticTogglePriority(btn.dataset.id),
+        remoteCall: () => toggleLotePrioridad(btn.dataset.id, currentVal, { skipReload: true }),
+        okMsg: 'Prioridad de barra actualizada',
+      });
       return;
     }
 
@@ -421,6 +506,12 @@ function setupDelegation() {
   });
 
   root.addEventListener('input', (e) => {
+    // Si cambian cantidades/fechas en una recepción abierta, regeneramos su clave de idempotencia
+    const receiveForm = e.target.closest('form[data-stock-form="receive-order"]');
+    if (receiveForm) {
+      delete receiveForm.dataset.idemKey;
+    }
+
     if (e.target.id === 'stock-almacen-search') {
       stockStore.setAlmacenSearch(e.target.value);
       return;
@@ -431,6 +522,10 @@ function setupDelegation() {
   });
 
   root.addEventListener('change', (e) => {
+    const receiveForm = e.target.closest('form[data-stock-form="receive-order"]');
+    if (receiveForm) {
+      delete receiveForm.dataset.idemKey;
+    }
     if (e.target.dataset?.stockInput === 'draft-qty') {
       renderStockModule(true);
     }
@@ -478,10 +573,37 @@ function setupDelegation() {
         cantidad_recibida: parseInt(row.querySelector('[name="qty_rec"]').value, 10) || 0,
         caducidad: row.querySelector('[name="cad_rec"]').value,
       }));
+
+      // Mantiene la misma clave si falla la red y el usuario pulsa reintentar
+      if (!form.dataset.idemKey) {
+        form.dataset.idemKey = generateIdempotencyKey();
+      }
+      const idemKey = form.dataset.idemKey;
+      const submitBtn = form.querySelector('button[type="submit"]');
+      const origLabel = submitBtn?.textContent;
+
       runSafe(async () => {
-        const res = await rpcRecibirPedido({ pedido_id: orderId, ubicacion_id, lineas_recibidas });
-        stockStore.setExpandedReceiveOrderId(null);
-        showToast(`Descarga confirmada (${res?.estado || 'OK'}): +${res?.total_recibido || 0} uds`);
+        if (submitBtn) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = 'Confirmando...';
+        }
+        try {
+          const res = await rpcRecibirPedido({
+            pedido_id: orderId,
+            ubicacion_id,
+            lineas_recibidas,
+            idempotency_key: idemKey,
+          });
+          delete form.dataset.idemKey;
+          stockStore.setExpandedReceiveOrderId(null);
+          const dupNote = res?.reintento_idempotente ? ' (ya registrada, sin duplicar)' : '';
+          showToast(`Descarga confirmada (${res?.estado || 'OK'}): +${res?.total_recibido || 0} uds${dupNote}`);
+        } finally {
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = origLabel || 'Confirmar Entrada Atómica';
+          }
+        }
       });
     } else if (kind === 'assign-fridge-guide') {
       runSafe(

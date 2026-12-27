@@ -3,6 +3,7 @@ import { BaseStore } from './BaseStore.js';
 import { calculateDaysLeft } from '../utils/date.js';
 
 const INITIAL_STATE = {
+  loading: true,
   role: 'sala',
   activeTab: 'almacen', // 'cuadrante' | 'almacen' | 'frigos' | 'finanzas'
   tabInitialized: false,
@@ -31,6 +32,7 @@ class StockStore extends BaseStore {
     super({ ...INITIAL_STATE });
   }
 
+  get loading() { return this.state.loading; }
   get role() { return this.state.role; }
   get activeTab() { return this.state.activeTab; }
   get products() { return this.state.products; }
@@ -57,6 +59,10 @@ class StockStore extends BaseStore {
   }
 
   setItems() {} // Compatibilidad legacy
+
+  setLoading(loading) {
+    this.setState({ loading: Boolean(loading) });
+  }
 
   reset() {
     this.setState({ ...INITIAL_STATE });
@@ -88,6 +94,7 @@ class StockStore extends BaseStore {
     }
 
     this.setState({
+      loading: false,
       role: role || 'sala',
       activeTab: nextTab,
       tabInitialized: true,
@@ -102,6 +109,114 @@ class StockStore extends BaseStore {
       events: events || [],
       forecast: forecast || null,
     });
+  }
+
+  // ==================== MUTACIONES OPTIMISTAS CON ROLLBACK ====================
+  restoreBatches(prevBatches) {
+    if (Array.isArray(prevBatches)) {
+      this.setState({ batches: prevBatches });
+    }
+  }
+
+  optimisticQuickOut(productId, ubicacionId, cantidad = 1, allowExpired = false) {
+    const pid = Number(productId);
+    const uid = Number(ubicacionId);
+    const prevBatches = this.state.batches;
+    const candidates = prevBatches
+      .filter(b => b.producto_id === pid && b.ubicacion_id === uid && b.cantidad > 0 && (allowExpired || b.daysLeft >= 0))
+      .sort((a, b) =>
+        Number(b.prioridad_barra) - Number(a.prioridad_barra) ||
+        a.caducidad.localeCompare(b.caducidad) ||
+        a.id - b.id
+      );
+
+    let remaining = cantidad;
+    const deductMap = new Map();
+    for (const b of candidates) {
+      if (remaining <= 0) break;
+      const take = Math.min(b.cantidad, remaining);
+      deductMap.set(b.id, take);
+      remaining -= take;
+    }
+
+    const deducted = cantidad - remaining;
+    if (deducted <= 0) {
+      return { ok: false, mensaje: 'Sin stock válido disponible en esta ubicación (puede estar a 0 o caducado).' };
+    }
+
+    const nextBatches = prevBatches
+      .map(b => (deductMap.has(b.id) ? { ...b, cantidad: b.cantidad - deductMap.get(b.id) } : b))
+      .filter(b => b.cantidad > 0);
+
+    this.setState({ batches: nextBatches });
+    return { ok: true, deducted, prevBatches };
+  }
+
+  optimisticMovePatioToCamara(productId, cantidad = 1) {
+    const pid = Number(productId);
+    const patio = this.getPatio();
+    const cam = this.getMainCamera();
+    if (!patio || !cam) {
+      return { ok: false, mensaje: 'Falta configurar Patio o Cámara Central.' };
+    }
+
+    const prevBatches = this.state.batches;
+    const candidates = prevBatches
+      .filter(b => b.producto_id === pid && b.ubicacion_id === patio.id && b.cantidad > 0 && b.daysLeft >= 0)
+      .sort((a, b) => a.caducidad.localeCompare(b.caducidad) || a.id - b.id);
+
+    let remaining = cantidad;
+    const deductMap = new Map();
+    const additions = [];
+
+    for (const b of candidates) {
+      if (remaining <= 0) break;
+      const take = Math.min(b.cantidad, remaining);
+      deductMap.set(b.id, take);
+      additions.push({ caducidad: b.caducidad, daysLeft: b.daysLeft, qty: take });
+      remaining -= take;
+    }
+
+    const moved = cantidad - remaining;
+    if (moved <= 0) {
+      return { ok: false, mensaje: 'No hay stock disponible en Patio para trasladar.' };
+    }
+
+    const nextBatches = prevBatches
+      .map(b => (deductMap.has(b.id) ? { ...b, cantidad: b.cantidad - deductMap.get(b.id) } : { ...b }))
+      .filter(b => b.cantidad > 0);
+
+    for (const add of additions) {
+      const dest = nextBatches.find(
+        b => b.producto_id === pid && b.ubicacion_id === cam.id && b.caducidad === add.caducidad
+      );
+      if (dest) {
+        dest.cantidad += add.qty;
+      } else {
+        nextBatches.push({
+          id: -Math.floor(Date.now() + Math.random() * 1000),
+          producto_id: pid,
+          ubicacion_id: cam.id,
+          cantidad: add.qty,
+          caducidad: add.caducidad,
+          prioridad_barra: false,
+          daysLeft: add.daysLeft,
+        });
+      }
+    }
+
+    this.setState({ batches: nextBatches });
+    return { ok: true, moved, prevBatches };
+  }
+
+  optimisticTogglePriority(loteId) {
+    const lid = Number(loteId);
+    const prevBatches = this.state.batches;
+    const nextBatches = prevBatches.map(b =>
+      b.id === lid ? { ...b, prioridad_barra: !b.prioridad_barra } : b
+    );
+    this.setState({ batches: nextBatches });
+    return { ok: true, prevBatches };
   }
 
   setActiveTab(tab) {
