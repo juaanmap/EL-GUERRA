@@ -13,11 +13,14 @@ export function initCRM() {
     customerStore.setSearchQuery(e.target.value.trim());
   });
 
-  document.getElementById('crm-tbody')?.addEventListener('click', (e) => {
+  const handleQuickBook = (e) => {
     const btn = e.target.closest('[data-quick-book]');
     if (!btn) return;
     quickBookFromCrm(btn.dataset.quickBook);
-  });
+  };
+
+  document.getElementById('crm-tbody')?.addEventListener('click', handleQuickBook);
+  document.getElementById('crm-mobile-list')?.addEventListener('click', handleQuickBook);
 
   renderCrmTable();
 }
@@ -25,33 +28,60 @@ export function initCRM() {
 function renderCrmTable() {
   const filtered = customerStore.getFiltered();
   const tbody = document.getElementById('crm-tbody');
-  if (!tbody) return;
+  const mobileList = document.getElementById('crm-mobile-list');
+  if (!tbody && !mobileList) return;
 
   if (filtered.length === 0) {
     const msg = customerStore.searchQuery
       ? 'Ningún cliente coincide con la búsqueda.'
       : 'Aún no hay clientes guardados en el fichero.';
-    tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-[var(--eg-ink-muted)] text-xs">${msg}</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-[var(--eg-ink-muted)] text-xs">${msg}</td></tr>`;
+    if (mobileList) mobileList.innerHTML = `<p class="py-10 px-4 text-center text-[var(--eg-ink-muted)] text-xs">${msg}</p>`;
     return;
   }
 
-  tbody.innerHTML = filtered.map(c => `
-    <tr class="hover:bg-[var(--eg-surface-muted)]/70 transition">
-      <td class="py-3 px-4 font-semibold text-[var(--eg-ink)]">${escapeHTML(c.name)}</td>
-      <td class="py-3 px-4 font-mono text-xs text-[var(--eg-ink-soft)] tabular-nums">${escapeHTML(c.phone)}</td>
-      <td class="py-3 px-4 text-center tabular-nums">
-        <span class="bg-[var(--eg-olive-soft)] text-[var(--eg-olive)] font-bold text-xs px-2.5 py-0.5 rounded-full">${c.visits}</span>
-      </td>
-      <td class="py-3 px-4 font-medium text-[var(--eg-ink-soft)]">${escapeHTML(c.favZone)}</td>
-      <td class="py-3 px-4 text-xs text-[var(--eg-ink-muted)]">${escapeHTML(c.notes || '—')}</td>
-      <td class="py-3 px-4 text-right">
-        <button type="button" data-quick-book="${escapeHTML(c.phone)}" class="eg-btn-secondary inline-flex items-center gap-1.5 text-xs px-3 py-1.5">
+  if (tbody) {
+    tbody.innerHTML = filtered.map(c => `
+      <tr class="hover:bg-[var(--eg-surface-muted)]/70 transition">
+        <td class="py-3 px-4 font-semibold text-[var(--eg-ink)]">${escapeHTML(c.name)}</td>
+        <td class="py-3 px-4 font-mono text-xs text-[var(--eg-ink-soft)] tabular-nums">${escapeHTML(c.phone)}</td>
+        <td class="py-3 px-4 text-center tabular-nums">
+          <span class="bg-[var(--eg-olive-soft)] text-[var(--eg-olive)] font-bold text-xs px-2.5 py-0.5 rounded-full">${c.visits}</span>
+        </td>
+        <td class="py-3 px-4 font-medium text-[var(--eg-ink-soft)]">${escapeHTML(c.favZone)}</td>
+        <td class="py-3 px-4 text-xs text-[var(--eg-ink-muted)]">${escapeHTML(c.notes || '—')}</td>
+        <td class="py-3 px-4 text-right">
+          <button type="button" data-quick-book="${escapeHTML(c.phone)}" class="eg-btn-secondary inline-flex items-center gap-1.5 text-xs px-3 py-1.5">
+            <span>Reservar en ${escapeHTML(c.favZone)}</span>
+            ${icon('arrowRight', 'w-3.5 h-3.5 text-[var(--eg-accent)]')}
+          </button>
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  if (mobileList) {
+    mobileList.innerHTML = filtered.map(c => `
+      <div class="p-3.5 space-y-2.5">
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <p class="font-semibold text-sm text-[var(--eg-ink)] truncate">${escapeHTML(c.name)}</p>
+            <p class="font-mono text-xs text-[var(--eg-ink-muted)] mt-0.5 tabular-nums">${escapeHTML(c.phone)}</p>
+          </div>
+          <span class="shrink-0 bg-[var(--eg-olive-soft)] text-[var(--eg-olive)] font-bold text-xs px-2.5 py-0.5 rounded-full tabular-nums">
+            ${c.visits} ${c.visits === 1 ? 'visita' : 'visitas'}
+          </span>
+        </div>
+
+        ${c.notes ? `<p class="text-xs text-[var(--eg-ink-soft)] bg-[var(--eg-surface-muted)] px-2.5 py-1.5 rounded-lg border border-[var(--eg-border)]">${escapeHTML(c.notes)}</p>` : ''}
+
+        <button type="button" data-quick-book="${escapeHTML(c.phone)}" class="eg-btn-secondary min-h-[40px] w-full inline-flex items-center justify-center gap-1.5 text-xs px-3 py-2">
           <span>Reservar en ${escapeHTML(c.favZone)}</span>
           ${icon('arrowRight', 'w-3.5 h-3.5 text-[var(--eg-accent)]')}
         </button>
-      </td>
-    </tr>
-  `).join('');
+      </div>
+    `).join('');
+  }
 }
 
 function quickBookFromCrm(phone) {

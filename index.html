@@ -21,7 +21,7 @@
   <div id="auth-screen" class="fixed inset-0 bg-[#1a1512] z-50 flex items-center justify-center p-4">
     <div class="bg-[#fbf8f3] text-[#1f1a17] rounded-2xl shadow-2xl max-w-sm w-full p-7 border border-[#e5dccd] border-t-4 border-t-brand-500 space-y-6">
       <div class="text-center space-y-2.5">
-        <img src="/EL-GUERRA/logo.svg" alt="Restaurante El Guerra" class="h-20 w-auto mx-auto object-contain" />
+        <img src="/EL-GUERRA/logo-elguerra.png" alt="Restaurante El Guerra" class="h-20 w-auto mx-auto object-contain" />
         <div>
           <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-brand-600">Granada · Sala &amp; Bodega</p>
           <h1 class="font-display text-2xl font-semibold text-[#1f1a17] mt-0.5">Acceso del equipo</h1>
@@ -75,7 +75,7 @@
     <!-- Marca / Logotipo El Guerra -->
     <div class="px-5 pt-5 pb-4 border-b border-[var(--eg-border)]">
       <div class="flex flex-col items-start">
-        <img src="/EL-GUERRA/logo.svg" alt="El Guerra" class="eg-logo-mark h-14 w-auto object-contain" />
+        <img src="/EL-GUERRA/logo-elguerra.png" alt="El Guerra" class="eg-logo-mark h-12 w-auto object-contain" />
         <p class="text-[10px] font-bold uppercase tracking-[0.2em] text-[var(--eg-accent)] mt-2">Granada · Sala &amp; Bodega</p>
       </div>
     </div>
@@ -130,7 +130,7 @@
       <div class="max-w-7xl mx-auto px-4 lg:px-6 h-14 flex items-center justify-between gap-3">
         <!-- Izquierda: Logo en móvil / Título editorial en escritorio -->
         <div class="flex items-center gap-3 min-w-0">
-          <img src="/EL-GUERRA/logo.svg" alt="El Guerra" class="eg-logo-mark md:hidden h-9 w-auto object-contain shrink-0" />
+          <img src="/EL-GUERRA/logo-elguerra.png" alt="El Guerra" class="eg-logo-mark md:hidden h-9 w-auto object-contain shrink-0" />
           <div class="min-w-0">
             <h1 id="topbar-page-title" class="font-display text-lg md:text-xl font-semibold leading-tight text-[var(--eg-ink)] truncate">Servicio y Salas</h1>
             <p id="topbar-page-subtitle" class="hidden sm:block text-[11px] text-[var(--eg-ink-muted)] truncate">Cuadrante diario, salones y lista de espera</p>
@@ -160,8 +160,12 @@
             <span id="print-pending-badge" class="hidden bg-amber-300 text-stone-950 text-[10px] font-black px-1.5 py-0.5 rounded-full tabular-nums">0</span>
           </button>
 
-          <button type="button" id="btn-sound-toggle" title="Activar o silenciar aviso sonoro" class="eg-icon-btn w-8 h-8 flex items-center justify-center text-xs font-semibold">🔔</button>
-          <button type="button" id="btn-header-theme" title="Cambiar modo día/noche" class="eg-icon-btn w-8 h-8 flex items-center justify-center text-xs font-semibold">🌙</button>
+          <button type="button" id="btn-sound-toggle" title="Activar o silenciar aviso sonoro" class="eg-icon-btn w-8 h-8 flex items-center justify-center">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          </button>
+          <button type="button" id="btn-header-theme" title="Cambiar modo día/noche" class="eg-icon-btn w-8 h-8 flex items-center justify-center">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </button>
           <button type="button" id="btn-logout" title="Cerrar sesión" class="eg-icon-btn h-8 px-2.5 flex items-center gap-1.5 text-xs font-semibold hover:text-rose-700">
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
             <span class="hidden lg:inline">Salir</span>
@@ -324,7 +328,11 @@
                 </div>
               </div>
 
-              <div class="overflow-x-auto">
+              <!-- Vista tarjetas en móvil (< md) -->
+              <div id="bookings-mobile-list" class="md:hidden divide-y divide-[var(--eg-border)]"></div>
+
+              <!-- Vista tabla en escritorio (md+) -->
+              <div class="hidden md:block overflow-x-auto">
                 <table class="w-full text-left border-collapse">
                   <thead>
                     <tr class="bg-[var(--eg-surface-muted)] border-b border-[var(--eg-border)] text-[10px] font-bold uppercase tracking-wider text-[var(--eg-ink-muted)]">
@@ -366,7 +374,11 @@
         </div>
 
         <div class="eg-card overflow-hidden">
-          <div class="overflow-x-auto">
+          <!-- Vista tarjetas en móvil (< md) -->
+          <div id="crm-mobile-list" class="md:hidden divide-y divide-[var(--eg-border)]"></div>
+
+          <!-- Vista tabla en escritorio (md+) -->
+          <div class="hidden md:block overflow-x-auto">
             <table class="w-full text-left border-collapse">
               <thead>
                 <tr class="bg-[var(--eg-surface-muted)] border-b border-[var(--eg-border)] text-[10px] font-bold uppercase tracking-wider text-[var(--eg-ink-muted)]">
@@ -672,7 +684,7 @@
   <section id="print-sheet" class="hidden print:block p-4 text-black bg-white">
     <div class="flex justify-between items-end border-b-2 border-black pb-2.5 mb-4">
       <div class="flex items-center gap-3.5">
-        <img src="/EL-GUERRA/logo.svg" alt="El Guerra" class="print-logo h-12 w-auto" />
+        <img src="/EL-GUERRA/logo-elguerra.png" alt="El Guerra" class="print-logo h-12 w-auto" />
         <div>
           <h1 class="text-lg font-black uppercase tracking-tight">Hoja de Servicio y Montaje de Sala</h1>
           <p class="text-xs font-semibold mt-0.5">

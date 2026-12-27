@@ -6,6 +6,7 @@ import { getDB, getCurrentUserRole } from './auth.js';
 import { showToast, escapeHTML, toggleDarkMode } from '../utils/dom.js';
 import { getLocalDateString, normalizeTime } from '../utils/date.js';
 import { exportClientsCSV, exportReservasCSV } from '../utils/export.js';
+import { icon } from '../utils/icons.js';
 import { TENANT_ID } from '../config.js';
 
 export function initAdmin() {
@@ -21,8 +22,26 @@ export function initAdmin() {
     }
   });
 
-  document.getElementById('btn-theme-toggle')?.addEventListener('click', toggleDarkMode);
-  document.getElementById('btn-header-theme')?.addEventListener('click', toggleDarkMode);
+  const syncThemeIcons = () => {
+    const isDark =
+      document.documentElement.classList.contains('dark-mode') ||
+      document.body.classList.contains('dark-mode');
+    const headerBtn = document.getElementById('btn-header-theme');
+    if (headerBtn) {
+      headerBtn.innerHTML = icon(isDark ? 'sun' : 'moon', 'w-4 h-4');
+      headerBtn.title = isDark ? 'Cambiar a Bistró Día' : 'Cambiar a Turno Noche';
+    }
+  };
+
+  const handleThemeToggle = () => {
+    toggleDarkMode();
+    syncThemeIcons();
+  };
+
+  syncThemeIcons();
+  queueMicrotask(syncThemeIcons);
+  document.getElementById('btn-theme-toggle')?.addEventListener('click', handleThemeToggle);
+  document.getElementById('btn-header-theme')?.addEventListener('click', handleThemeToggle);
 
   document.getElementById('admin-password-form')?.addEventListener('submit', handleAdminPasswordUpdate);
 

@@ -8,6 +8,7 @@ import { waitlistStore } from '../stores/WaitlistStore.js';
 import { loadStockData } from './stock/stockApi.js';
 import { showToast, syncZoneSelects, createRateLimiter } from '../utils/dom.js';
 import { getLocalDateString, normalizeTime } from '../utils/date.js';
+import { icon } from '../utils/icons.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, TENANT_ID } from '../config.js';
 
 const db = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -33,7 +34,8 @@ function updateSoundButtonUI() {
   const btn = document.getElementById('btn-sound-toggle');
   if (!btn) return;
   const enabled = isSoundEnabled();
-  btn.textContent = enabled ? '🔔' : '🔕';
+  btn.innerHTML = icon(enabled ? 'bell' : 'bellOff', 'w-4 h-4');
+  btn.classList.toggle('opacity-55', !enabled);
   btn.title = enabled
     ? 'Aviso sonoro activado (clic para silenciar)'
     : 'Aviso sonoro silenciado (clic para activar)';

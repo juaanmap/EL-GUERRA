@@ -106,8 +106,7 @@ function setupDelegatedActions() {
     toggleZoneActive(btn.dataset.toggleZone);
   });
 
-  const tbody = document.getElementById('bookings-tbody');
-  tbody?.addEventListener('click', (e) => {
+  const handleListClick = (e) => {
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
     const id = Number(btn.dataset.id);
@@ -118,12 +117,18 @@ function setupDelegatedActions() {
     else if (action === 'edit') openEditModal(id);
     else if (action === 'cancel') deleteBooking(id);
     else if (action === 'restore') restoreBooking(id);
-  });
+  };
 
-  tbody?.addEventListener('change', (e) => {
+  const handleListChange = (e) => {
     const select = e.target.closest('select[data-action="move-zone"]');
     if (!select) return;
     moveBookingZone(Number(select.dataset.id), select.value);
+  };
+
+  ['bookings-tbody', 'bookings-mobile-list'].forEach(elId => {
+    const el = document.getElementById(elId);
+    el?.addEventListener('click', handleListClick);
+    el?.addEventListener('change', handleListChange);
   });
 }
 
@@ -444,7 +449,8 @@ function renderTimeline() {
 
 function renderBookings() {
   const tbody = document.getElementById('bookings-tbody');
-  if (!tbody) return;
+  const mobileList = document.getElementById('bookings-mobile-list');
+  if (!tbody && !mobileList) return;
 
   const currentTurno = zoneStore.currentTurno;
   const currentZoneFilter = zoneStore.currentZoneFilter;
@@ -473,59 +479,125 @@ function renderBookings() {
   list.sort((a, b) => a.time.localeCompare(b.time));
 
   if (list.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="6" class="py-10 text-center text-[var(--eg-ink-muted)] text-xs">No hay reservas registradas con este filtro.</td></tr>';
+    if (tbody) {
+      tbody.innerHTML = '<tr><td colspan="6" class="py-10 text-center text-[var(--eg-ink-muted)] text-xs">No hay reservas registradas con este filtro.</td></tr>';
+    }
+    if (mobileList) {
+      mobileList.innerHTML = '<p class="py-10 px-4 text-center text-[var(--eg-ink-muted)] text-xs">No hay reservas registradas con este filtro.</p>';
+    }
     return;
   }
 
-  tbody.innerHTML = list.map(b => {
-    const isPending = b.status === 'Pendiente grupo';
-    const isCancelled = b.status === 'Cancelada';
-    const printState = getBookingPrintState(b);
-    const printTag = printState === 'new'
-      ? '<span class="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-300 text-stone-950 ml-1.5">NUEVA TRAS IMPRIMIR</span>'
-      : printState === 'modified'
-        ? '<span class="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-200 text-sky-950 ml-1.5">EDITADA</span>'
-        : '';
-    const statusBadgeClass = isCancelled
-      ? 'bg-rose-100 text-rose-800'
-      : isPending
-        ? 'bg-[var(--eg-ochre-soft)] text-[var(--eg-ochre)]'
-        : 'bg-[var(--eg-olive-soft)] text-[var(--eg-olive)]';
+  const zoneOptions = (selectedZone) =>
+    zoneStore.zones.map(z => `<option value="${escapeHTML(z.name)}" ${selectedZone === z.name ? 'selected' : ''}>${escapeHTML(z.name)}</option>`).join('');
 
-    return `
-      <tr class="transition ${isCancelled ? 'bg-rose-50/40 opacity-70' : isPending ? 'bg-amber-50/60' : 'hover:bg-[var(--eg-surface-muted)]/70'}">
-        <td class="py-2.5 px-3 font-mono font-semibold text-xs text-[var(--eg-ink)] tabular-nums">${escapeHTML(b.time)}</td>
-        <td class="py-2.5 px-3">
-          <div class="font-semibold text-[var(--eg-ink)] text-sm ${isCancelled ? 'line-through' : ''}">${escapeHTML(b.name)}${printTag}</div>
-          <div class="text-xs text-[var(--eg-ink-muted)] font-mono">${escapeHTML(b.phone)}${b.notes ? ` · <span class="text-[var(--eg-ink-soft)] font-sans">${escapeHTML(b.notes)}</span>` : ''}</div>
-        </td>
-        <td class="py-2.5 px-3 text-center tabular-nums">
-          <span class="inline-block font-bold text-xs px-2 py-0.5 rounded-md bg-[var(--eg-surface-muted)] border border-[var(--eg-border)] text-[var(--eg-ink)]">${b.pax}</span>
-        </td>
-        <td class="py-2.5 px-3">
-          <select ${isCancelled ? 'disabled' : ''} data-action="move-zone" data-id="${b.id}" class="eg-input px-2 py-1 text-xs font-medium">
-            ${zoneStore.zones.map(z => `<option value="${escapeHTML(z.name)}" ${b.zone === z.name ? 'selected' : ''}>${escapeHTML(z.name)}</option>`).join('')}
-          </select>
-        </td>
-        <td class="py-2.5 px-3">
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${statusBadgeClass}">${escapeHTML(b.status)}</span>
-            ${!isCancelled ? (b.waConfirmed
-              ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-[var(--eg-olive-soft)] text-[var(--eg-olive)]">${icon('check', 'w-3 h-3')} Asiste</span>`
-              : `<button type="button" data-action="reconfirm" data-id="${b.id}" class="text-[10px] font-semibold px-2 py-0.5 rounded border border-[var(--eg-border-strong)] hover:border-[var(--eg-accent)] hover:text-[var(--eg-accent)] bg-[var(--eg-surface)] transition">Reconfirmar</button>`) : ''}
+  if (tbody) {
+    tbody.innerHTML = list.map(b => {
+      const isPending = b.status === 'Pendiente grupo';
+      const isCancelled = b.status === 'Cancelada';
+      const printState = getBookingPrintState(b);
+      const printTag = printState === 'new'
+        ? '<span class="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-300 text-stone-950 ml-1.5">NUEVA TRAS IMPRIMIR</span>'
+        : printState === 'modified'
+          ? '<span class="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-200 text-sky-950 ml-1.5">EDITADA</span>'
+          : '';
+      const statusBadgeClass = isCancelled
+        ? 'bg-rose-100 text-rose-800'
+        : isPending
+          ? 'bg-[var(--eg-ochre-soft)] text-[var(--eg-ochre)]'
+          : 'bg-[var(--eg-olive-soft)] text-[var(--eg-olive)]';
+
+      return `
+        <tr class="transition ${isCancelled ? 'bg-rose-50/40 opacity-70' : isPending ? 'bg-amber-50/60' : 'hover:bg-[var(--eg-surface-muted)]/70'}">
+          <td class="py-2.5 px-3 font-mono font-semibold text-xs text-[var(--eg-ink)] tabular-nums">${escapeHTML(b.time)}</td>
+          <td class="py-2.5 px-3">
+            <div class="font-semibold text-[var(--eg-ink)] text-sm ${isCancelled ? 'line-through' : ''}">${escapeHTML(b.name)}${printTag}</div>
+            <div class="text-xs text-[var(--eg-ink-muted)] font-mono">${escapeHTML(b.phone)}${b.notes ? ` · <span class="text-[var(--eg-ink-soft)] font-sans">${escapeHTML(b.notes)}</span>` : ''}</div>
+          </td>
+          <td class="py-2.5 px-3 text-center tabular-nums">
+            <span class="inline-block font-bold text-xs px-2 py-0.5 rounded-md bg-[var(--eg-surface-muted)] border border-[var(--eg-border)] text-[var(--eg-ink)]">${b.pax}</span>
+          </td>
+          <td class="py-2.5 px-3">
+            <select ${isCancelled ? 'disabled' : ''} data-action="move-zone" data-id="${b.id}" class="eg-input px-2 py-1 text-xs font-medium">
+              ${zoneOptions(b.zone)}
+            </select>
+          </td>
+          <td class="py-2.5 px-3">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${statusBadgeClass}">${escapeHTML(b.status)}</span>
+              ${!isCancelled ? (b.waConfirmed
+                ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold px-1.5 py-0.5 rounded bg-[var(--eg-olive-soft)] text-[var(--eg-olive)]">${icon('check', 'w-3 h-3')} Asiste</span>`
+                : `<button type="button" data-action="reconfirm" data-id="${b.id}" class="text-[10px] font-semibold px-2 py-0.5 rounded border border-[var(--eg-border-strong)] hover:border-[var(--eg-accent)] hover:text-[var(--eg-accent)] bg-[var(--eg-surface)] transition">Reconfirmar</button>`) : ''}
+            </div>
+            <span class="block text-[10px] text-[var(--eg-ink-muted)] mt-0.5">Vía ${escapeHTML(b.origin)}</span>
+          </td>
+          <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
+            ${isCancelled
+              ? `<button type="button" data-action="restore" data-id="${b.id}" class="eg-btn-primary text-[11px] px-2.5 py-1">Reactivar</button>`
+              : `${isPending ? `<button type="button" data-action="approve" data-id="${b.id}" class="bg-[var(--eg-ochre)] hover:opacity-90 text-white text-[11px] font-semibold px-2.5 py-1 rounded-md">Aprobar</button>` : ''}
+                 <button type="button" data-action="edit" data-id="${b.id}" class="eg-btn-secondary text-xs px-2.5 py-1">Editar</button>
+                 <button type="button" data-action="cancel" data-id="${b.id}" title="Cancelar reserva" class="text-[var(--eg-ink-muted)] hover:text-rose-700 text-xs font-bold px-1.5 py-1">&times;</button>`}
+          </td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  if (mobileList) {
+    mobileList.innerHTML = list.map(b => {
+      const isPending = b.status === 'Pendiente grupo';
+      const isCancelled = b.status === 'Cancelada';
+      const printState = getBookingPrintState(b);
+      const printTag = printState === 'new'
+        ? '<span class="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-300 text-stone-950">NUEVA</span>'
+        : printState === 'modified'
+          ? '<span class="inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-200 text-sky-950">EDITADA</span>'
+          : '';
+      const statusBadgeClass = isCancelled
+        ? 'bg-rose-100 text-rose-800'
+        : isPending
+          ? 'bg-[var(--eg-ochre-soft)] text-[var(--eg-ochre)]'
+          : 'bg-[var(--eg-olive-soft)] text-[var(--eg-olive)]';
+
+      return `
+        <div class="p-3.5 space-y-2.5 ${isCancelled ? 'bg-rose-50/40 opacity-75' : isPending ? 'bg-amber-50/60' : ''}">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-mono font-bold text-xs px-2 py-0.5 rounded bg-[var(--eg-surface-muted)] border border-[var(--eg-border)] text-[var(--eg-ink)] tabular-nums">${escapeHTML(b.time)}</span>
+                <span class="font-semibold text-sm text-[var(--eg-ink)] truncate ${isCancelled ? 'line-through' : ''}">${escapeHTML(b.name)}</span>
+                ${printTag}
+              </div>
+              <p class="text-xs text-[var(--eg-ink-muted)] font-mono mt-1 tabular-nums">
+                ${escapeHTML(b.phone)} · <span class="font-sans">Vía ${escapeHTML(b.origin)}</span>
+              </p>
+            </div>
+            <span class="shrink-0 font-bold text-xs px-2.5 py-1 rounded-lg bg-[var(--eg-accent-soft)] text-[var(--eg-accent)] tabular-nums">${b.pax} pax</span>
           </div>
-          <span class="block text-[10px] text-[var(--eg-ink-muted)] mt-0.5">Vía ${escapeHTML(b.origin)}</span>
-        </td>
-        <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
-          ${isCancelled
-            ? `<button type="button" data-action="restore" data-id="${b.id}" class="eg-btn-primary text-[11px] px-2.5 py-1">Reactivar</button>`
-            : `${isPending ? `<button type="button" data-action="approve" data-id="${b.id}" class="bg-[var(--eg-ochre)] hover:opacity-90 text-white text-[11px] font-semibold px-2.5 py-1 rounded-md">Aprobar</button>` : ''}
-               <button type="button" data-action="edit" data-id="${b.id}" class="eg-btn-secondary text-xs px-2.5 py-1">Editar</button>
-               <button type="button" data-action="cancel" data-id="${b.id}" title="Cancelar reserva" class="text-[var(--eg-ink-muted)] hover:text-rose-700 text-xs font-bold px-1.5 py-1">&times;</button>`}
-        </td>
-      </tr>
-    `;
-  }).join('');
+
+          ${b.notes ? `<p class="text-xs text-[var(--eg-ink-soft)] bg-[var(--eg-surface-muted)] px-2.5 py-1.5 rounded-lg border border-[var(--eg-border)]">${escapeHTML(b.notes)}</p>` : ''}
+
+          <div class="flex items-center justify-between gap-2">
+            <select ${isCancelled ? 'disabled' : ''} data-action="move-zone" data-id="${b.id}" class="eg-input flex-1 px-2.5 py-1.5 text-xs font-medium">
+              ${zoneOptions(b.zone)}
+            </select>
+            <span class="shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-full ${statusBadgeClass}">${escapeHTML(b.status)}</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+            ${isCancelled
+              ? `<button type="button" data-action="restore" data-id="${b.id}" class="eg-btn-primary min-h-[38px] flex-1 text-xs px-3 py-1.5">Reactivar reserva</button>`
+              : `${!b.waConfirmed
+                  ? `<button type="button" data-action="reconfirm" data-id="${b.id}" class="eg-btn-secondary min-h-[38px] flex-1 text-xs px-2.5 py-1.5">Reconfirmar</button>`
+                  : `<span class="inline-flex items-center justify-center gap-1 min-h-[38px] px-2.5 rounded-lg text-xs font-bold bg-[var(--eg-olive-soft)] text-[var(--eg-olive)]">${icon('check', 'w-3.5 h-3.5')} Asiste</span>`}
+                 ${isPending ? `<button type="button" data-action="approve" data-id="${b.id}" class="bg-[var(--eg-ochre)] text-white min-h-[38px] text-xs font-semibold px-3 py-1.5 rounded-lg">Aprobar</button>` : ''}
+                 <button type="button" data-action="edit" data-id="${b.id}" class="eg-btn-secondary min-h-[38px] text-xs px-3 py-1.5">Editar</button>
+                 <button type="button" data-action="cancel" data-id="${b.id}" title="Cancelar reserva" class="min-h-[38px] px-3 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold">&times;</button>`}
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
 }
 
 function renderAll() {
