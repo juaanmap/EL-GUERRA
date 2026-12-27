@@ -4,9 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>El Guerra · Gestión de Sala y Bodega — Granada</title>
-  <link rel="icon" type="image/png" sizes="64x64" href="/EL-GUERRA/favicon.png?v=3" />
-  <link rel="apple-touch-icon" sizes="180x180" href="/EL-GUERRA/apple-touch-icon.png?v=2" />
-  <link rel="manifest" href="/EL-GUERRA/manifest.json?v=4" />
+  <link rel="icon" type="image/png" sizes="64x64" href="/EL-GUERRA/favicon.png?v=5" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/EL-GUERRA/apple-touch-icon.png?v=5" />
+  <link rel="manifest" href="/EL-GUERRA/manifest.json?v=5" />
   <meta name="theme-color" content="#fbf8f3" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -448,6 +448,67 @@
                 Actualizar contraseña
               </button>
             </form>
+          </div>
+        </div>
+
+        <!-- SALUD DEL SISTEMA Y PARTE DIARIO IA -->
+        <div class="eg-card overflow-hidden">
+          <div class="p-4 border-b border-[var(--eg-border)] flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Salud y mejoras (Parte diario IA)</h3>
+              <p class="text-xs text-[var(--eg-ink-muted)]">Diagnóstico automático nocturno, sugerencias de mejora y ajustes de consumo por 100 pax.</p>
+            </div>
+            <button type="button" id="btn-refresh-health" class="eg-btn-secondary text-xs px-3 py-1.5">
+              Actualizar
+            </button>
+          </div>
+          <div id="admin-daily-report-body" class="p-4 text-xs text-[var(--eg-ink-muted)]">
+            Cargando último parte diario...
+          </div>
+        </div>
+
+        <!-- CAJA NEGRA: ERRORES Y AVISOS DE LA APP -->
+        <div class="eg-card overflow-hidden">
+          <div class="p-4 border-b border-[var(--eg-border)] flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <div>
+                <div class="flex items-center gap-2">
+                  <h3 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Caja negra · Registros técnicos</h3>
+                  <span id="admin-logs-pending-badge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--eg-accent-soft)] text-[var(--eg-accent)] tabular-nums">0 pendientes</span>
+                </div>
+                <p class="text-xs text-[var(--eg-ink-muted)]">Fallos de navegador, promesas rotas o incidencias de red capturadas en silencio.</p>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="logs-status-filter" class="eg-input px-2.5 py-1.5 text-xs font-medium">
+                <option value="PENDIENTES">Solo pendientes</option>
+                <option value="TODOS">Todos</option>
+                <option value="RESUELTOS">Solo resueltos</option>
+              </select>
+              <button type="button" id="btn-test-app-log" class="eg-btn-secondary text-xs px-3 py-1.5">
+                Probar registro
+              </button>
+              <button type="button" id="btn-resolve-all-logs" class="eg-btn-secondary text-xs px-3 py-1.5">
+                Resolver todos
+              </button>
+              <button type="button" id="btn-refresh-logs" class="eg-btn-primary text-xs px-3 py-1.5">
+                Actualizar
+              </button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-[var(--eg-surface-muted)] border-b border-[var(--eg-border)] text-[10px] font-bold uppercase tracking-wider text-[var(--eg-ink-muted)]">
+                  <th class="py-2.5 px-4">Fecha / Hora</th>
+                  <th class="py-2.5 px-4">Nivel / Origen</th>
+                  <th class="py-2.5 px-4">Contexto</th>
+                  <th class="py-2.5 px-4">Mensaje</th>
+                  <th class="py-2.5 px-4 text-right">Estado</th>
+                </tr>
+              </thead>
+              <tbody id="admin-logs-tbody" class="divide-y divide-[var(--eg-border)] text-xs"></tbody>
+            </table>
           </div>
         </div>
 

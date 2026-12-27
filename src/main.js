@@ -24,8 +24,10 @@ import { initGlobalUI } from './modules/ui.js';
 
 // Utils
 import { applySavedTheme } from './utils/dom.js';
+import { initErrorLogger } from './utils/logger.js';
 
 document.addEventListener('DOMContentLoaded', async () => {
+  initErrorLogger();
   applySavedTheme();
   initGlobalUI();
 
