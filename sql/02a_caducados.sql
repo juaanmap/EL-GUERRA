@@ -1,7 +1,6 @@
 -- El Guerra · Tarea 2, parte 1. Se puede ejecutar varias veces sin problema.
 -- 1) El conteo solo cuadra lotes válidos (antes contaba también los caducados).
 -- 2) La merma retira primero lo caducado, aunque haya otro lote con prioridad de barra.
--- 3) Nadie puede cambiarse el rol ni el restaurante desde la app, salvo un superadmin.
 begin;
 
 create or replace function public.stock_fijar_conteo(
@@ -187,41 +186,5 @@ begin
   return v_result;
 end;
 $function$;
-
-create or replace function public.proteger_rol_perfil()
-returns trigger
-language plpgsql security definer set search_path to 'public'
-as $function$
-begin
-  -- Solo se vigila a quien entra desde la app. El panel de Supabase, las altas
-  -- de Auth y la clave de servicio siguen funcionando igual.
-  if coalesce(auth.jwt() ->> 'role', '') not in ('anon', 'authenticated') then
-    return new;
-  end if;
-
-  if tg_op = 'UPDATE'
-     and new.id = old.id
-     and new.rol is not distinct from old.rol
-     and new.tenant_id is not distinct from old.tenant_id then
-    return new;
-  end if;
-
-  -- Un superadmin puede gestionar perfiles, pero solo de su restaurante
-  if exists (
-    select 1 from public.perfiles p
-    where p.id = auth.uid() and p.rol = 'superadmin' and p.tenant_id = new.tenant_id
-      and (tg_op = 'INSERT' or p.tenant_id = old.tenant_id)
-  ) then
-    return new;
-  end if;
-
-  raise exception 'No autorizado: solo un superadmin puede cambiar roles';
-end;
-$function$;
-
-drop trigger if exists proteger_rol_perfil on public.perfiles;
-create trigger proteger_rol_perfil
-  before insert or update on public.perfiles
-  for each row execute function public.proteger_rol_perfil();
 
 commit;
