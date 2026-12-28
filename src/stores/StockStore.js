@@ -192,6 +192,48 @@ class StockStore extends BaseStore {
     return { ok: true, moved, prevBatches };
   }
 
+  optimisticAddBatch(productId, ubicacionId, cantidad, caducidad) {
+    const batches = this.state.batches.map(b => ({ ...b }));
+    const same = batches.find(b =>
+      b.producto_id === Number(productId) && b.ubicacion_id === Number(ubicacionId) && b.caducidad === caducidad);
+    if (same) same.cantidad += Number(cantidad);
+    else {
+      batches.push({
+        id: -Math.floor(Date.now() + Math.random() * 1000),
+        producto_id: Number(productId),
+        ubicacion_id: Number(ubicacionId),
+        cantidad: Number(cantidad),
+        caducidad,
+        prioridad_barra: false,
+        daysLeft: calculateDaysLeft(caducidad),
+      });
+    }
+    this.setState({ batches });
+    return { ok: true };
+  }
+
+  /** Igual que el servidor: el conteo solo toca lo que no está caducado. */
+  optimisticSetCount(productId, ubicacionId, cantidad) {
+    const valid = this.state.batches.filter(b =>
+      b.producto_id === Number(productId) && b.ubicacion_id === Number(ubicacionId) && b.cantidad > 0 && b.daysLeft >= 0);
+    const diff = Number(cantidad) - valid.reduce((acc, b) => acc + b.cantidad, 0);
+    if (diff < 0) this.optimisticQuickOut(productId, ubicacionId, -diff);
+    if (diff > 0) {
+      const last = valid.map(b => b.caducidad).sort().at(-1);
+      this.optimisticAddBatch(productId, ubicacionId, diff, last || getLocalDateString(180));
+    }
+    return { ok: true };
+  }
+
+  /** Aplica en pantalla un apunte de la cola (ver stock/offlineQueue.js). */
+  applyOp({ tipo, datos }) {
+    const { producto_id: id, ubicacion_id: loc, cantidad } = datos;
+    if (tipo === 'salida') return this.optimisticQuickOut(id, loc, cantidad, datos.motivo === 'merma');
+    if (tipo === 'mover') return this.optimisticMovePatioToCamara(id, cantidad);
+    if (tipo === 'entrada') return this.optimisticAddBatch(id, loc, cantidad, datos.caducidad);
+    return this.optimisticSetCount(id, loc, cantidad);
+  }
+
   optimisticTogglePriority(loteId) {
     const lid = Number(loteId);
     const prevBatches = this.state.batches;

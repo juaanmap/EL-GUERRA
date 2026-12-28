@@ -42,11 +42,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   initPrint();
   initVoiceDemo();
 
-  await initAuth();
-
-  if ('serviceWorker' in navigator) {
+  // La app queda guardada en el móvil para abrir sin cobertura (en desarrollo estorbaría)
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
+    navigator.storage?.persist?.().catch(() => {});
   }
+
+  await initAuth();
 });
 
 if (import.meta.env.DEV) {

@@ -7,8 +7,8 @@ import {
   getPendingOptimisticCount,
   loadStockData,
   rpcEntradaLote,
-  rpcSalidaRapida,
-  rpcMoverPatioCamara,
+  recordOp,
+  canQueueCounts,
   rpcFijarConteo,
   rpcRecibirPedido,
   toggleLotePrioridad,
@@ -28,6 +28,8 @@ import { renderListaView, buildListText, buildPrintHTML } from './viewLista.js';
 import { renderProveedoresView } from './viewProveedores.js';
 import { renderFrigosView } from './viewFrigos.js';
 import { closeModal } from '../ui.js';
+import { isDisconnected } from '../connection.js';
+import { isNetworkError } from '../../utils/offlineStorage.js';
 import { showToast, showError } from '../../utils/dom.js';
 import { getLocalDateString } from '../../utils/date.js';
 import { debounce } from '../../utils/text.js';
@@ -182,6 +184,7 @@ function readNumber(input, fallback) {
 
 function reportStockError(err) {
   if (err?.isBusiness) showToast(err.message, true);
+  else if (isNetworkError(err) && !err.isTimeout) showToast('Sin cobertura: esto no se ha guardado. Prueba cuando vuelva la red', true);
   else showError('No se pudo guardar', err, 'stock');
 }
 
@@ -224,9 +227,49 @@ async function runOptimistic({ applyLocal, remoteCall, okMsg }) {
   }
 }
 
+/** Apunta en la cola y avisa. Sin red se queda en el móvil y se envía solo. */
+function record(ops, okMsg) {
+  let saved = true;
+  for (const op of ops) {
+    const res = recordOp(op);
+    if (!res.ok) {
+      showToast(res.mensaje || 'Operación no disponible', true);
+      return false;
+    }
+    saved = saved && res.saved;
+  }
+  if (!saved) showToast('Este móvil no tiene sitio para guardar. No cierres la app hasta que vuelva la red', true);
+  else showToast(isDisconnected() ? `${okMsg}. Guardado en el móvil` : okMsg);
+  return true;
+}
+
+const NEEDS_NETWORK = 'Sin cobertura: guárdalo cuando vuelva la red';
+
+function countOp(productId, locId, cantidad) {
+  const locName = stockStore.getLocationById(locId)?.tipo === 'patio' ? 'Patio' : 'Cámara';
+  return {
+    tipo: 'conteo',
+    texto: `Conteo de ${stockStore.getProductById(productId)?.nombre || 'bebida'} (${locName}): ${cantidad}`,
+    datos: { producto_id: Number(productId), ubicacion_id: Number(locId), cantidad: Number(cantidad) },
+  };
+}
+
 /** Guarda las cantidades una a una; lo que falle se queda escrito para reintentarlo. */
 async function saveCount() {
   const entries = [...countDraft];
+  if (canQueueCounts()) {
+    if (!record(entries.map(([key, value]) => countOp(...key.split(':'), value)), 'Conteo guardado')) return;
+    countDraft.clear();
+    persistCountDraft();
+    stockStore.setCounting(false);
+    renderStockModule(true);
+    return;
+  }
+  if (isDisconnected()) {
+    renderStockModule(true);
+    showToast('Sin cobertura: lo escrito no se pierde. Guárdalo cuando vuelva la red', true);
+    return;
+  }
   try {
     for (const [key, value] of entries) {
       const [producto_id, ubicacion_id] = key.split(':');
@@ -330,52 +373,31 @@ function setupDelegation() {
       const fromCamera = stockStore.getCameraTotal(id) > 0;
       const loc = Number(btn.dataset.loc) || (fromCamera ? stockStore.getMainCamera() : stockStore.getPatio())?.id;
       const locName = stockStore.getLocationById(loc)?.tipo === 'patio' ? 'Patio' : 'Cámara';
-      const idemKey = generateIdempotencyKey();
-      runOptimistic({
-        applyLocal: () => stockStore.optimisticQuickOut(id, loc, 1, false),
-        remoteCall: () => rpcSalidaRapida({
-          producto_id: id,
-          ubicacion_id: loc,
-          cantidad: 1,
-          motivo: 'salida_barra',
-          idempotency_key: idemKey,
-          skipReload: true,
-        }),
-        okMsg: `−1 de ${prod?.nombre || ''} (${locName})`,
-      });
+      record([{
+        tipo: 'salida',
+        texto: `−1 de ${prod?.nombre || ''} (${locName})`,
+        datos: { producto_id: id, ubicacion_id: loc, cantidad: 1, motivo: 'salida_barra' },
+      }], `−1 de ${prod?.nombre || ''} (${locName})`);
       return;
     }
 
     if (action === 'move-patio-cam') {
       const prod = stockStore.getProductById(btn.dataset.id);
-      const idemKey = generateIdempotencyKey();
-      runOptimistic({
-        applyLocal: () => stockStore.optimisticMovePatioToCamara(btn.dataset.id, 1),
-        remoteCall: () => rpcMoverPatioCamara({
-          producto_id: btn.dataset.id,
-          cantidad: 1,
-          idempotency_key: idemKey,
-          skipReload: true,
-        }),
-        okMsg: `1 de ${prod?.nombre || ''} pasada a Cámara`,
-      });
+      record([{
+        tipo: 'mover',
+        texto: `Pasar 1 de ${prod?.nombre || ''} a Cámara`,
+        datos: { producto_id: Number(btn.dataset.id), cantidad: 1 },
+      }], `1 de ${prod?.nombre || ''} pasada a Cámara`);
       return;
     }
 
     if (action === 'lote-merma') {
-      const idemKey = generateIdempotencyKey();
-      runOptimistic({
-        applyLocal: () => stockStore.optimisticQuickOut(btn.dataset.id, btn.dataset.loc, 1, true),
-        remoteCall: () => rpcSalidaRapida({
-          producto_id: btn.dataset.id,
-          ubicacion_id: btn.dataset.loc,
-          cantidad: 1,
-          motivo: 'merma',
-          idempotency_key: idemKey,
-          skipReload: true,
-        }),
-        okMsg: 'Tirada 1. No cuenta como gasto',
-      });
+      const prod = stockStore.getProductById(btn.dataset.id);
+      record([{
+        tipo: 'salida',
+        texto: `Tirar 1 de ${prod?.nombre || ''}`,
+        datos: { producto_id: Number(btn.dataset.id), ubicacion_id: Number(btn.dataset.loc), cantidad: 1, motivo: 'merma' },
+      }], 'Tirada 1. No cuenta como gasto');
       return;
     }
 
@@ -519,17 +541,42 @@ function setupDelegation() {
     const field = (name) => form.querySelector(`[name="${name}"]`);
 
     if (kind === 'direct-batch') {
+      const caducidad = field('caducidad').value || getLocalDateString(180);
+      if (canQueueCounts()) {
+        const id = Number(field('producto_id').value);
+        const cantidad = Number(field('cantidad').value);
+        if (record([{
+          tipo: 'entrada',
+          texto: `Llegada de ${cantidad} de ${stockStore.getProductById(id)?.nombre || ''}`,
+          datos: { producto_id: id, ubicacion_id: Number(field('ubicacion_id').value), cantidad, caducidad },
+        }], 'Entrada guardada')) closeModal('stock-sheet');
+        return;
+      }
+      if (isDisconnected()) {
+        showToast(NEEDS_NETWORK, true);
+        return;
+      }
       runSafe(async () => {
         await rpcEntradaLote({
           producto_id: field('producto_id').value,
           ubicacion_id: field('ubicacion_id').value,
           cantidad: field('cantidad').value,
-          caducidad: field('caducidad').value || getLocalDateString(180),
+          caducidad,
         });
         closeModal('stock-sheet');
       }, 'Entrada guardada');
     } else if (kind === 'fix-count') {
       const changed = [...form.querySelectorAll('[data-loc]')].filter(i => Number(i.value) !== Number(i.dataset.current));
+      if (canQueueCounts()) {
+        if (changed.length === 0 || record(changed.map(i => countOp(form.dataset.id, i.dataset.loc, i.value)), 'Cantidad guardada')) {
+          closeModal('stock-sheet');
+        }
+        return;
+      }
+      if (isDisconnected()) {
+        showToast(NEEDS_NETWORK, true);
+        return;
+      }
       runSafe(async () => {
         for (const input of changed) {
           await rpcFijarConteo({

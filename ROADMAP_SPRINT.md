@@ -20,11 +20,10 @@ Tareas sacadas de la revisión del código. Se hacen en orden, salvo que Direcci
 
 ## Bloque B · Modo Cámara / Sin Cobertura
 
-> Para abrir la app desde cero sin cobertura hace falta también la **25** (caché de `sw.js`). Conviene hacerla antes de la 12.
 
-- [ ] **10. Cola offline de movimientos.** Hoy, sin red, un "−1" se deshace y se pierde. Listo cuando salidas, mermas y pases de Patio a Cámara se guardan en el móvil (IndexedDB), sobreviven a cerrar la app y se envían en orden al volver la red, sin duplicarse. Incluye aviso de "X pendientes", reintento y cola separada por usuario. *(nuevo `stock/offlineQueue.js`, `stockApi.js`, `stock/index.js`)*
-- [ ] **11. Conteos y entradas de lote sin cobertura. [SQL]** `stock_fijar_conteo` y `stock_entrada_lote` se llaman sin clave antiduplicados, y un conteo que llega tarde puede pisar movimientos posteriores. Listo con clave única, hora real del conteo y aviso si el stock cambió entretanto. *(`stockApi.js`, `offlineQueue.js`, RPC de Supabase)*
-- [ ] **12. Arrancar con los últimos datos conocidos.** Al abrir sin red no se cargan ni la sesión ni el stock. Listo cuando se ve el último stock con "Datos de las HH:MM", y se borra al cerrar sesión. *(`auth.js`, `stockApi.js`, `StockStore.js`)*
+- [x] **10. Apuntar sin cobertura.** Salidas, tirados y pases de Patio a Cámara se guardan en el móvil, sobreviven a cerrar la app y se envían en orden al volver la red, sin duplicarse. Franja con lo pendiente, botón Reintentar y cola por usuario; lo que el servidor rechace queda avisado. *(`stock/offlineQueue.js`, `connection.js`; se usa localStorage, más simple que IndexedDB y suficiente)*
+- [x] **11. Conteos y llegadas sin cobertura. [SQL]** Con clave única y la hora real: un conteo que llega tarde respeta lo que otros móviles apuntaron después, y avisa. **Hay que ejecutar `sql/03_apuntar_sin_cobertura.sql`**; hasta entonces conteos y llegadas necesitan red.
+- [x] **12. Arrancar con los últimos datos conocidos.** La app abre al momento con el último stock y su hora, y luego se pone al día. Se borra al cerrar sesión. No guarda reservas ni datos de clientes.
 
 ## Bloque C · Velocidad en Barra y Sala
 
@@ -46,4 +45,4 @@ Tareas sacadas de la revisión del código. Se hacen en orden, salvo que Direcci
 
 - [ ] **23. Tests con Vitest y control del build.** Listo con `npm test` cubriendo caducidades, orden de salida de lotes, cajas recomendadas, pedidos con IVA, validaciones y CSV, y con GitHub Actions frenando el despliegue si fallan los tests o faltan las variables `VITE_*`. *(`package.json`, `tests/`, `deploy.yml`)*
 - [ ] **24. Limpieza de código muerto.** Funciones sin uso (`isValidEmail`, `formatTimeForDisplay`, `closeWaSimulator`, varios métodos de stores), `logo.svg` y dependencias que el código no importa (`@supabase/server`, `@vitejs/devtools*`). Superadmin y voz se pueden cargar solo al usarse. *(`src/`, `package.json`, `public/`)*
-- [ ] **25. Caché de `sw.js`.** Hoy el service worker no guarda nada y sin red la app no abre. Listo cuando abre sin cobertura, avisa de "Nueva versión disponible" y nunca guarda respuestas de Supabase. *(`public/sw.js`, `main.js`, `vite.config.js`)*
+- [x] **25. La app abre sin cobertura.** `sw.js` guarda los archivos de cada versión publicada y borra los de la anterior; con red siempre se abre la última, y si el servidor tarda más de 3 s, la guardada.

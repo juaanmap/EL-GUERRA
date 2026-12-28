@@ -5,7 +5,10 @@ import { bookingStore } from '../stores/BookingStore.js';
 import { customerStore } from '../stores/CustomerStore.js';
 import { stockStore } from '../stores/StockStore.js';
 import { waitlistStore } from '../stores/WaitlistStore.js';
-import { loadStockData } from './stock/stockApi.js';
+import { loadStockData, setSnapshotUser, showStockData, syncPendingOps } from './stock/stockApi.js';
+import { getPendingOps, setQueueUser } from './stock/offlineQueue.js';
+import { initConnection, isDisconnected, setConnection } from './connection.js';
+import { clearSnapshot, isNetworkError, readSnapshot } from '../utils/offlineStorage.js';
 import { showToast, showError, syncZoneSelects, createRateLimiter } from '../utils/dom.js';
 import { getLocalDateString, normalizeTime } from '../utils/date.js';
 import { icon } from '../utils/icons.js';
@@ -18,6 +21,8 @@ let realtimeChannel = null;
 let currentUserRole = 'sala';
 let currentUserEmail = '';
 let isSessionActive = false;
+let isSessionVerified = false; // false mientras solo se ven los últimos datos guardados
+let isResyncing = false;
 
 const reloadTimers = { reservas: null, espera: null, zonas: null, stock: null };
 
@@ -98,6 +103,9 @@ function setRealtimeIndicator(state) {
 function clearLocalSessionState() {
   if (!isSessionActive && !realtimeChannel) return;
   isSessionActive = false;
+  isSessionVerified = false;
+  clearSnapshot(); // los apuntes sin enviar se conservan: salen cuando vuelva a entrar su usuario
+  setSnapshotUser(null);
 
   Object.keys(reloadTimers).forEach(k => {
     if (reloadTimers[k]) {
@@ -131,6 +139,8 @@ function clearLocalSessionState() {
   document.getElementById('btn-wa-simulator')?.classList.add('hidden');
   document.getElementById('auth-screen')?.classList.remove('hidden');
   document.getElementById('force-password-modal')?.classList.add('hidden');
+  setQueueUser('');
+  setConnection({ failing: false, stockSavedAt: null, bookingsLoaded: false });
 
   const passInput = document.getElementById('login-password');
   if (passInput) passInput.value = '';
@@ -178,16 +188,71 @@ export async function handleLogin(e) {
 }
 
 export async function handleLogout() {
+  if (getPendingOps().length > 0) await syncPendingOps();
+  const pending = getPendingOps().length;
+  if (pending > 0 && !window.confirm(
+    `Apuntes sin enviar en este móvil: ${pending}. Se enviarán cuando vuelvas a entrar con tu usuario. ¿Salir igualmente?`
+  )) return;
   clearLocalSessionState();
-  await db.auth.signOut();
+  const { error } = await db.auth.signOut();
+  if (error) await db.auth.signOut({ scope: 'local' }); // sin red: al menos cerrar en este móvil
+}
+
+/** Sesión guardada en este móvil por Supabase, sin comprobar todavía con el servidor. */
+function getStoredUserId() {
+  try {
+    const key = Object.keys(localStorage).find(k => /^sb-.*-auth-token$/.test(k));
+    return key ? JSON.parse(localStorage.getItem(key))?.user?.id || '' : '';
+  } catch {
+    return '';
+  }
+}
+
+/** Abre al momento con el último stock guardado, haya red o no; luego se comprueba la sesión. */
+function openWithLastData() {
+  const snap = readSnapshot();
+  if (!snap) return;
+  if (snap.user.id !== getStoredUserId()) {
+    clearSnapshot();
+    return;
+  }
+  isSessionActive = true;
+  currentUserEmail = snap.user.email;
+  currentUserRole = snap.user.role;
+  document.getElementById('auth-screen')?.classList.add('hidden');
+  setQueueUser(snap.user.id);
+  setSnapshotUser({ id: snap.user.id, email: snap.user.email });
+  applyRoleToPanel();
+  showStockData(snap.user.role, snap.stock);
+  setConnection({ stockSavedAt: snap.savedAt });
+  setRealtimeIndicator(navigator.onLine ? 'CONNECTING' : 'OFFLINE');
+}
+
+/** Vuelve a ponerse al día: al recuperar la red, al pulsar Reintentar o cada 20 s si algo falló. */
+async function resync() {
+  if (!isSessionActive || isResyncing) return;
+  isResyncing = true;
+  try {
+    if (!isSessionVerified) await unlockApp();
+    else {
+      await loadInitialData();
+      if (!isDisconnected()) subscribeRealtime();
+    }
+  } finally {
+    isResyncing = false;
+  }
 }
 
 async function unlockApp() {
-  const { data: { user } } = await db.auth.getUser();
-  if (!user) return;
-
-  isSessionActive = true;
-  currentUserEmail = user.email || '';
+  const { data, error: userError } = await db.auth.getUser();
+  const user = data?.user;
+  if (!user) {
+    if (userError && isNetworkError(userError)) {
+      setConnection({ failing: true });
+      if (!isSessionActive) showToast('No hay conexión con el servidor. Prueba en un momento', true);
+    } else clearLocalSessionState();
+    return;
+  }
 
   const { data: perfil, error } = await db
     .from('perfiles')
@@ -195,9 +260,23 @@ async function unlockApp() {
     .eq('id', user.id)
     .maybeSingle();
 
+  if (error && isSessionActive && isNetworkError(error)) {
+    setConnection({ failing: true });
+    return; // se sigue con los últimos datos y su rol
+  }
   if (error) showError('Error cargando perfil', error, 'auth');
 
-  currentUserRole = perfil?.rol || 'sala';
+  const role = perfil?.rol || 'sala';
+  if (isSessionActive && role !== currentUserRole) {
+    clearSnapshot(); // le han cambiado los permisos: fuera lo que se veía antes
+    stockStore.reset();
+  }
+  isSessionActive = true;
+  isSessionVerified = true;
+  currentUserEmail = user.email || '';
+  currentUserRole = role;
+  setQueueUser(user.id);
+  setSnapshotUser({ id: user.id, email: currentUserEmail });
   document.getElementById('auth-screen')?.classList.add('hidden');
 
   if (perfil?.debe_cambiar_password) {
@@ -257,7 +336,7 @@ export async function handleForcePasswordChange(e) {
   await initializePanelData();
 }
 
-async function initializePanelData() {
+function applyRoleToPanel() {
   const isSuperadmin = currentUserRole === 'superadmin';
   document.getElementById('tab-admin')?.classList.toggle('hidden', !isSuperadmin);
   document.getElementById('mobile-tab-admin')?.classList.toggle('hidden', !isSuperadmin);
@@ -265,7 +344,10 @@ async function initializePanelData() {
 
   const badge = document.getElementById('admin-user-badge');
   if (badge) badge.textContent = `${currentUserEmail} · ROL: ${currentUserRole.toUpperCase()}`;
+}
 
+async function initializePanelData() {
+  applyRoleToPanel();
   await loadInitialData();
   subscribeRealtime();
 }
@@ -363,7 +445,8 @@ async function reloadBookingsOnly() {
     .eq('fecha', selectedDate);
 
   if (error) {
-    showError('Error actualizando reservas', error, 'auth');
+    if (isNetworkError(error)) setConnection({ failing: true });
+    else showError('Error actualizando reservas', error, 'auth');
     return;
   }
   bookingStore.setBookings(mapBookings(data));
@@ -378,7 +461,8 @@ async function reloadWaitlistOnly() {
     .eq('fecha', selectedDate);
 
   if (error) {
-    showError('Error actualizando lista de espera', error, 'auth');
+    if (isNetworkError(error)) setConnection({ failing: true });
+    else showError('Error actualizando lista de espera', error, 'auth');
     return;
   }
   waitlistStore.setItems(mapWaitlist(data));
@@ -434,6 +518,11 @@ export async function loadInitialData() {
   ]);
 
   const firstError = resZonas.error || resCierres.error || resClientes.error || resReservas.error || resEspera.error;
+  if (firstError && isNetworkError(firstError)) {
+    setConnection({ failing: true });
+    stockStore.setLoading(false);
+    return;
+  }
   if (firstError) {
     showError('Error cargando datos', firstError, 'auth');
     return;
@@ -446,6 +535,7 @@ export async function loadInitialData() {
   customerStore.setCustomers(mapCustomers(resClientes.data));
   bookingStore.setBookings(mapBookings(resReservas.data));
   waitlistStore.setItems(mapWaitlist(resEspera.data));
+  setConnection({ bookingsLoaded: true });
 
   await loadStockData(db, currentUserRole);
 
@@ -520,15 +610,21 @@ export async function initAuth() {
 
   window.addEventListener('offline', () => setRealtimeIndicator('OFFLINE'));
   window.addEventListener('online', () => {
-    if (isSessionActive) {
-      loadInitialData();
-      subscribeRealtime();
-    }
+    resync();
   });
+  initConnection({ onRetry: resync });
+  setInterval(() => {
+    const needed = isDisconnected() || getPendingOps().length > 0;
+    if (needed && navigator.onLine && document.visibilityState === 'visible') resync();
+  }, 20_000);
 
   // Resync automático al sacar el móvil del bolsillo
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && isSessionActive && navigator.onLine) {
+      if (!isSessionVerified) {
+        resync();
+        return;
+      }
       loadStockData(db, currentUserRole);
       reloadBookingsOnly();
     }
@@ -538,6 +634,10 @@ export async function initAuth() {
   if (dateInput) {
     dateInput.value = getLocalDateString();
     dateInput.addEventListener('change', async () => {
+      // Sin red no pueden quedarse en pantalla las reservas de otro día
+      bookingStore.setBookings([]);
+      waitlistStore.setItems([]);
+      setConnection({ bookingsLoaded: false });
       await loadInitialData();
     });
   }
@@ -546,10 +646,15 @@ export async function initAuth() {
     if (event === 'SIGNED_OUT') clearLocalSessionState();
   });
 
+  openWithLastData();
   try {
     const { data: { session }, error: sessionError } = await db.auth.getSession();
-    if (sessionError) console.warn('Session check failed:', sessionError.message);
-    else if (session) await unlockApp();
+    if (sessionError) {
+      console.warn('Session check failed:', sessionError.message);
+      if (isNetworkError(sessionError)) setConnection({ failing: true });
+      else clearLocalSessionState();
+    } else if (session) await unlockApp();
+    else clearLocalSessionState();
   } catch (e) {
     console.warn('Auth initialization error:', e.message);
   }

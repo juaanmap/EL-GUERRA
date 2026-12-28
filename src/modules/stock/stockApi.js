@@ -2,6 +2,10 @@
 import { stockStore } from '../../stores/StockStore.js';
 import { showToast, showError } from '../../utils/dom.js';
 import { getLocalDateString } from '../../utils/date.js';
+import { generateUUID } from '../../utils/uuid.js';
+import { getDeviceId, isNetworkError, readJSON, writeJSON, saveSnapshot } from '../../utils/offlineStorage.js';
+import { setConnection } from '../connection.js';
+import { enqueueOp, flushQueue, getPendingOps, isFlushing } from './offlineQueue.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, TENANT_ID } from '../../config.js';
 
 /** Respuesta esperable del almacén (sin stock, caducado...): se avisa, pero no es un fallo técnico */
@@ -18,22 +22,17 @@ let loadSeq = 0;
 let pendingOptimisticOps = 0;
 let deferredReload = false;
 
-export function generateIdempotencyKey() {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return crypto.randomUUID();
-  }
-  // Fallback RFC4122 v4 para pruebas en red local HTTP
-  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const r = (Math.random() * 16) | 0;
-    const v = c === 'x' ? r : (r & 0x3) | 0x8;
-    return v.toString(16);
-  });
-}
+const SYNC_READY_KEY = 'elguerra_sql_sincronizar';
+// La función SQL 03 permite guardar sin cobertura conteos y llegadas. Se recuerda para abrir sin red.
+let syncReady = readJSON(SYNC_READY_KEY) === true ? true : null; // null = aún no se sabe
+let snapshotUser = null;
+
+export const generateIdempotencyKey = generateUUID;
 
 function withTimeout(promise, ms = RPC_TIMEOUT_MS, msg = 'Tiempo de espera agotado. Revisa la cobertura en cámara.') {
   let timer = null;
   const timeoutPromise = new Promise((_, reject) => {
-    timer = setTimeout(() => reject(new Error(msg)), ms);
+    timer = setTimeout(() => reject(Object.assign(new Error(msg), { isTimeout: true })), ms);
   });
   return Promise.race([promise, timeoutPromise]).finally(() => {
     if (timer) clearTimeout(timer);
@@ -75,10 +74,122 @@ async function fetchUsage() {
   }
 }
 
+/** Con quién se guardan los últimos datos en este móvil. */
+export function setSnapshotUser(user) {
+  snapshotUser = user;
+}
+
+/** Datos del servidor (o los últimos guardados) más lo apuntado que aún no se ha enviado. */
+export function showStockData(role, data) {
+  _role = role;
+  stockStore.setAllData({ role, ...data });
+  getPendingOps().forEach(op => stockStore.applyOp(op));
+}
+
+async function checkSyncReady() {
+  const { error } = await _db.rpc('stock_sincronizar', {
+    p_clave: null, p_dispositivo: getDeviceId(), p_operacion: 'comprobar', p_datos: {},
+  });
+  if (!error) markSyncReady(true);
+  else if (error.code === 'PGRST202') markSyncReady(false);
+}
+
+function markSyncReady(ready) {
+  if (syncReady === ready) return;
+  syncReady = ready;
+  writeJSON(SYNC_READY_KEY, ready);
+}
+
+/** Conteos y llegadas solo van a la cola si el servidor sabe evitar duplicados. */
+export function canQueueCounts() {
+  return syncReady === true;
+}
+
+/** Apunta algo: se ve al momento, queda guardado en el móvil y se envía en cuanto se pueda. */
+export function recordOp(op) {
+  const local = stockStore.applyOp(op);
+  if (!local.ok) return local;
+  const saved = enqueueOp(op);
+  syncPendingOps();
+  return { ok: true, saved };
+}
+
+/** Envía lo guardado y, si se ha podido, vuelve a cargar el stock. */
+export async function syncPendingOps() {
+  if (!_db || isFlushing() || getPendingOps().length === 0) return;
+  await loadStockData(null, null, { force: true });
+}
+
+/** Devuelve false si no hay red: en ese caso no merece la pena pedir nada más. */
+async function flushPendingOps() {
+  if (!navigator.onLine) return false;
+  const waiting = getPendingOps().filter(op => Date.now() - op.hecho > 15_000).length;
+  loadSeq++; // una carga a medias podría no incluir lo que se envía ahora
+  const { sent, retry, serverFailure } = await flushQueue(sendOp);
+  if (waiting > 0 && sent > 0) showToast(sent === 1 ? 'Enviado 1 apunte que estaba guardado' : `Enviados ${sent} apuntes que estaban guardados`);
+  return !retry || serverFailure;
+}
+
+function legacyCall({ tipo, datos, clave }) {
+  if (tipo === 'salida') {
+    return _db.rpc('stock_salida_rapida', {
+      p_producto_id: datos.producto_id, p_ubicacion_id: datos.ubicacion_id, p_cantidad: datos.cantidad,
+      p_motivo: datos.motivo, p_idempotency_key: clave,
+    });
+  }
+  return _db.rpc('stock_mover_patio_camara', {
+    p_producto_id: datos.producto_id, p_cantidad: datos.cantidad, p_idempotency_key: clave,
+  });
+}
+
+async function sendOp(op) {
+  try {
+    let res = null;
+    const usesOldFunction = ['salida', 'mover'].includes(op.tipo);
+    if (syncReady !== false || !usesOldFunction) {
+      res = await withTimeout(_db.rpc('stock_sincronizar', {
+        p_clave: op.clave,
+        p_dispositivo: getDeviceId(),
+        p_operacion: op.tipo,
+        p_datos: op.datos,
+        p_hace_segundos: Math.max(0, (Date.now() - op.hecho) / 1000),
+      }));
+      if (!res.error) markSyncReady(true);
+      else if (res.error.code === 'PGRST202') {
+        markSyncReady(false);
+        res = null;
+      }
+    }
+    if (!res && !usesOldFunction) return { retry: true, serverFailure: true };
+    if (!res) res = await withTimeout(legacyCall(op));
+
+    const { data, error, status } = res;
+    if (error) {
+      if (isNetworkError(error) || !status || [401, 408, 429].includes(status)) return { retry: true };
+      if (status >= 500) return { retry: true, serverFailure: true };
+      return { rejected: error.message };
+    }
+    if (data?.ok === false) return { rejected: data.mensaje || 'No hay stock' };
+    if (data?.ajuste) return { ok: true, notice: `${op.texto}: mientras tanto se apuntó algo desde otro móvil, así que queda en ${data.actual}.` };
+    if (data?.revisar) return { ok: true, notice: `${op.texto}: se contó desde otro móvil casi a la vez. Comprueba la cantidad.` };
+    return { ok: true };
+  } catch (err) {
+    return isNetworkError(err) ? { retry: true } : { retry: true, serverFailure: true };
+  }
+}
+
 export async function loadStockData(client, role, { force = false } = {}) {
   if (client) _db = client;
   if (role) _role = role;
   if (!_db) return;
+
+  // Lo guardado en el móvil va primero; al terminar de enviarse se carga el stock
+  if (isFlushing()) return;
+  if (getPendingOps().length > 0 && !(await flushPendingOps())) {
+    stockStore.setLoading(false);
+    setConnection({ failing: true });
+    return;
+  }
 
   // Si hay toques optimistas en vuelo, posponemos el refresco de Realtime hasta reconciliar
   if (!force && pendingOptimisticOps > 0) {
@@ -122,7 +233,8 @@ export async function loadStockData(client, role, { force = false } = {}) {
   } catch (err) {
     if (reqId === loadSeq) {
       stockStore.setLoading(false);
-      showError('No se pudo cargar el stock', err, 'stock');
+      if (isNetworkError(err)) setConnection({ failing: true });
+      else showError('No se pudo cargar el stock', err, 'stock');
     }
     return;
   }
@@ -140,12 +252,12 @@ export async function loadStockData(client, role, { force = false } = {}) {
 
   if (firstErr) {
     stockStore.setLoading(false);
-    showError('Error cargando stock', firstErr, 'stock');
+    if (isNetworkError(firstErr)) setConnection({ failing: true });
+    else showError('Error cargando stock', firstErr, 'stock');
     return;
   }
 
-  stockStore.setAllData({
-    role: _role,
+  const data = {
     products: resProd.data || [],
     locations: resUbi.data || [],
     batches: resLotes.data || [],
@@ -156,7 +268,11 @@ export async function loadStockData(client, role, { force = false } = {}) {
     forecast: resForecast?.error ? null : (resForecast?.data || null),
     providers: isAdmin ? (resProv?.data || []) : [],
     orders: isAdmin ? (resPedidos?.data || []) : [],
-  });
+  };
+  showStockData(_role, data);
+  saveSnapshot(snapshotUser && { ...snapshotUser, role: _role }, data);
+  setConnection({ failing: false, stockSavedAt: new Date().toISOString() });
+  if (syncReady !== true) checkSyncReady().catch(() => {});
 }
 
 export async function rpcEntradaLote({ producto_id, ubicacion_id, cantidad, caducidad, motivo = 'entrada_manual' }) {
@@ -171,42 +287,6 @@ export async function rpcEntradaLote({ producto_id, ubicacion_id, cantidad, cadu
   );
   if (error) throw new Error(error.message);
   await loadStockData(null, null, { force: true });
-  return data;
-}
-
-export async function rpcSalidaRapida({
-  producto_id, ubicacion_id, cantidad = 1, motivo = 'salida_barra',
-  idempotency_key = generateIdempotencyKey(), skipReload = false
-}) {
-  const { data, error } = await withTimeout(
-    _db.rpc('stock_salida_rapida', {
-      p_producto_id: Number(producto_id),
-      p_ubicacion_id: Number(ubicacion_id),
-      p_cantidad: Number(cantidad),
-      p_motivo: motivo,
-      p_idempotency_key: idempotency_key,
-    })
-  );
-  if (error) throw new Error(error.message);
-  if (data && data.ok === false) throw businessError(data.mensaje || 'Sin stock válido');
-  if (!skipReload) await loadStockData(null, null, { force: true });
-  return data;
-}
-
-export async function rpcMoverPatioCamara({
-  producto_id, cantidad = 1,
-  idempotency_key = generateIdempotencyKey(), skipReload = false
-}) {
-  const { data, error } = await withTimeout(
-    _db.rpc('stock_mover_patio_camara', {
-      p_producto_id: Number(producto_id),
-      p_cantidad: Number(cantidad),
-      p_idempotency_key: idempotency_key,
-    })
-  );
-  if (error) throw new Error(error.message);
-  if (data && data.ok === false) throw businessError(data.mensaje || 'Sin stock en Patio');
-  if (!skipReload) await loadStockData(null, null, { force: true });
   return data;
 }
 
