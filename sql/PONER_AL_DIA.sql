@@ -269,7 +269,7 @@ end $$;
 
 -- ==================== 06_horarios_y_preparacion ====================
 -- 1) HORARIO EDITABLE desde Dirección. Manda el día especial; si no hay, la temporada; si no, lo de siempre:
---    comidas de 13:30 a 16:00 todos los días y cenas de 20:00 a 23:00 viernes y sábado.
+--    comidas de 13:30 a 16:00 todos los días y cenas de 20:00 a 23:00 viernes y sábado que no sean festivo.
 create table if not exists public.temporadas (
   id bigint generated always as identity primary key,
   tenant_id text not null,
@@ -322,6 +322,24 @@ do $$ declare t text; begin
   end loop;
 end $$;
 
+-- En festivo se cierra a las 8 de la tarde: no hay cenas aunque sea viernes o sábado. La misma lista está en schedule.js.
+create or replace function public.festivo(p_fecha date) returns boolean
+language plpgsql immutable set search_path to 'public'
+as $function$
+declare
+  y int := extract(year from p_fecha);
+  a int := y % 19;
+  c int := y / 100;
+  h int := (19 * a + c - c / 4 - (8 * c + 13) / 25 + 15) % 30;
+  i int := h - (h / 28) * (1 - (29 / (h + 1)) * ((21 - a) / 11));
+  j int := (y + y / 4 + i + 2 - c + c / 4) % 7;
+begin
+  return to_char(p_fecha, 'MM-DD') in ('01-01', '01-02', '01-06', '02-28', '05-01', '08-15', '10-12', '11-01',
+      '12-06', '12-08', '12-24', '12-25', '12-31')
+    or p_fecha = make_date(y, 3, 28) + (i - j) - 2; -- Viernes Santo
+end;
+$function$;
+
 -- Horario de un turno en una fecha. La app hace la misma cuenta en src/utils/schedule.js.
 create or replace function public.horario_turno(
   p_tenant text, p_fecha date, p_turno text, out abierto boolean, out desde time, out hasta time
@@ -344,12 +362,12 @@ begin
   select * into v_temp from public.temporadas t
   where t.tenant_id = p_tenant and p_fecha between t.desde and t.hasta order by t.desde desc, t.id desc limit 1;
   if found then
-    abierto := extract(isodow from p_fecha)::smallint = any (case when v_noche then v_temp.dias_noche else v_temp.dias_mediodia end);
+    abierto := not (v_noche and public.festivo(p_fecha)) and extract(isodow from p_fecha)::smallint = any (case when v_noche then v_temp.dias_noche else v_temp.dias_mediodia end);
     desde := case when v_noche then v_temp.noche_desde else v_temp.mediodia_desde end;
     hasta := case when v_noche then v_temp.noche_hasta else v_temp.mediodia_hasta end;
     return;
   end if;
-  abierto := not v_noche or extract(isodow from p_fecha) in (5, 6);
+  abierto := not v_noche or (extract(isodow from p_fecha) in (5, 6) and not public.festivo(p_fecha));
   desde := case when v_noche then '20:00' else '13:30' end;
   hasta := case when v_noche then '23:00' else '16:00' end;
 end;

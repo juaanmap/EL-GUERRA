@@ -33,12 +33,15 @@ async function download() {
   return { name: latest, raw: Buffer.from(await (await call(`authenticated/backups/${encodeURIComponent(latest)}`)).arrayBuffer()) };
 }
 
-/** Los errores de Postgres pueden citar una fila entera: solo se enseña el código. */
+/** Los errores de Postgres pueden citar una fila entera: solo se enseñan el código y los nombres de tabla y regla. */
 function psql(db, args, step) {
-  const run = spawnSync('psql', ['-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=sqlstate', '-d', db, ...args], {
+  const run = spawnSync('psql', ['-X', '-q', '-At', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=verbose', '-d', db, ...args], {
     encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, PGOPTIONS: '-c client_min_messages=error' },
   });
-  if (run.status !== 0) throw new Error(`${step}: código ${(run.stderr || '').match(/ERROR:\s+([0-9A-Z]{5})\b/)?.[1] || 'desconocido'}`);
+  if (run.status !== 0) {
+    const pick = (re) => (run.stderr || '').match(re)?.[1] || '';
+    throw new Error(`${step}: código ${pick(/ERROR:\s+([0-9A-Z]{5}):/) || 'desconocido'} ${pick(/^TABLE NAME:\s+(\w+)$/m)} ${pick(/^CONSTRAINT NAME:\s+(\w+)$/m)}`.trim());
+  }
   return run.stdout.trim();
 }
 
@@ -78,6 +81,8 @@ async function rehearse() {
     if (!ok) bad += 1;
     console.log(`${ok ? 'bien ' : 'FALLA'} ${table}: ${rows.length} en la copia, ${same} iguales, ${total} en total`);
   }
+  const loose = psql(DB, ['-c', "select string_agg(conrelid::regclass || '.' || conname, ', ') from pg_constraint where contype = 'c' and not convalidated"], 'Mirar las reglas');
+  if (loose) console.log(`Aviso: hay filas antiguas que no cumplen estas reglas (vuelven igual): ${loose}`);
   if (bad) throw new Error(`${bad} tablas no han vuelto igual`);
   if (!copy.tables.clientes?.length) throw new Error('La copia no tiene clientes');
   console.log(`Ensayo superado con ${name}: la copia se puede restaurar entera.`);

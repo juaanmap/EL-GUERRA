@@ -49,7 +49,7 @@ Tareas sacadas de la revisión del código. Se hacen en orden, salvo que Direcci
 
 ## Bloque F · Fiestas, temporadas y grupos
 
-- [x] **26. Días especiales y temporadas. [SQL]** Dirección abre, cierra o cambia las horas de cualquier día (Nochevieja, Reyes) y de una temporada entera (verano). Manda el día especial, luego la temporada y si no, lo de siempre. Lo cumplen también WhatsApp y llamadas. Antes de guardar avisa de las reservas que se quedan fuera. **Hay que ejecutar `sql/PONER_AL_DIA.sql`** (incluye el 06). *(`horarios.js`, `utils/schedule.js`)*
+- [x] **26. Días especiales y temporadas. [SQL]** Dirección abre, cierra o cambia las horas de cualquier día (Nochevieja, Reyes) y de una temporada entera (verano). Manda el día especial, luego la temporada y si no, lo de siempre. En festivo hay comidas y no cenas (cierran a las 8), aunque sea viernes o sábado. Lo cumplen también WhatsApp y llamadas. Antes de guardar avisa de las reservas que se quedan fuera. **Hay que ejecutar `sql/PONER_AL_DIA.sql`** (incluye el 06). *(`horarios.js`, `utils/schedule.js`)*
 - [x] **27. Preparar antes del turno. [SQL]** Cada reserva guarda menú cerrado y cuántos, señal, celebración y alergias. Resumen arriba del servicio, avisos en cada mesa y en la hoja impresa; también saca alergias de las notas y de la ficha del cliente. *(`preparar.js`, `utils/preparation.js`)*
 - [x] **28. Ensayo de la copia.** Cada lunes se restaura la última copia real en una base vacía y se compara fila a fila; si no vuelve igual, GitHub avisa por correo. *(`ensayo-copia.yml`, `scripts/ensayar-copia.mjs`)*
 

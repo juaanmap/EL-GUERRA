@@ -1,5 +1,5 @@
 // Pasa el horario de la app a una tabla, para comprobar que la base de datos aplica el mismo
-import { getScheduleError, setScheduleConfig } from '../../src/utils/schedule.js';
+import { getHoliday, getScheduleError, setScheduleConfig } from '../../src/utils/schedule.js';
 import { getLocalDateString as day } from '../../src/utils/date.js';
 
 const hours = { mediodia_desde: '13:00', mediodia_hasta: '15:45', noche_desde: '20:30', noche_hasta: '23:45' };
@@ -27,7 +27,10 @@ for (const offset of [2, 3, 4, 5, 6, 7, 8, 20, 21, 22, 23, 24, 25, 26, 30, 31, 3
     }
   }
 }
-console.log(`${insert('temporadas', temporadas)}
+const holidays = Array.from({ length: 3660 }, (_, i) => day(i)).filter(getHoliday);
+console.log(`create table festivos_app (fecha date);
+insert into festivos_app values ${holidays.map((d) => `('${d}')`)};
+${insert('temporadas', temporadas)}
 ${insert('dias_especiales', especiales)}
 create table horario_app (fecha date, turno text, hora text, permitida boolean);
 insert into horario_app values

@@ -4,13 +4,12 @@ import { setPreparationReady } from './preparar.js';
 import { showToast, showError, escapeHTML } from '../utils/dom.js';
 import { isNetworkError } from '../utils/offlineStorage.js';
 import { getLocalDateString, normalizeTime } from '../utils/date.js';
-import { getDaySchedule, getScheduleConfig, getScheduleError, openingLabel, setScheduleConfig } from '../utils/schedule.js';
+import { getDaySchedule, getHoliday, getScheduleConfig, getScheduleError, openingLabel, setScheduleConfig } from '../utils/schedule.js';
 import { TENANT_ID } from '../config.js';
 
 const CACHE_KEY = 'elguerra_horario'; // para acertar el turno nada más abrir, antes de que responda la red
 const DAYS = ['L', 'M', 'X', 'J', 'V', 'S', 'D'];
 const DAY_NAMES = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
-const HOLIDAYS = { '12-24': 'Nochebuena', '12-25': 'Navidad', '12-31': 'Nochevieja', '01-01': 'Año Nuevo', '01-05': 'Noche de Reyes', '01-06': 'Reyes' };
 const TABLES = { dia: 'dias_especiales', temporada: 'temporadas' };
 
 let status = 'loading'; // loading | ready | missing (falta el SQL 06)
@@ -90,11 +89,11 @@ function seasonText(t) {
   return `${part('Comidas', 'mediodia')}. ${part('Cenas', 'noche')}.`;
 }
 
-/** Fiestas de los próximos 30 días que nadie ha decidido todavía. */
+/** Festivos de los próximos 30 días que siguen con su horario: comidas sí, cenas no. */
 function pendingHolidays() {
   const { especiales } = getScheduleConfig();
   return Array.from({ length: 31 }, (_, i) => getLocalDateString(i))
-    .filter(date => HOLIDAYS[date.slice(5)] && !especiales.some(e => e.fecha === date));
+    .filter(date => getHoliday(date) && !especiales.some(e => e.fecha === date));
 }
 
 function rowHTML(kind, row, title, text) {
@@ -135,9 +134,9 @@ function renderAdmin() {
     ${heading('Días especiales')}
     ${holidays.length === 0 ? '' : `
       <div class="px-4 pt-2">
-        <p class="text-sm text-[var(--eg-ink-soft)]">Fiestas cercanas con el horario de siempre. Toca una para cambiarla:</p>
+        <p class="text-sm text-[var(--eg-ink-soft)]">Festivos cercanos: hay comidas y no hay cenas. Toca uno solo si va a ser distinto:</p>
         <div class="flex flex-wrap gap-2 mt-2">
-          ${holidays.map(date => `<button type="button" data-schedule-action="new" data-kind="dia" data-date="${date}" class="eg-btn-secondary min-h-[44px] px-3 text-sm">${escapeHTML(HOLIDAYS[date.slice(5)])}</button>`).join('')}
+          ${holidays.map(date => `<button type="button" data-schedule-action="new" data-kind="dia" data-date="${date}" class="eg-btn-secondary min-h-[44px] px-3 text-sm">${escapeHTML(`${getHoliday(date)}, ${shortDate(date).split(' ').slice(0, 2).join(' ')}`)}</button>`).join('')}
         </div>
       </div>`}
     <ul class="divide-y divide-[var(--eg-border)]">
@@ -149,7 +148,7 @@ function renderAdmin() {
       ${heading('Temporadas')}
       <ul class="divide-y divide-[var(--eg-border)]">
         ${seasons.map(t => rowHTML('temporada', t, `${t.nombre} · ${shortDate(t.desde)} a ${shortDate(t.hasta)}`, seasonText(t))).join('')}
-        <li class="px-4 py-3 text-sm text-[var(--eg-ink-soft)]">El resto del año: comidas todos los días y cenas viernes y sábado.</li>
+        <li class="px-4 py-3 text-sm text-[var(--eg-ink-soft)]">El resto del año: comidas todos los días y cenas viernes y sábado que no sean festivo.</li>
       </ul>
       <div class="px-4 pb-4"><button type="button" data-schedule-action="new" data-kind="temporada" class="eg-btn-secondary min-h-[44px] px-4 text-sm">Añadir temporada</button></div>
     </div>`;
@@ -178,7 +177,7 @@ function turnoFields(kind, turno, label, row) {
 /** Un día nuevo empieza con el horario que ya le tocaría: solo se cambia lo distinto. */
 function dayDefaults(fecha) {
   const day = getDaySchedule(fecha);
-  const out = { fecha, nombre: HOLIDAYS[fecha.slice(5)] || '' };
+  const out = { fecha, nombre: getHoliday(fecha) };
   for (const [turno, key] of [['Mediodía', 'mediodia'], ['Noche', 'noche']]) {
     Object.assign(out, { [key]: day[turno].open, [`${key}_desde`]: day[turno].from, [`${key}_hasta`]: day[turno].to });
   }

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { getCurrentService, getScheduleError, getSlots, openingLabel, setScheduleConfig } from '../src/utils/schedule.js';
+import { getCurrentService, getHoliday, getScheduleError, getSlots, openingLabel, setScheduleConfig } from '../src/utils/schedule.js';
 import { calculateDaysLeft, getLocalDateString } from '../src/utils/date.js';
 import { cleanPhone, validateBookingForm } from '../src/utils/validation.js';
 
@@ -55,6 +55,18 @@ describe('días especiales y temporadas', () => {
       expect(openingLabel(fecha)).toBe('Fiesta · Comidas de 13:30 a 16:00 · Cenas de 20:00 a 22:00');
       expect(getCurrentService(new Date(`${fecha}T19:00:00`))).toEqual({ date: fecha, turno: 'Noche' });
     }
+  });
+
+  it('en festivo no hay cenas aunque sea viernes o sábado, y comidas sí', () => {
+    // Año Nuevo y la Toma de 2027, Nochebuena, Navidad y Nochevieja de 2027, Viernes Santo de 2027 y 2028
+    for (const fecha of ['2027-01-01', '2027-01-02', '2027-12-24', '2027-12-25', '2027-12-31', '2027-03-26', '2028-04-14']) {
+      expect(getHoliday(fecha)).not.toBe('');
+      expect(getScheduleError(fecha, 'Noche', '21:00')).toMatch(/no hay cenas/);
+      expect(getScheduleError(fecha, 'Mediodía', '14:30')).toBe('');
+    }
+    expect(getHoliday('2027-01-08')).toBe('');
+    setScheduleConfig({ temporadas: [{ ...verano, desde: '2027-01-01', hasta: '2027-12-31' }] });
+    expect(getScheduleError('2027-12-31', 'Noche', '21:00')).toMatch(/no hay cenas/);
   });
 
   it('un día cerrado no admite nada, aunque sea sábado de temporada', () => {

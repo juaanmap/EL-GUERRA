@@ -54,6 +54,8 @@ end $$;
 delete from reservas;
 delete from dias_especiales;
 delete from temporadas;
+select prueba.igual('los festivos son los mismos en la app (10 años)', (select count(*)::int from generate_series(0, 3659) n
+  where public.festivo(current_date + n) <> exists (select 1 from festivos_app where fecha = current_date + n)), 0);
 
 -- ========== SALA ==========
 select prueba.entrar(1);

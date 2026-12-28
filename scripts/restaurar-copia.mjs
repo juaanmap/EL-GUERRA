@@ -31,6 +31,16 @@ const out = [`-- Copia del ${backup.fecha}${backup.completa === false ? ' (INCOM
 
 // Sin auditoría, horario ni contadores de visitas: los datos vuelven tal como estaban
 tables.forEach((t) => out.push(`alter table public.${t} disable trigger user;`));
+// Una regla puesta más tarde no puede impedir que vuelva una fila antigua: se quitan y se ponen otra vez al final
+const list = tables.map((t) => `'public.${t}'::regclass`).join(', ');
+if (tables.length > 0) {
+  out.push(`create temp table reglas_copia on commit drop as
+  select conrelid::regclass::text tabla, conname nombre, pg_get_constraintdef(oid) regla, convalidated comprobada
+  from pg_constraint where contype = 'c' and conrelid in (${list});
+do $$ declare r record; begin
+  for r in select * from reglas_copia loop execute format('alter table %s drop constraint %I', r.tabla, r.nombre); end loop;
+end $$;`);
+}
 for (const t of tables) {
   const rows = backup.tables[t];
   const cols = Object.keys(rows[0]).map((c) => `"${c.replace(/"/g, '""')}"`).join(', ');
@@ -45,6 +55,17 @@ for (const t of tables) {
   if (typeof rows[0][keyOf(t)] === 'number' && keyOf(t) === 'id') {
     out.push(`select setval(pg_get_serial_sequence('public.${t}', 'id'), (select max(id) from public.${t}));`);
   }
+}
+if (tables.length > 0) {
+  out.push(`do $$ declare r record; begin
+  for r in select * from reglas_copia loop
+    execute format('alter table %s add constraint %I %s not valid', r.tabla, r.nombre, regexp_replace(r.regla, ' NOT VALID$', ''));
+    begin
+      if r.comprobada then execute format('alter table %s validate constraint %I', r.tabla, r.nombre); end if;
+    exception when check_violation then null; -- hay filas antiguas que no la cumplen: solo se exige a las nuevas
+    end;
+  end loop;
+end $$;`);
 }
 tables.forEach((t) => out.push(`alter table public.${t} enable trigger user;`));
 out.push('commit;', '');

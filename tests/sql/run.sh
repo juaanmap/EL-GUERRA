@@ -24,6 +24,8 @@ volcar() {
   for t in $tablas; do q+="select '$t' t, (select coalesce(json_agg(x order by x::text), '[]') from public.$t x where tenant_id = 'el-guerra-granada') j union all "; done
   sql -d "$1" -c "${q% union all })q"
 }
+# Una fila de antes de que existiera la regla del teléfono: también tiene que volver
+sql -d eg_prueba -c "alter table reservas drop constraint chk_reservas_telefono; update reservas set telefono = '12' where id = (select min(id) from reservas); alter table reservas add constraint chk_reservas_telefono check (telefono ~ '^\\+?[0-9]{9,15}\$') not valid"
 volcar eg_prueba > "$TMP/copia.json"
 nueva eg_restaurada
 sql -d eg_restaurada -c "insert into auth.users select ('00000000-0000-0000-0000-00000000000' || g)::uuid from generate_series(1, 3) g"
