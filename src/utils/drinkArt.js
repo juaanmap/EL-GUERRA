@@ -1,5 +1,7 @@
 // src/utils/drinkArt.js — Dibujo de cada bebida: forma y colores parecidos, sin logos ni etiquetas de ninguna marca
 import { normalizeText } from './text.js';
+import { escapeHTML } from './dom.js';
+import { findInCatalog, getLabelText } from './drinkCatalog.js';
 
 export const SHAPES = { botella: 'Botellín', vino: 'Botella de vino', licor: 'Botella de licor', agua: 'Botella de agua', lata: 'Lata', barril: 'Barril', brik: 'Brik' };
 export const COLORS = {
@@ -31,12 +33,16 @@ const RULES = {
 export function getArt(product) {
   const [shape, color, label] = String(product.dibujo || '').split(':');
   if (SHAPES[shape] && COLORS[color] && COLORS[label]) return [shape, color, label];
+  const known = findInCatalog(product.nombre);
+  if (known) return known.dibujo.split(':');
   const name = normalizeText(product.nombre);
   const art = (RULES[product.familia] || RULES.Otros).find(([re]) => re.test(name))[1].split(':');
   if (/barril/.test(name)) return ['barril', 'plata', art[2] === 'crema' ? 'rojo' : art[2]];
   if (/\blatas?\b/.test(name)) return ['lata', art[1] === 'transparente' ? 'plata' : art[1] === 'marron' ? 'rojo' : art[1], 'crema'];
   return art;
 }
+
+const LIGHT = ['transparente', 'ambar', 'rosa', 'naranja', 'amarillo', 'plata', 'crema'];
 
 const BODY = {
   botella: ['M26 8h12v16c0 7 9 10 9 21v42a5 5 0 0 1-5 5H22a5 5 0 0 1-5-5V45c0-11 9-14 9-21z', '<rect x="24.5" y="3" width="15" height="7" rx="2" fill="#d8b04a"/>', [17, 54, 30, 21]],
@@ -51,11 +57,14 @@ const BODY = {
 export function drinkArt(product, cls = 'h-20') {
   const [shape, color, label] = getArt(product);
   const [body, extra, [x, y, w, h]] = BODY[shape];
+  const text = getLabelText(product);
+  const size = Math.min(11, (w - 3) / (Math.max(3, text.length) * 0.66));
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 96" class="${cls}" aria-hidden="true">
     <path d="${body}" fill="${COLORS[color][1]}" stroke="currentColor" stroke-opacity=".35" stroke-width="1.5"/>
     ${extra}
     <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${COLORS[label][1]}"/>
-    <path d="M${x} ${y + 4}h${w}M${x} ${y + h - 4}h${w}" stroke="#fff" stroke-opacity=".55" stroke-width="1.5"/>
-    <path d="M${x + 5} ${y - 6}v${h + 14}" stroke="#fff" stroke-opacity=".35" stroke-width="3" stroke-linecap="round"/>
+    <path d="M${x} ${y + 3}h${w}M${x} ${y + h - 3}h${w}" stroke="${LIGHT.includes(label) ? '#2b2523' : '#fff'}" stroke-opacity=".4" stroke-width="1"/>
+    <text x="${x + w / 2}" y="${y + h / 2 + size * 0.36}" text-anchor="middle" font-family="Inter, sans-serif" font-size="${size.toFixed(1)}" font-weight="800" fill="${LIGHT.includes(label) ? '#2b2523' : '#fff'}">${escapeHTML(text)}</text>
+    <path d="M${x + 4} ${y + h + 4}v5" stroke="#fff" stroke-opacity=".4" stroke-width="2.5" stroke-linecap="round"/>
   </svg>`;
 }

@@ -53,6 +53,8 @@ export function renderAlmacenView() {
       ${chip('CADUCAN', 'Caducan', products.filter(hasExpiryAlert).length)}
     </div>
 
+    ${stockStore.isSuperadmin() ? '<button type="button" data-stock-action="open-catalog" class="eg-btn-secondary w-full min-h-[48px] text-sm">Añadir o quitar bebidas</button>' : ''}
+
     <div id="stock-almacen-list" class="space-y-6">${renderAlmacenListHTML()}</div>
     ${renderMovements()}
     <button type="button" data-stock-action="toggle-classic" class="block mx-auto min-h-[44px] px-3 text-sm underline text-[var(--eg-ink-soft)]">Usar la pantalla de antes</button>
@@ -101,7 +103,7 @@ function renderTile(p) {
   return `
     <article class="eg-card overflow-hidden flex flex-col">
       <button type="button" data-stock-action="open-sheet" data-id="${Number(p.id)}" class="flex-1 w-full px-2.5 pt-3 pb-2.5 flex flex-col items-center text-center text-[var(--eg-ink)] hover:bg-[var(--eg-surface-hover)]">
-        ${drinkArt(p, 'h-20 w-auto shrink-0')}
+        ${drinkArt(p, 'h-28 w-auto shrink-0')}
         <span class="mt-2 text-[15px] font-semibold leading-snug break-words max-w-full">${escapeHTML(p.nombre)}</span>
         <span class="mt-auto pt-1.5 tabular-nums"><strong class="text-3xl leading-none">${shown}</strong> <span class="text-sm">${escapeHTML(unitText(shown, p.unidad).replace(/^\d+ /, ''))}</span></span>
         <span class="text-sm text-[var(--eg-ink-soft)] tabular-nums">${escapeHTML(detail)}</span>

@@ -2,6 +2,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { stockStore } from '../src/stores/StockStore.js';
 import { getListGroups } from '../src/modules/stock/viewLista.js';
 import { countDue, getCountProducts, getCountChanges } from '../src/modules/stock/viewConteo.js';
+import { CATALOG, drinkKey, getLabelText } from '../src/utils/drinkCatalog.js';
+import { SHAPES, COLORS } from '../src/utils/drinkArt.js';
+import { getCatalogItems } from '../src/modules/stock/viewCatalogo.js';
 import { getArt } from '../src/utils/drinkArt.js';
 import { getLocalDateString as day } from '../src/utils/date.js';
 
@@ -157,6 +160,33 @@ describe('Enfermería y conteo del domingo', () => {
     expect(getArt({ nombre: 'Alhambra 1925', familia: 'Cervezas' })).toEqual(['botella', 'verde', 'verde']);
     expect(getArt({ nombre: 'Barril Alhambra', familia: 'Cervezas' })[0]).toBe('barril');
     expect(getArt({ nombre: 'Alhambra 1925', familia: 'Cervezas', dibujo: 'lata:rojo:crema' })).toEqual(['lata', 'rojo', 'crema']);
+    expect(getArt({ nombre: 'lanjaron con gas', familia: 'Aguas' })).toEqual(['agua', 'verde', 'crema']); // del catálogo, sin mirar tildes
     expect(getArt({ nombre: 'X', familia: 'Rara', dibujo: '"><script>' })).toEqual(['botella', 'transparente', 'crema']);
+  });
+});
+
+describe('catálogo de marcas', () => {
+  it('no hay repetidas y todas tienen dibujo y texto corto', () => {
+    expect(new Set(CATALOG.map(c => c.nombre.toLowerCase())).size).toBe(CATALOG.length);
+    for (const c of CATALOG) {
+      const [shape, color, label] = c.dibujo.split(':');
+      expect([c.nombre, Boolean(SHAPES[shape] && COLORS[color] && COLORS[label]), c.etiqueta.length <= 8]).toEqual([c.nombre, true, true]);
+    }
+  });
+  it('salen también las vuestras que no están en el catálogo', () => {
+    load({ products: [suelta, { id: 8, nombre: 'heineken', familia: 'Cervezas' }] });
+    expect(getCatalogItems('').filter(i => i.id).map(i => i.nombre)).toEqual(['Tónica', 'heineken']);
+    expect(getCatalogItems('heineken')).toHaveLength(1);
+  });
+  it('no ofrece como nueva una que ya tenéis con otro nombre parecido', () => {
+    expect(new Set(CATALOG.map(c => drinkKey(c.nombre))).size).toBe(CATALOG.length);
+    load({ products: ['Alhambra 1925', 'Ginebra Larios', 'Coca Cola', 'Agua Lanjarón'].map((nombre, i) => ({ id: i + 1, nombre, familia: 'Otros' })) });
+    const names = getCatalogItems('').map(i => i.nombre);
+    expect(names).toHaveLength(CATALOG.length);
+    expect(['Alhambra Reserva 1925', 'Larios', 'Coca-Cola', 'Lanjarón'].filter(n => names.includes(n))).toEqual([]);
+    expect(names).toEqual(expect.arrayContaining(['Larios 12', 'Coca-Cola Zero', 'Lanjarón con gas']));
+  });
+  it('la etiqueta de una bebida propia se saca del nombre', () => {
+    expect(['Cerveza Artesana Nazarí', 'Vino de la casa', 'Reserva 1925'].map(nombre => getLabelText({ nombre }))).toEqual(['ARTESANA', 'CASA', '1925']);
   });
 });

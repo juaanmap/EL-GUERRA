@@ -395,6 +395,23 @@ export async function saveProduct({ id, ...fields }) {
   await loadStockData(null, null, { force: true });
 }
 
+/** Alta rápida desde el catálogo: no recarga el stock, para poder añadir varias seguidas. */
+export async function addProduct(fields) {
+  const { data, error } = await withTimeout(
+    _db.from('bebidas_productos').insert({ ...fields, tenant_id: TENANT_ID, activo: true }).select()
+  );
+  if (error) throw error;
+  stockStore.putProduct({ ...fields, activo: true, ...data[0] });
+}
+
+export async function setProductActive(product, activo) {
+  const { error } = await withTimeout(
+    _db.from('bebidas_productos').update({ activo }).eq('id', product.id).eq('tenant_id', TENANT_ID)
+  );
+  if (error) throw error;
+  stockStore.putProduct({ ...product, activo });
+}
+
 export async function toggleProductActive(productId, nextActive) {
   const { error } = await withTimeout(_db.from('bebidas_productos').update({ activo: nextActive }).eq('id', Number(productId)));
   if (error) throw new Error(error.message);

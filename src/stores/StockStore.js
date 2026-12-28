@@ -254,6 +254,12 @@ class StockStore extends BaseStore {
     this.setState({ stockFilter: 'TODOS', almacenSearch: '', place: null });
   }
 
+  /** Una bebida recién añadida, cambiada o quitada, sin esperar a recargarlo todo. */
+  putProduct(product) {
+    const rest = this.state.products.filter(p => p.id !== product.id);
+    this.setState({ products: [...rest, product].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')) });
+  }
+
   setPlace(place) { this.setState({ place }); }
   setStockFilter(stockFilter) { this.setState({ stockFilter }); }
   setCounting(counting) { this.setState({ counting: Boolean(counting) }); }

@@ -228,6 +228,21 @@ async function boss(browser, width) {
   assert.deepEqual(count.p_datos, { producto_id: 2, ubicacion_id: 4, cantidad: 1 });
   await page.locator('#stock-dynamic-content').getByText('Imprimir lista').waitFor();
 
+  // Añadir del catálogo, crear una propia y quitar otra
+  page.on('dialog', (d) => d.accept());
+  await page.click('[data-stock-action="subtab"][data-tab="apuntar"]');
+  await page.click('[data-stock-action="open-catalog"]');
+  await checkFits(page, `catálogo, ${width}px`);
+  await page.click('[data-stock-action="catalog-toggle"][data-name="Heineken"]');
+  assert.equal((await call('bebidas_productos', (b) => b.nombre === 'Heineken')).unidad, 'cajas');
+  await page.fill('#stock-catalog-search', 'Vino <i>propio');
+  await page.selectOption('[data-stock-form="catalog-new"] [name="familia"]', 'Vinos');
+  await page.click('[data-stock-form="catalog-new"] button');
+  assert.equal((await call('bebidas_productos', (b) => b.nombre === 'Vino <i>propio')).unidad, 'botellas');
+  await page.fill('#stock-catalog-search', 'alhambra especial');
+  await page.click('[data-stock-action="catalog-toggle"][aria-pressed="true"]');
+  assert.deepEqual(await call('bebidas_productos', (b) => b.activo === false), { activo: false });
+
   assert.equal(await page.evaluate(() => window.__xss), undefined, 'se ha ejecutado código escrito en un nombre');
   assert.deepEqual(errors, []);
   await context.close();

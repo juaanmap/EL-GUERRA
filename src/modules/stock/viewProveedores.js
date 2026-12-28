@@ -5,10 +5,10 @@ import { getLocalDateString } from '../../utils/date.js';
 import { drinkArt, getArt, SHAPES, COLORS } from '../../utils/drinkArt.js';
 import { STATUS_META } from './viewApuntar.js';
 
-const FAMILIAS = ['Cervezas', 'Refrescos', 'Aguas', 'Vinos', 'Destilados', 'Otros'];
+export const FAMILIAS = ['Cervezas', 'Refrescos', 'Aguas', 'Vinos', 'Destilados', 'Otros'];
 const shortDate = (iso) => String(iso || '').slice(5, 10).split('-').reverse().join('/');
 
-function providerOptions(selectedProduct = null) {
+export function providerOptions(selectedProduct = null) {
   return `<option value="">Sin proveedor</option>${stockStore.providers.map(pr =>
     `<option value="${Number(pr.id)}" ${selectedProduct && stockStore.isProductFromProvider(selectedProduct, pr) ? 'selected' : ''}>${escapeHTML(pr.nombre)}</option>`
   ).join('')}`;
@@ -53,7 +53,22 @@ function renderProductRow(p) {
         <span class="flex-1 min-w-0 text-[15px] text-[var(--eg-ink)]">${escapeHTML(p.nombre)}</span>
         <span class="text-sm tabular-nums ${status.text} font-semibold">${status.label} · ${stockStore.getTotalValidStock(p.id)}</span>
       </summary>
+      ${productFormHTML(p)}
+    </details>
+  `;
+}
+
+/** Cambiar una bebida: aquí y en su ficha del almacén. */
+export function productFormHTML(p) {
+  const empty = stockStore.getBatchesForProduct(p.id).length === 0;
+  return `
       <form data-stock-form="edit-product" data-id="${Number(p.id)}" class="px-3.5 pb-3.5 pt-1 space-y-2.5">
+        <label class="block text-xs text-[var(--eg-ink-soft)]">Nombre
+          <input type="text" name="nombre" required maxlength="60" value="${escapeHTML(p.nombre)}" class="eg-input w-full h-11 px-3 mt-1" />
+        </label>
+        ${empty ? `<label class="block text-xs text-[var(--eg-ink-soft)]">Tipo
+          <select name="familia" class="eg-input w-full h-11 px-2 mt-1">${FAMILIAS.map(f => `<option value="${f}" ${f === p.familia ? 'selected' : ''}>${f}</option>`).join('')}</select>
+        </label>` : ''}
         <label class="block text-xs text-[var(--eg-ink-soft)]">Proveedor
           <select name="proveedor_id" class="eg-input w-full h-11 px-2 mt-1">${providerOptions(p)}</select>
         </label>
@@ -71,10 +86,9 @@ function renderProductRow(p) {
         </div>
         <div class="flex gap-2">
           <button type="submit" class="eg-btn-primary flex-1 min-h-[44px] text-sm">Guardar</button>
-          <button type="button" data-stock-action="toggle-product-active" data-id="${Number(p.id)}" data-next="0" class="eg-btn-secondary min-h-[44px] px-4 text-sm">Ocultar</button>
+          <button type="button" data-stock-action="remove-product" data-id="${Number(p.id)}" class="eg-btn-secondary min-h-[44px] px-4 text-sm">Quitar</button>
         </div>
       </form>
-    </details>
   `;
 }
 
@@ -233,7 +247,7 @@ export function renderProveedoresView() {
 
     ${hidden.length > 0 ? `
       <details class="eg-card">
-        <summary class="p-3.5 text-sm font-semibold text-[var(--eg-ink)] cursor-pointer select-none">Bebidas ocultas (${hidden.length})</summary>
+        <summary class="p-3.5 text-sm font-semibold text-[var(--eg-ink)] cursor-pointer select-none">Bebidas quitadas (${hidden.length})</summary>
         <ul class="divide-y divide-[var(--eg-border)] border-t border-[var(--eg-border)]">
           ${hidden.map(p => `
             <li class="px-3.5 py-2 flex items-center justify-between gap-3 text-sm text-[var(--eg-ink)]">

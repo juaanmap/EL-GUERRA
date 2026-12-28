@@ -20,6 +20,8 @@ import {
   saveProvider,
   saveProduct,
   toggleProductActive,
+  addProduct,
+  setProductActive,
   assignFridgeGuide,
   removeFridgeGuide,
   askStockAdvisor,
@@ -29,14 +31,15 @@ import { renderAlmacenView, renderAlmacenListHTML } from './viewAlmacen.js';
 import { renderConteoView, getCountProducts, countKey } from './viewConteo.js';
 import { drinkArt } from '../../utils/drinkArt.js';
 import { renderListaView, buildListText, buildPrintHTML } from './viewLista.js';
-import { renderProveedoresView } from './viewProveedores.js';
+import { renderProveedoresView, productFormHTML } from './viewProveedores.js';
+import { renderCatalogoView, renderCatalogListHTML, findOwn } from './viewCatalogo.js';
 import { renderFrigosView } from './viewFrigos.js';
 import { closeModal } from '../ui.js';
 import { isDisconnected } from '../connection.js';
 import { isNetworkError } from '../../utils/offlineStorage.js';
 import { showToast, showError } from '../../utils/dom.js';
 import { getLocalDateString } from '../../utils/date.js';
-import { debounce } from '../../utils/text.js';
+import { debounce, normalizeText } from '../../utils/text.js';
 
 const COUNT_KEY = 'elguerra_conteo_a_medias';
 const applyAlmacenSearch = debounce((value) => stockStore.setAlmacenSearch(value));
@@ -45,6 +48,7 @@ let isBusy = false;
 let lastRenderedTab = null;
 let sheetProductId = null;
 let countStep = null; // { locId, index }: por dónde va el conteo; null = eligiendo sitio
+let catalog = null; // { query, provider, busy } mientras se añaden y quitan bebidas
 let classic = localStorageFlag(); // la pantalla de antes, mientras se prueba la nueva
 const countDraft = loadCountDraft(); // "producto:ubicación" -> cantidad escrita
 
@@ -140,7 +144,11 @@ function renderSheet(force = false) {
   if (!force && isTyping(body)) return;
 
   const openIndexes = [...body.querySelectorAll('details')].map(d => d.open);
-  body.innerHTML = renderSheetHTML(product);
+  body.innerHTML = renderSheetHTML(product) + (stockStore.isSuperadmin() ? `
+    <details class="eg-card">
+      <summary class="p-3.5 text-sm font-semibold text-[var(--eg-ink)] cursor-pointer select-none">Cambiar o quitar esta bebida</summary>
+      ${productFormHTML(product)}
+    </details>` : '');
   if (!modal.classList.contains('hidden')) {
     body.querySelectorAll('details').forEach((d, i) => { d.open = Boolean(openIndexes[i]); });
   }
@@ -172,6 +180,12 @@ function renderStockModule(force = false) {
   renderSheet(force);
 
   const tab = stockStore.activeTab;
+  if (tab !== 'apuntar' || !stockStore.isSuperadmin()) catalog = null;
+  if (catalog && document.getElementById('stock-catalog-list')) {
+    // Solo la lista: así no se pierde lo escrito ni el proveedor elegido
+    document.getElementById('stock-catalog-list').innerHTML = renderCatalogListHTML(catalog.query, catalog.busy);
+    return;
+  }
   if (!force && tab === lastRenderedTab && document.activeElement?.id === 'stock-almacen-search') {
     document.getElementById('stock-almacen-list').innerHTML = classic ? renderApuntarListHTML(countDraft) : renderAlmacenListHTML();
     return;
@@ -185,6 +199,7 @@ function renderStockModule(force = false) {
   if (tab === 'lista') contentWrap.innerHTML = renderListaView();
   else if (tab === 'proveedores') contentWrap.innerHTML = renderProveedoresView();
   else if (tab === 'frigos') contentWrap.innerHTML = renderFrigosView();
+  else if (catalog) contentWrap.innerHTML = renderCatalogoView(catalog.query, catalog.busy);
   else if (classic) contentWrap.innerHTML = renderApuntarView(countDraft);
   else if (stockStore.counting) {
     if (countStep && !getCountProducts(countStep.locId)[countStep.index]) countStep = null;
@@ -322,6 +337,58 @@ async function saveCount() {
   }
 }
 
+function openCatalog() {
+  catalog = { query: '', busy: new Set() };
+  stockStore.setCounting(false);
+  stockStore.setActiveTab('apuntar');
+  renderStockModule(true);
+  window.scrollTo({ top: 0 });
+}
+
+/** Quitar no borra: si se vuelve a añadir, sale con lo que tenía. */
+function confirmRemove(product) {
+  const left = stockStore.getTotalValidStock(product.id);
+  return window.confirm(`¿Quitar ${product.nombre}?${left > 0 ? ` Hay ${left} ${product.unidad} apuntadas.` : ''} No se borra: puedes volver a añadirla.`);
+}
+
+async function toggleFromCatalog(nombre, familia) {
+  const own = findOwn(nombre);
+  const removing = Boolean(own && own.activo !== false);
+  if (isDisconnected()) { showToast(NEEDS_NETWORK, true); return; }
+  if (removing && !confirmRemove(own)) return;
+  const { busy } = catalog;
+  const key = normalizeText(nombre);
+  if (busy.has(key)) return;
+  busy.add(key);
+  renderStockModule(true);
+  try {
+    if (own) await setProductActive(own, !removing);
+    else {
+      const provId = Number(document.getElementById('stock-catalog-provider')?.value) || null;
+      await addProduct({
+        nombre, familia,
+        unidad: unitFor(nombre, familia),
+        proveedor_id: provId,
+        proveedor: stockStore.providers.find(pr => pr.id === provId)?.nombre || 'Sin proveedor',
+        stock_minimo_camara: 1,
+        ratio_por_100_pax: 0, // sin inventar gasto: saldrá de lo que se saque y se cuente
+      });
+    }
+    showToast(removing ? `${nombre}, quitada` : `${nombre}, añadida`);
+  } catch (err) {
+    if (err?.code === '23505') showToast('Ya hay una bebida con ese nombre', true);
+    else reportStockError(err);
+  } finally {
+    busy.delete(key);
+    renderStockModule(true);
+  }
+}
+
+function unitFor(nombre, familia) {
+  if (['Vinos', 'Destilados'].includes(familia)) return 'botellas';
+  return /barril/i.test(nombre) ? 'barriles' : 'cajas';
+}
+
 function printList() {
   document.getElementById('stock-print-sheet').innerHTML = pageHTML(buildPrintHTML());
   document.body.classList.add('print-stock');
@@ -347,12 +414,7 @@ function setupDelegation() {
       return;
     }
     if (emptyAction === 'go-catalog') {
-      stockStore.setActiveTab('proveedores');
-      const panel = document.getElementById('stock-new-product');
-      if (panel) {
-        panel.open = true;
-        panel.querySelector('[name="nombre"]').focus();
-      }
+      openCatalog();
       return;
     }
 
@@ -361,7 +423,27 @@ function setupDelegation() {
     const action = btn.dataset.stockAction;
     applyAlmacenSearch.flush(); // no perder lo escrito si se repinta la vista
 
+    if (action === 'open-catalog') { openCatalog(); return; }
+    if (action === 'close-catalog') {
+      catalog = null;
+      renderStockModule(true);
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    if (action === 'catalog-toggle') { toggleFromCatalog(btn.dataset.name, btn.dataset.family); return; }
+    if (action === 'remove-product') {
+      const product = stockStore.getProductById(btn.dataset.id);
+      if (!product || !confirmRemove(product)) return;
+      runSafe(async () => {
+        await setProductActive(product, false);
+        closeModal('stock-sheet');
+        renderStockModule(true);
+      }, `${product.nombre}, quitada`);
+      return;
+    }
+
     if (action === 'subtab') {
+      catalog = null;
       lastRenderedTab = null;
       stockStore.setActiveTab(btn.dataset.tab);
       return;
@@ -581,6 +663,11 @@ function setupDelegation() {
     const receiveForm = e.target.closest('form[data-stock-form="receive-order"]');
     if (receiveForm) delete receiveForm.dataset.idemKey;
 
+    if (e.target.id === 'stock-catalog-search') {
+      catalog.query = e.target.value;
+      renderStockModule(true);
+      return;
+    }
     if (e.target.id === 'stock-almacen-search') {
       applyAlmacenSearch(e.target.value);
       return;
@@ -606,7 +693,7 @@ function setupDelegation() {
     if (receiveForm) delete receiveForm.dataset.idemKey;
     if (e.target.dataset?.stockInput === 'draft-qty') renderStockModule(true);
     const artForm = e.target.name?.startsWith('art-') && e.target.closest('form');
-    if (artForm) artForm.querySelector('[data-art-preview]').innerHTML = drinkArt({ dibujo: readArt(artForm) }, 'h-16 w-auto');
+    if (artForm) artForm.querySelector('[data-art-preview]').innerHTML = drinkArt({ nombre: artForm.querySelector('[name="nombre"]').value, dibujo: readArt(artForm) }, 'h-16 w-auto');
   });
 
   root.addEventListener('submit', (e) => {
@@ -616,7 +703,9 @@ function setupDelegation() {
     const kind = form.dataset.stockForm;
     const field = (name) => form.querySelector(`[name="${name}"]`);
 
-    if (kind === 'count-step') {
+    if (kind === 'catalog-new') {
+      toggleFromCatalog(form.dataset.name, field('familia').value);
+    } else if (kind === 'count-step') {
       nextCount();
     } else if (kind === 'direct-batch') {
       const spirit = stockStore.getProductById(field('producto_id').value)?.familia === 'Destilados';
@@ -743,13 +832,17 @@ function setupDelegation() {
       if (kind === 'edit-product') {
         payload.id = Number(form.dataset.id);
         payload.unidad = field('unidad').value;
+        payload.nombre = field('nombre').value.trim();
+        if (field('familia')) payload.familia = field('familia').value;
         if (field('art-shape')) payload.dibujo = readArt(form);
         payload.ratio_por_100_pax = Math.max(0, readNumber(field('ratio_por_100_pax'), 0));
       } else {
         payload.nombre = field('nombre').value.trim();
         payload.familia = field('familia').value;
-        payload.unidad = ['Vinos', 'Destilados'].includes(payload.familia) ? 'botellas' : 'cajas';
+        payload.unidad = unitFor(payload.nombre, payload.familia);
       }
+      const twin = payload.nombre && findOwn(payload.nombre);
+      if (twin && twin.id !== payload.id) { showToast('Ya hay una bebida con ese nombre', true); return; }
       runSafe(async () => {
         await saveProduct(payload);
         renderStockModule(true);
