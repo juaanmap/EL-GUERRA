@@ -69,6 +69,7 @@ function renderSkeletons(kpiWrap, tabsWrap, contentWrap) {
 
 function renderStockModule(forceFull = false) {
   const alertsCount = stockStore.getAlertsCount();
+  const expiredCount = stockStore.getExpiredBatchesCount();
   const badge = document.getElementById('badge-caducidad');
   const mobBadge = document.getElementById('mobile-badge-caducidad');
   if (badge) badge.textContent = alertsCount;
@@ -113,7 +114,9 @@ function renderStockModule(forceFull = false) {
     <div class="eg-card p-4 min-h-[92px] ${alertsCount > 0 ? 'border-rose-300 bg-rose-50/40' : ''}">
       <p class="eg-label flex items-center gap-1.5">${icon('alert', 'w-3.5 h-3.5 text-[var(--eg-ochre)]')} Caducidades ≤45d</p>
       <p class="font-display text-2xl font-semibold mt-1 tabular-nums ${alertsCount > 0 ? 'text-rose-700' : 'text-[var(--eg-ink)]'}">${alertsCount} <span class="font-sans text-xs font-medium text-[var(--eg-ink-muted)]">lotes</span></p>
-      <p class="text-[11px] text-[var(--eg-ink-muted)] mt-1">Rotación FEFO activa</p>
+      ${expiredCount > 0
+        ? `<p class="text-[11px] text-rose-700 font-semibold mt-1">${expiredCount} ya caducado${expiredCount === 1 ? '' : 's'}</p>`
+        : '<p class="text-[11px] text-[var(--eg-ink-muted)] mt-1">Rotación FEFO activa</p>'}
     </div>
     <div class="eg-card p-4 min-h-[92px]">
       <p class="eg-label flex items-center gap-1.5">${icon('calendar', 'w-3.5 h-3.5 text-[var(--eg-olive)]')} Previsión 7 días</p>

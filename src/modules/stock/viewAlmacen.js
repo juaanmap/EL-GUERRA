@@ -155,6 +155,9 @@ export function renderAlmacenListHTML() {
     const total = camQty + patioQty;
     const isLow = total <= p.stock_minimo_camara;
     const batches = stockStore.getBatchesForProduct(p.id, null, false);
+    const firstValidId = batches.find(b => b.daysLeft >= 0)?.id;
+    const expiredQty = stockStore.getExpiredTotal(p.id);
+    const patioExpired = patio ? stockStore.getExpiredTotal(p.id, patio.id) : 0;
 
     return `
       <div class="rounded-xl border p-4 space-y-3 transition ${
@@ -201,7 +204,7 @@ export function renderAlmacenListHTML() {
                     class="px-2 py-1 rounded-md bg-[var(--eg-surface)] border border-[var(--eg-border-strong)] hover:border-[var(--eg-accent)] text-[var(--eg-ink)] font-semibold text-[11px] inline-flex items-center gap-1" title="Pasar 1 caja de Patio a Cámara">
                     ${icon('arrowRight', 'w-3 h-3 text-[var(--eg-accent)]')} Cám
                   </button>
-                ` : '<span class="text-[10px] text-[var(--eg-ink-muted)]">Vacío</span>'}
+                ` : `<span class="text-[10px] text-[var(--eg-ink-muted)]">${patioExpired > 0 ? 'Caducado' : 'Vacío'}</span>`}
               </div>
               <form data-stock-form="set-count" class="flex gap-1.5">
                 <input type="hidden" name="producto_id" value="${Number(p.id)}" />
@@ -214,10 +217,17 @@ export function renderAlmacenListHTML() {
           ` : ''}
         </div>
 
+        ${expiredQty > 0 ? `
+          <p class="text-[11px] font-semibold text-rose-700 flex items-start gap-1.5">
+            ${icon('alert', 'w-3.5 h-3.5 shrink-0 mt-px')}
+            <span>${expiredQty} ${escapeHTML(p.unidad)} en lotes caducados: no suman en el stock. Retíralas con Merma −1.</span>
+          </p>
+        ` : ''}
+
         <!-- Lotes FEFO -->
         ${batches.length > 0 ? `
           <div class="space-y-1.5 border-t border-[var(--eg-border)] pt-2.5">
-            ${batches.map((b, idx) => {
+            ${batches.map(b => {
               const loc = stockStore.getLocationById(b.ubicacion_id);
               const expired = b.daysLeft < 0;
               const urgent = !expired && b.daysLeft <= 20;
@@ -233,11 +243,11 @@ export function renderAlmacenListHTML() {
               return `
                 <div class="flex flex-wrap items-center justify-between gap-1.5 text-xs bg-[var(--eg-surface-muted)] rounded-lg px-2.5 py-1.5 border border-[var(--eg-border)] tabular-nums">
                   <div class="flex items-center gap-1.5 flex-wrap">
-                    ${idx === 0 && !expired ? '<span class="text-[9px] font-bold uppercase tracking-wider bg-[var(--eg-accent-soft)] text-[var(--eg-accent)] px-1.5 py-0.5 rounded">1º salir</span>' : ''}
+                    ${b.id === firstValidId ? '<span class="text-[9px] font-bold uppercase tracking-wider bg-[var(--eg-accent-soft)] text-[var(--eg-accent)] px-1.5 py-0.5 rounded">1º salir</span>' : ''}
                     <span class="font-bold text-[var(--eg-ink)]">${Number(b.cantidad)} ${escapeHTML(p.unidad)}</span>
                     <span class="text-[var(--eg-ink-muted)]">${loc?.tipo === 'patio' ? 'Patio' : 'Cámara'}</span>
                     <span class="font-mono text-[11px] px-1.5 py-0.5 rounded font-semibold ${badgeCls}">
-                      ${expired ? `CADUCADO (${b.caducidad})` : `${escapeHTML(b.caducidad)} (${b.daysLeft}d)`}
+                      ${expired ? `CADUCADO (${escapeHTML(b.caducidad)})` : `${escapeHTML(b.caducidad)} (${b.daysLeft}d)`}
                     </span>
                   </div>
                   <div class="flex items-center gap-1">

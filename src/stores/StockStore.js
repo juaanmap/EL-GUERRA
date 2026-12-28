@@ -296,6 +296,16 @@ class StockStore extends BaseStore {
       .reduce((acc, b) => acc + b.cantidad, 0);
   }
 
+  getExpiredTotal(productId, ubicacionId = null) {
+    return this.getBatchesForProduct(productId, ubicacionId)
+      .filter(b => b.daysLeft < 0)
+      .reduce((acc, b) => acc + b.cantidad, 0);
+  }
+
+  getExpiredBatchesCount() {
+    return this.state.batches.filter(b => b.cantidad > 0 && b.daysLeft < 0).length;
+  }
+
   getCameraTotal(productId) {
     const cam = this.getMainCamera();
     return cam ? this.getLocationValidTotal(productId, cam.id) : 0;
