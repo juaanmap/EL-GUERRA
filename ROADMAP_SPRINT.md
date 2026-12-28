@@ -3,8 +3,8 @@
 Tareas sacadas de la revisión del código. Se hacen en orden, salvo que Dirección indique otra.
 
 - `[ ]` pendiente · `[x]` terminada · **[SQL]** hay que pegar un bloque en Supabase.
-- Una tarea está terminada con el build en verde, revisada a 390px y en modo día y noche, y subida a `claude/brave-allen-a33k0w` (nunca a `main`).
-- **Ojo con el build:** sin `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY`, `npm run build` sale en verde pero descarta la app (JS de 0,75 kB en vez de unos 396 kB). Para validar de verdad, pasar valores de prueba.
+- Una tarea está terminada con el build y las pruebas en verde, revisada a 390px y en modo día y noche, y publicada en `main`.
+- **SQL al día:** `sql/PONER_AL_DIA.sql` ejecutado el 28/12/2026 (incluye del 02c al 06). Las notas de "hay que ejecutar" hasta la tarea 27 ya están cumplidas.
 
 ## Bloque A · Blindaje y Quick Wins
 
@@ -53,9 +53,32 @@ Tareas sacadas de la revisión del código. Se hacen en orden, salvo que Direcci
 - [x] **27. Preparar antes del turno. [SQL]** Cada reserva guarda menú cerrado y cuántos, señal, celebración y alergias. Resumen arriba del servicio, avisos en cada mesa y en la hoja impresa; también saca alergias de las notas y de la ficha del cliente. *(`preparar.js`, `utils/preparation.js`)*
 - [x] **28. Ensayo de la copia.** Cada lunes se restaura la última copia real en una base vacía y se compara fila a fila; si no vuelve igual, GitHub avisa por correo. *(`ensayo-copia.yml`, `scripts/ensayar-copia.mjs`)*
 
+## Bloque G · Arranque real
+
+El 28/12/2026 hay 1 cuenta, 20 reservas, 14 clientes y ningún frigo contado: la app está lista, pero el equipo todavía no trabaja con ella. Esto va antes que cualquier otra mejora.
+
+- [ ] **29. Dar de alta al equipo desde Dirección. [función]** Crear la cuenta de cada persona, elegir si es sala o dirección, clave provisional que se cambia al entrar, y quitar el acceso a quien se va. Hoy solo se puede desde Supabase.
+- [ ] **30. Botón "Algo no va bien".** Cualquiera escribe una línea desde el móvil y llega a la caja negra con la pantalla en la que estaba. Es la lista de mejoras de verdad.
+- [ ] **31. Puesta en marcha (dueño y equipo).** Pasar las reservas ya apuntadas en papel, contar cámara y frigos una vez y hacer una semana con papel y app a la vez. Se da por buena cuando el papel ya no aporte nada.
+
+## Bloque H · Reservas más cómodas
+
+- [ ] **32. Vista de los próximos días.** 14 días de un vistazo: reservas, personas, grupos y qué hay que preparar. Hoy solo se ve un día cada vez.
+- [ ] **33. Buscar en todas las fechas y mover de día.** "¿Para cuándo tenía mesa García?" sin saber el día, y cambiar día o turno sin borrar y volver a apuntar.
+- [ ] **34. Marcar "No ha venido".** Queda en la ficha y avisa la próxima vez que llame, para pedir señal.
+- [ ] **35. Festivos en viernes y sábado. [SQL]** Matiz del dueño: Nochebuena, Nochevieja, Año Nuevo y Reyes cierran siempre a las 8; un festivo normal que caiga en viernes o sábado sí da cenas. Hoy la app cierra todos los festivos. Sin prisa: mientras, se abre ese día en Dirección → Horario de reservas. Confirmar antes Navidad y Viernes Santo.
+
+## Bloque I · WhatsApp y llamadas
+
+- [ ] **36. Saber qué está funcionando.** El código de WhatsApp y de las llamadas no está en este repositorio: traerlo, comprobar que respeta horario y festivos, y que quede en la copia.
+- [ ] **37. Recordatorio automático el día antes.** "¿Seguís viniendo?", y la reserva se reconfirma o se cancela sola. Mirar antes el coste por mensaje.
+
+## Bloque J · Con un mes de datos reales
+
+- [ ] **38. Resumen del mes.** Personas por día y turno, salones, de dónde vienen las reservas y cuántas fallan.
+- [ ] **39. Afinar los pedidos.** Ajustar el consumo por persona con lo gastado de verdad.
+- [ ] **40. Preparar el verano (abril).** Crear la temporada en Dirección y añadir el **menú de piscina**.
+
 ## Más adelante (sin empezar)
 
-Prioridad ahora: que la app se use en el día a día. Las mejoras saldrán del uso.
-
-- **Menú de piscina** en verano.
 - **Apuntar por voz** y **chuleta de una página** para el equipo: solo si se echan en falta.
