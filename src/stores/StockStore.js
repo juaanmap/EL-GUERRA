@@ -20,6 +20,7 @@ const INITIAL_STATE = {
   aiAdvice: null,
   aiLoading: false,
   counting: false,
+  openFamily: null, // grupo desplegado en el almacén y en el catálogo
   place: null, // sitio que se mira en el almacén; null = todo
   stockFilter: 'TODOS', // 'TODOS' | 'FALTAN' | 'CADUCAN'
   almacenSearch: '',
@@ -40,6 +41,7 @@ class StockStore extends BaseStore {
   get fridgeStock() { return this.state.fridgeStock; }
   get providers() { return this.state.providers; }
   get usage() { return this.state.usage; }
+  get openFamily() { return this.state.openFamily; }
   get place() { return this.state.place; }
   get orders() { return this.state.orders; }
   get movements() { return this.state.movements; }
@@ -260,6 +262,7 @@ class StockStore extends BaseStore {
     this.setState({ products: [...rest, product].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es')) });
   }
 
+  toggleFamily(family) { this.setState({ openFamily: this.state.openFamily === family ? null : family }); }
   setPlace(place) { this.setState({ place }); }
   setStockFilter(stockFilter) { this.setState({ stockFilter }); }
   setCounting(counting) { this.setState({ counting: Boolean(counting) }); }
@@ -377,7 +380,7 @@ class StockStore extends BaseStore {
    * que faltaba al contar; no cuenta lo tirado. Lo que sobra al contar compensa lo que falta.
    */
   getWeeklyUse(productId) {
-    const { usage } = this.state;
+    const usage = this.state.usage.filter(m => m.motivo !== 'entrada_manual');
     if (usage.length === 0) return 0;
     let taken = 0;
     let missing = 0;
@@ -389,7 +392,24 @@ class StockStore extends BaseStore {
       else missing -= Number(m.cantidad);
     }
     const weeks = Math.min(4, Math.max(1, (Date.now() - first) / (7 * 24 * 3600 * 1000)));
-    return Math.ceil((taken + Math.max(0, missing)) / weeks);
+    return Math.ceil((taken - this.getUndone(productId) + Math.max(0, missing)) / weeks);
+  }
+
+  /**
+   * Los −1 que no fueron gasto: tienen un +1 de la misma bebida a menos de 10 minutos.
+   * Es un error corregido o una caja que ha cambiado de sitio.
+   */
+  getUndone(productId) {
+    const mine = this.state.usage.filter(m => m.producto_id === productId).map(m => ({ ...m, at: new Date(m.created_at).getTime() }));
+    const outs = mine.filter(m => m.motivo === 'salida_barra').map(m => ({ at: m.at, left: Math.abs(Number(m.cantidad)) }));
+    let undone = 0;
+    for (const plus of mine.filter(m => m.motivo === 'entrada_manual' && Number(m.cantidad) === 1)) {
+      const out = outs.find(o => o.left > 0 && Math.abs(o.at - plus.at) <= 10 * 60 * 1000);
+      if (!out) continue;
+      out.left -= 1;
+      undone += 1;
+    }
+    return undone;
   }
 
   /** Lo que se gastará esta semana: lo habitual o lo que piden las reservas, lo que sea mayor. */

@@ -287,6 +287,23 @@ function record(ops, okMsg) {
   return true;
 }
 
+let recentOuts = []; // los últimos −1, para que un +1 devuelva la bebida con la caducidad que tenía
+
+/** +1 en un sitio. */
+function addOne(id, loc) {
+  const product = stockStore.getProductById(id);
+  if (!product) return;
+  recentOuts = recentOuts.filter(o => Date.now() - o.at < 10 * 60 * 1000);
+  const back = recentOuts.findLastIndex(o => o.id === id);
+  const caducidad = product.familia === 'Destilados' ? '2099-12-31' : recentOuts[back]?.caducidad || getLocalDateString(180);
+  const datos = { producto_id: id, ubicacion_id: loc, cantidad: 1, caducidad };
+  const text = `+1 de ${product.nombre} (${stockStore.getPlaceName(loc)})`;
+  if (canQueueCounts()) {
+    if (record([{ tipo: 'entrada', texto: text, datos }], text) && back >= 0) recentOuts.splice(back, 1);
+  } else if (isDisconnected()) showToast(NEEDS_NETWORK, true);
+  else runSafe(() => rpcEntradaLote(datos), text);
+}
+
 const NEEDS_NETWORK = 'Sin cobertura: guárdalo cuando vuelva la red';
 
 function countOp(productId, locId, cantidad) {
@@ -548,17 +565,32 @@ function setupDelegation() {
       return;
     }
 
+    if (action === 'toggle-family') {
+      const { family } = btn.dataset;
+      stockStore.toggleFamily(family);
+      renderStockModule(true);
+      // Al cerrarse el que estaba abierto, la página se mueve: el grupo tocado queda arriba
+      const header = [...document.querySelectorAll('[data-stock-action="toggle-family"]')].find(b => b.dataset.family === family);
+      header?.scrollIntoView({ block: 'start' });
+      header?.focus({ preventScroll: true });
+      return;
+    }
+
+    if (action === 'quick-in') { addOne(Number(btn.dataset.id), Number(btn.dataset.loc)); return; }
+
     if (action === 'quick-out') {
       const id = Number(btn.dataset.id);
       const prod = stockStore.getProductById(id);
       // Sin decir de dónde, sale de Cámara y, si está a cero, del siguiente sitio que tenga
       const loc = Number(btn.dataset.loc) || stockStore.getProductStores(prod).find(l => stockStore.getLocationValidTotal(id, l.id) > 0)?.id;
       const locName = stockStore.getPlaceName(loc);
-      record([{
+      const batch = stockStore.getBatchesForProduct(id, loc, true)[0];
+      const saved = record([{
         tipo: 'salida',
         texto: `−1 de ${prod?.nombre || ''} (${locName})`,
         datos: { producto_id: id, ubicacion_id: loc, cantidad: 1, motivo: 'salida_barra' },
       }], `−1 de ${prod?.nombre || ''} (${locName})`);
+      if (saved && batch) recentOuts.push({ id, caducidad: batch.caducidad, at: Date.now() });
       return;
     }
 

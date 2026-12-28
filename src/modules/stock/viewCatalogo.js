@@ -5,6 +5,7 @@ import { matchesSearch, normalizeText } from '../../utils/text.js';
 import { drinkArt } from '../../utils/drinkArt.js';
 import { icon } from '../../utils/icons.js';
 import { CATALOG, drinkKey } from '../../utils/drinkCatalog.js';
+import { renderGroups } from './viewGrupo.js';
 import { providerOptions, FAMILIAS } from './viewProveedores.js';
 
 /** La bebida que ya está dada de alta con ese nombre, aunque esté quitada. */
@@ -46,7 +47,7 @@ export function renderCatalogoView(query, busyNames) {
           <select id="stock-catalog-provider" class="eg-input flex-1 min-w-0 min-h-[48px] px-2">${providerOptions()}</select>
         </label>` : ''}
     </div>
-    <div id="stock-catalog-list" class="space-y-6">${renderCatalogListHTML(query, busyNames)}</div>
+    <div id="stock-catalog-list" class="space-y-3">${renderCatalogListHTML(query, busyNames)}</div>
   `;
 }
 
@@ -63,14 +64,16 @@ export function renderCatalogListHTML(query, busyNames) {
           <button type="submit" class="eg-btn-primary min-h-[48px] px-5 text-sm">Añadir</button>
         </div>
       </form>`}
-    ${FAMILIAS.map(f => [f, items.filter(i => (FAMILIAS.includes(i.familia) ? i.familia : 'Otros') === f)]).filter(([, list]) => list.length > 0).map(([family, list]) => `
-      <section>
-        <div class="flex items-center justify-between gap-3 mb-2">
-          <h3 class="font-display text-lg font-semibold text-[var(--eg-ink)]">${escapeHTML(family)}</h3>
-          ${!name && getMissing(family).length > 1 ? `<button type="button" data-stock-action="catalog-family" data-family="${escapeHTML(family)}" class="eg-btn-secondary min-h-[44px] px-4 text-sm">Añadir las ${getMissing(family).length} que faltan</button>` : ''}
-        </div>
-        <div class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-2">${list.map(i => renderItem(i, busyNames)).join('')}</div>
-      </section>`).join('')}
+    ${renderGroups(FAMILIAS.map(f => [f, items.filter(i => (FAMILIAS.includes(i.familia) ? i.familia : 'Otros') === f)]).filter(([, list]) => list.length > 0), {
+      showAll: Boolean(name),
+      note: (_, list) => `Tienes ${list.filter(i => i.id && i.activo !== false).length} de ${list.length}`,
+      body: (family, list) => {
+        const missing = name ? 0 : getMissing(family).length;
+        return `
+          ${missing > 1 ? `<button type="button" data-stock-action="catalog-family" data-family="${escapeHTML(family)}" class="eg-btn-primary w-full min-h-[48px] text-sm">Añadir las ${missing} que faltan</button>` : ''}
+          <div class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-2">${list.map(i => renderItem(i, busyNames)).join('')}</div>`;
+      },
+    })}
   `;
 }
 

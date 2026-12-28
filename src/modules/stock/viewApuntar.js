@@ -207,6 +207,17 @@ export function renderMovements() {
   `;
 }
 
+/** −1 o +1 de una bebida en un sitio. */
+export function stepButton(p, locId, delta) {
+  const out = delta < 0;
+  const none = out && stockStore.getLocationValidTotal(p.id, locId) === 0;
+  return `<button type="button" data-stock-action="${out ? 'quick-out' : 'quick-in'}" data-id="${Number(p.id)}" data-loc="${Number(locId)}" ${none ? 'disabled' : ''}
+    aria-label="${out ? 'Quitar' : 'Añadir'} 1 de ${escapeHTML(p.nombre)} en ${escapeHTML(stockStore.getPlaceName(locId))}"
+    class="flex-1 min-w-[44px] min-h-[48px] rounded-xl border text-lg font-bold tabular-nums touch-manipulation select-none disabled:opacity-35 ${out
+      ? 'bg-[var(--eg-accent-soft)] text-[var(--eg-accent)] border-[var(--eg-accent)]'
+      : 'bg-[var(--eg-olive-soft)] text-[var(--eg-olive)] border-[var(--eg-olive)]'}">${out ? '−1' : '+1'}</button>`;
+}
+
 /** Ficha de una bebida: todo lo que no es un simple −1. */
 export function renderSheetHTML(p) {
   const patioQty = stockStore.getPatioTotal(p.id);
@@ -233,8 +244,7 @@ export function renderSheetHTML(p) {
         <div class="eg-card-muted p-3 text-center">
           <p class="text-sm text-[var(--eg-ink-soft)]">${label}</p>
           <p class="text-3xl font-bold tabular-nums text-[var(--eg-ink)]">${qty}</p>
-          <button type="button" data-stock-action="quick-out" data-id="${Number(p.id)}" data-loc="${Number(loc.id)}" ${qty === 0 ? 'disabled' : ''}
-            class="eg-btn-primary w-full min-h-[44px] mt-2 text-sm disabled:opacity-40">Sacar 1</button>
+          <div class="flex gap-2 mt-2">${stepButton(p, loc.id, -1)}${stepButton(p, loc.id, 1)}</div>
         </div>
       `).join('')}
     </div>

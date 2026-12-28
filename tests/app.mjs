@@ -166,7 +166,7 @@ async function boss(browser, width) {
   await page.fill('#booking-search', '');
 
   for (const mode of ['día', 'noche']) {
-    for (const [name, text] of [['servicio', 'Lola'], ['stock', 'Alhambra Especial'], ['crm', 'Ángel'], ['admin', 'Horario de reservas']]) {
+    for (const [name, text] of [['servicio', 'Lola'], ['stock', 'Cervezas'], ['crm', 'Ángel'], ['admin', 'Horario de reservas']]) {
       await tab(name);
       await page.locator(`#view-${name}`).getByText(text).filter({ visible: true }).first().waitFor();
       await checkFits(page, `${name}, ${mode}, ${width}px`);
@@ -205,9 +205,15 @@ async function boss(browser, width) {
   assert.deepEqual(await call('asistente_pendientes'), { resuelto: true });
 
   await tab('stock');
-  await page.click('[data-stock-action="quick-out"][data-id="1"]');
+  await page.click('[data-stock-action="toggle-family"][data-family="Cervezas"]');
+  assert.equal(await page.locator('#stock-almacen-list').getByText('Ginebra <b>').count(), 0, 'solo se ve el grupo abierto');
+  await checkFits(page, `grupo abierto, ${width}px`);
+  await page.click('[data-stock-action="quick-out"][data-id="1"][data-loc="1"]');
   const op = await call('stock_sincronizar', (b) => b.p_operacion !== 'comprobar');
   assert.deepEqual([op.p_operacion, op.p_datos.producto_id, op.p_datos.cantidad], ['salida', 1, 1]);
+  await page.click('[data-stock-action="quick-in"][data-id="1"][data-loc="2"]');
+  const plus = await call('stock_sincronizar', (b) => b.p_operacion === 'entrada');
+  assert.deepEqual(plus.p_datos, { producto_id: 1, ubicacion_id: 2, cantidad: 1, caducidad: day(20) }, 'el +1 devuelve la que se acaba de quitar');
 
   // Cada sitio enseña lo suyo
   const almacen = page.locator('#stock-almacen-list');
@@ -233,8 +239,10 @@ async function boss(browser, width) {
   await page.click('[data-stock-action="subtab"][data-tab="apuntar"]');
   await page.click('[data-stock-action="open-catalog"]');
   await checkFits(page, `catálogo, ${width}px`);
+  if (!await page.locator('[data-name="Radler"]').count()) await page.click('[data-stock-action="toggle-family"][data-family="Cervezas"]');
   await page.click('[data-stock-action="catalog-toggle"][data-name="Radler"]');
   assert.equal((await call('bebidas_productos', (b) => b[0]?.nombre === 'Radler'))[0].unidad, 'cajas');
+  await page.click('[data-stock-action="toggle-family"][data-family="Vinos"]');
   await page.click('[data-stock-action="catalog-family"][data-family="Vinos"]');
   assert.equal((await call('bebidas_productos', (b) => b.length > 1)).length, 7);
   await page.fill('#stock-catalog-search', 'Vino <i>propio');
@@ -253,6 +261,7 @@ async function boss(browser, width) {
 async function staff(browser) {
   const { page, errors, tab, context } = await openApp(browser, { rol: 'sala', width: 390 });
   await tab('stock');
+  await page.click('[data-stock-action="toggle-family"][data-family="Cervezas"]');
   await page.locator('#view-stock').getByText('Alhambra Especial').filter({ visible: true }).first().waitFor();
   assert.equal(await page.locator('#mobile-tab-admin').isVisible(), false, 'sala no debe ver Dirección');
   assert.equal(await page.locator('#view-stock').getByText('Proveedores').filter({ visible: true }).count(), 0, 'sala no debe ver Proveedores');

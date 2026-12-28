@@ -4,7 +4,8 @@ import { escapeHTML } from '../../utils/dom.js';
 import { emptyStateHTML } from '../../utils/emptyState.js';
 import { matchesSearch } from '../../utils/text.js';
 import { drinkArt } from '../../utils/drinkArt.js';
-import { STATUS_META, groupByFamily, hasExpiryAlert, expiryNote, renderMovements } from './viewApuntar.js';
+import { STATUS_META, groupByFamily, hasExpiryAlert, expiryNote, renderMovements, stepButton } from './viewApuntar.js';
+import { renderGroups } from './viewGrupo.js';
 import { countDue } from './viewConteo.js';
 
 export const unitText = (n, unidad) => `${n} ${Number(n) === 1 ? String(unidad || '').replace(/les$/, 'l').replace(/s$/, '') : unidad}`;
@@ -55,7 +56,7 @@ export function renderAlmacenView() {
 
     ${stockStore.isSuperadmin() ? '<button type="button" data-stock-action="open-catalog" class="eg-btn-secondary w-full min-h-[48px] text-sm">Añadir o quitar bebidas</button>' : ''}
 
-    <div id="stock-almacen-list" class="space-y-6">${renderAlmacenListHTML()}</div>
+    <div id="stock-almacen-list" class="space-y-3">${renderAlmacenListHTML()}</div>
     ${renderMovements()}
     <button type="button" data-stock-action="toggle-classic" class="block mx-auto min-h-[44px] px-3 text-sm underline text-[var(--eg-ink-soft)]">Usar la pantalla de antes</button>
   `;
@@ -73,7 +74,7 @@ export function renderAlmacenListHTML() {
   }
   const products = all.filter(p =>
     matchesSearch(stockStore.almacenSearch, [p.nombre, p.familia])
-    && (place === null || stockStore.getLocationValidTotal(p.id, place) > 0 || stockStore.getExpiredTotal(p.id, place) > 0)
+    && (place === null || stockStore.getProductStores(p).some(l => l.id === place))
     && (filter !== 'FALTAN' || stockStore.getStatus(p) === 'falta')
     && (filter !== 'CADUCAN' || hasExpiryAlert(p)));
   if (products.length === 0) {
@@ -83,35 +84,41 @@ export function renderAlmacenListHTML() {
       action: 'clear-stock-filters', label: 'Ver todas',
     });
   }
-  return groupByFamily(products).map(([family, list]) => `
-    <section>
-      <h3 class="font-display text-lg font-semibold text-[var(--eg-ink)] mb-2">${escapeHTML(family)}</h3>
-      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">${list.map(renderTile).join('')}</div>
-    </section>
-  `).join('');
+  return renderGroups(groupByFamily(products), {
+    showAll: Boolean(stockStore.almacenSearch.trim()) || filter !== 'TODOS',
+    note: (_, list) => {
+      const low = list.filter(p => stockStore.getStatus(p) === 'falta').length;
+      return `${list.length} ${list.length === 1 ? 'bebida' : 'bebidas'}${low > 0 ? ` · <strong class="${STATUS_META.falta.text}">${low} en falta</strong>` : ''}`;
+    },
+    body: (_, list) => `<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">${list.map(renderTile).join('')}</div>`,
+  });
 }
 
 function renderTile(p) {
   const { place } = stockStore;
   const total = stockStore.getTotalValidStock(p.id);
-  const shown = place === null ? total : stockStore.getLocationValidTotal(p.id, place);
   const status = STATUS_META[stockStore.getStatus(p)];
   const expiry = expiryNote(p);
-  const detail = place === null
-    ? stockStore.getProductStores(p).map(l => `${stockStore.getPlaceName(l.id)} ${stockStore.getLocationValidTotal(p.id, l.id)}`).join(' · ')
-    : `En total ${total}`;
+  const stores = stockStore.getProductStores(p).filter(l => place === null || l.id === place);
   return `
     <article class="eg-card overflow-hidden flex flex-col">
-      <button type="button" data-stock-action="open-sheet" data-id="${Number(p.id)}" class="flex-1 w-full px-2.5 pt-3 pb-2.5 flex flex-col items-center text-center text-[var(--eg-ink)] hover:bg-[var(--eg-surface-hover)]">
-        ${drinkArt(p, 'h-28 w-auto shrink-0')}
+      <button type="button" data-stock-action="open-sheet" data-id="${Number(p.id)}" class="flex-1 w-full px-2 pt-3 pb-1.5 flex flex-col items-center text-center text-[var(--eg-ink)] hover:bg-[var(--eg-surface-hover)]">
+        ${drinkArt(p, 'h-24 w-auto shrink-0')}
         <span class="mt-2 text-[15px] font-semibold leading-snug break-words max-w-full">${escapeHTML(p.nombre)}</span>
-        <span class="mt-auto pt-1.5 tabular-nums"><strong class="text-3xl leading-none">${shown}</strong> <span class="text-sm">${escapeHTML(unitText(shown, p.unidad).replace(/^\d+ /, ''))}</span></span>
-        <span class="text-sm text-[var(--eg-ink-soft)] tabular-nums">${escapeHTML(detail)}</span>
-        <span class="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold ${status.text}"><span class="w-2.5 h-2.5 rounded-full ${status.dot}"></span>${status.label}</span>
+        <span class="mt-auto pt-1 text-sm tabular-nums">Total <strong class="text-lg">${escapeHTML(unitText(total, p.unidad))}</strong></span>
+        <span class="inline-flex items-center gap-1.5 text-sm font-semibold ${status.text}"><span class="w-2.5 h-2.5 rounded-full ${status.dot}"></span>${status.label}</span>
         ${expiry ? `<span class="text-xs font-semibold text-rose-700">${escapeHTML(expiry)}</span>` : ''}
       </button>
-      <button type="button" data-stock-action="quick-out" data-id="${Number(p.id)}" ${place === null ? '' : `data-loc="${Number(place)}"`} ${shown === 0 ? 'disabled' : ''}
-        aria-label="Sacar una de ${escapeHTML(p.nombre)}"
-        class="min-h-[48px] bg-[var(--eg-accent)] hover:bg-[var(--eg-accent-hover)] text-white text-sm font-semibold disabled:bg-[var(--eg-surface-muted)] disabled:text-[var(--eg-ink-muted)]">Sacar 1</button>
+      <div class="px-2 pb-2 space-y-2">
+        ${stores.map(l => `
+          <div class="flex items-center gap-1 border-t border-[var(--eg-border)] pt-2">
+            ${stepButton(p, l.id, -1)}
+            <span class="flex-1 min-w-[3.6rem] text-center text-[var(--eg-ink)]">
+              <strong class="block text-2xl leading-none tabular-nums">${stockStore.getLocationValidTotal(p.id, l.id)}</strong>
+              <span class="block text-xs mt-1 text-[var(--eg-ink-soft)]">${escapeHTML(stockStore.getPlaceName(l.id))}</span>
+            </span>
+            ${stepButton(p, l.id, 1)}
+          </div>`).join('')}
+      </div>
     </article>`;
 }

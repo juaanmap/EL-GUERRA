@@ -5,6 +5,7 @@ import { countDue, getCountProducts, getCountChanges } from '../src/modules/stoc
 import { CATALOG, drinkKey, getLabelText } from '../src/utils/drinkCatalog.js';
 import { SHAPES, COLORS } from '../src/utils/drinkArt.js';
 import { getCatalogItems, getMissing } from '../src/modules/stock/viewCatalogo.js';
+import { renderAlmacenListHTML } from '../src/modules/stock/viewAlmacen.js';
 import { getArt } from '../src/utils/drinkArt.js';
 import { getLocalDateString as day } from '../src/utils/date.js';
 
@@ -194,5 +195,34 @@ describe('catálogo de marcas', () => {
   });
   it('la etiqueta de una bebida propia se saca del nombre', () => {
     expect(['Cerveza Artesana Nazarí', 'Vino de la casa', 'Reserva 1925'].map(nombre => getLabelText({ nombre }))).toEqual(['ARTESANA', 'CASA', '1925']);
+  });
+});
+
+describe('+1 y −1', () => {
+  const mov = (motivo, cantidad, minutes, producto_id = 1) => ({ producto_id, motivo, cantidad, created_at: new Date(Date.now() - 3600000 - minutes * 60000).toISOString() });
+  const use = (...usage) => { load({ usage }); return stockStore.getWeeklyUse(1); };
+
+  it('un −1 corregido con +1, o pasado a otro sitio, no cuenta como gasto', () => {
+    expect(use(mov('salida_barra', -1, 0), mov('salida_barra', -1, 5), mov('entrada_manual', 1, 4))).toBe(1);
+    expect(use(mov('salida_barra', -1, 5), mov('entrada_manual', 1, 6))).toBe(0); // primero +1 y luego −1
+  });
+  it('lo que llega de verdad no resta gasto', () => {
+    expect(use(mov('salida_barra', -3, 0), mov('entrada_manual', 10, 1))).toBe(3); // llegada de varias
+    expect(use(mov('salida_barra', -3, 0), mov('entrada_manual', 1, 40))).toBe(3); // mucho después
+    expect(use(mov('salida_barra', -3, 0), mov('entrada_manual', 1, 1, 2))).toBe(3); // otra bebida
+    expect(use(mov('entrada_manual', 1, 1))).toBe(0);
+  });
+  it('solo hay un grupo abierto y, al buscar, se ven todos', () => {
+    load({ products: [cerveza, { id: 5, nombre: 'Fanta', familia: 'Refrescos', unidad: 'cajas' }, { id: 6, nombre: 'Rioja', familia: 'Vinos', unidad: 'botellas' }], openFamily: null, almacenSearch: '', stockFilter: 'TODOS', place: null });
+    const tiles = () => (renderAlmacenListHTML().match(/<article/g) || []).length;
+    expect(tiles()).toBe(0);
+    stockStore.toggleFamily('Vinos');
+    stockStore.toggleFamily('Refrescos');
+    expect([stockStore.openFamily, tiles()]).toEqual(['Refrescos', 1]);
+    stockStore.toggleFamily('Refrescos');
+    expect(tiles()).toBe(0);
+    stockStore.setAlmacenSearch('a');
+    expect(tiles()).toBeGreaterThan(1);
+    stockStore.setAlmacenSearch('');
   });
 });

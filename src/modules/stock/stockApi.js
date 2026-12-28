@@ -64,7 +64,7 @@ async function fetchUsage() {
       .from('bebidas_movimientos')
       .select('id, producto_id, cantidad, motivo, created_at')
       .eq('tenant_id', TENANT_ID)
-      .in('motivo', ['salida_barra', 'cuadre_semanal'])
+      .in('motivo', ['salida_barra', 'cuadre_semanal', 'entrada_manual'])
       .gte('created_at', since)
       .order('id')
       .range(from, from + 999);
