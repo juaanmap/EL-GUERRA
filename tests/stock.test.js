@@ -190,6 +190,7 @@ describe('catálogo de marcas', () => {
     load({ products: [{ id: 1, nombre: 'Rioja', familia: 'Vinos' }, { id: 2, nombre: 'Cava', familia: 'Vinos', activo: false }] });
     expect(getMissing('Vinos').map(c => c.nombre)).toEqual(['Frizzante', 'Semidulce', 'Verdejo', 'Ribera', 'Tempranillo']);
     expect(getMissing('Destilados')).toEqual([]);
+    expect(getMissing('Aguas').map(c => c.nombre)).toEqual(['Agua Lanjarón', 'Agua Pequeña de Plástico', 'Agua Grande de Plástico', 'Agua con Gas']);
   });
   it('la etiqueta de una bebida propia se saca del nombre', () => {
     expect(['Cerveza Artesana Nazarí', 'Vino de la casa', 'Reserva 1925'].map(nombre => getLabelText({ nombre }))).toEqual(['ARTESANA', 'CASA', '1925']);

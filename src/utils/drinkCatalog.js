@@ -34,7 +34,8 @@ Tinto de Verano Limón|agua:granate:amarillo|TINTO L.
 Casera Blanca|agua:transparente:rojo|CASERA
 Casera Limón|agua:amarillo:rojo|CASERA`,
   Aguas: `Agua Lanjarón|agua:transparente:azul|LANJARÓN
-Agua Pequeña de Plástico|agua:transparente:crema|AGUA
+Agua Pequeña de Plástico|agua:transparente:crema|PEQUEÑA
+Agua Grande de Plástico|agua:transparente:verde|GRANDE
 Agua con Gas|agua:verde:crema|CON GAS`,
   Vinos: `Cava|vino:verde:amarillo|CAVA
 Frizzante|vino:transparente:rosa|FRIZZ.
