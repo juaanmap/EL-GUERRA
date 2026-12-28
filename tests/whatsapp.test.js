@@ -14,6 +14,11 @@ let bookResult;
 let mine;
 let sendStatus;
 let count = 0;
+let sendCode;
+let busyTurns;
+let asksAI;
+let role;
+let inbox;
 
 const EMPTY = { intencion: 'reservar', fecha: '', turno: '', hora: '', personas: 0, nombre: '', ambiente: '', alergias: '', celebracion: '', notas: '', respuesta: '' };
 const inDays = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
@@ -41,21 +46,25 @@ const taps = async (id) => {
 const asked = (name) => calls.filter((c) => c.name === name).map((c) => c.args);
 
 beforeAll(async () => {
-  const secrets = { SUPABASE_URL: 'https://db', SUPABASE_SERVICE_ROLE_KEY: 'todo', WHATSAPP_TOKEN: 't', WHATSAPP_APP_SECRET: SECRET, WHATSAPP_VERIFY_TOKEN: 'palabra', GEMINI_API_KEY: 'g', WHATSAPP_ESPERA_MS: '1' };
+  const secrets = { SUPABASE_URL: 'https://db', SUPABASE_SERVICE_ROLE_KEY: 'todo', WHATSAPP_TOKEN: 't', WHATSAPP_APP_SECRET: SECRET, WHATSAPP_VERIFY_TOKEN: 'palabra', GEMINI_API_KEY: 'g', WHATSAPP_ESPERA_MS: '1', WHATSAPP_REINTENTO_MS: '1', SUPABASE_ANON_KEY: 'anon' };
   vi.stubGlobal('Deno', { env: { get: (k) => secrets[k] }, serve: (fn) => { handler = fn; } });
   vi.stubGlobal('EdgeRuntime', { waitUntil: (p) => { work = p; } });
   vi.stubGlobal('fetch', async (input, init) => {
     const url = new URL(input);
+    if (url.pathname === '/auth/v1/user') return json({ id: 'u1' });
+    if (url.pathname.endsWith('/perfiles')) return json([{ rol: role, tenant_id: 'el-guerra-granada' }]);
     const body = JSON.parse(init.body);
     if (url.hostname === 'graph.facebook.com') {
-      if (sendStatus !== 200) return json({ error: { code: 190 } }, sendStatus);
+      if (sendStatus !== 200) return json({ error: { code: sendCode } }, sendStatus);
       sent.push({ text: body.text?.body ?? body.interactive.body.text, buttons: body.interactive?.action.buttons.map((b) => b.reply), to: body.to });
       return json({});
     }
+    if (url.hostname.startsWith('generativelanguage')) asksAI++;
     if (url.hostname.startsWith('generativelanguage')) return reading === 'caída' ? json({}, 503) : json({ candidates: [{ content: { parts: [{ text: JSON.stringify(reading) }] } }] });
     const name = url.pathname.split('/').pop();
     calls.push({ name, args: body });
-    if (name === 'bot_recibir') { session.textos = [body.p_texto]; return json('nuevo'); }
+    if (name === 'bot_recibir') { session.textos = [body.p_texto]; return json(inbox); }
+    if (name === 'bot_tomar' && busyTurns-- > 0) return json({ ocupado: true });
     if (name === 'bot_tomar') return json(structuredClone(session));
     if (name === 'bot_guardar') { session = { paso: body.p_paso, memoria: body.p_memoria, textos: [] }; return new Response(null, { status: 204 }); }
     if (name === 'bot_disponibilidad') return json(slots[body.p_turno]);
@@ -68,7 +77,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  work = null; sent = []; calls = []; mine = []; sendStatus = 200;
+  work = null; sent = []; calls = []; mine = []; sendStatus = 200; sendCode = 190; busyTurns = 0; asksAI = 0; role = 'superadmin'; inbox = 'nuevo';
   session = { paso: 'INICIO', memoria: {}, textos: [] };
   slots = {
     'Mediodía': { abierto: true, desde: '13:30', hasta: '16:00', zona: 'La Casona' },
@@ -186,17 +195,124 @@ describe('lo demás', () => {
     expect(sent.at(-1).text).toMatch(/solo entiendo mensajes escritos/);
   });
 
-  it('si la IA cae, avisa al equipo y al cliente, y la caja negra no lleva datos', async () => {
-    reading = 'caída';
-    await post(message({ type: 'text', text: { body: 'Soy Eva' } }));
+  it('si la base de datos falla, avisa al equipo y al cliente, y la caja negra no lleva datos', async () => {
+    slots = {};
+    reading = { ...EMPTY, ...FULL };
+    await post(message({ from: '34655000999', type: 'text', text: { body: 'Soy Eva, para el 30 de diciembre' } }));
     expect(sent.at(-1).text).toMatch(/no puedo atenderte/);
     expect(asked('bot_avisar')).toHaveLength(1);
-    expect(JSON.stringify(asked('app_logs'))).not.toMatch(/655000111|Eva/);
+    expect(asked('bot_guardar')).toHaveLength(1); // suelta la conversación para el siguiente mensaje
+    expect(JSON.stringify(asked('app_logs'))).not.toMatch(/655000999|Eva/);
   });
 
   it('si caduca el token queda escrito en la caja negra', async () => {
     sendStatus = 401;
     await says('hola', { intencion: 'otro' });
     expect(asked('app_logs')[0].mensaje).toMatch(/token ha caducado/);
+  });
+});
+
+describe('si la IA no responde, el cliente no se queda colgado', () => {
+  // Con la IA caída se escribe y se mira qué se ha guardado
+  const reads = async (body, memoria = {}) => {
+    session = { paso: 'INICIO', memoria: { saludado: true, ...memoria }, textos: [] };
+    reading = 'caída';
+    await post(message({ type: 'text', text: { body } }));
+    return session.memoria;
+  };
+
+  it('entiende frases normales y con faltas', async () => {
+    expect(await reads(`Seria el dia ${Number(inDays(5).slice(8))}/${Number(inDays(5).slice(5, 7))}, a las 15:30, seriamos 16 personas y queremos en interior`))
+      .toMatchObject({ fecha: inDays(5), hora: '15:30', personas: 16, ambiente: 'Interior' });
+    const saturday = await reads('mesa pa 4 el savado a las 2 y media');
+    expect(saturday).toMatchObject({ hora: '14:30', personas: 4 });
+    expect(new Date(saturday.fecha).getUTCDay()).toBe(6);
+    expect(await reads('pasado mañana a la 1 y cuarto somos seis')).toMatchObject({ personas: 6 });
+    expect(await reads('mañana por la noche a las 9')).toMatchObject({ hora: '21:00', turno: 'Noche' });
+  });
+
+  it('usa la pregunta anterior', async () => {
+    expect((await reads('4', { fecha: inDays(5), hora: '14:30', pregunta: '¿Cuántas personas seréis?' })).personas).toBe(4);
+    expect((await reads('Eva Ruiz', { ...FULL, nombre: '', pregunta: '¿A nombre de quién la pongo?' })).nombre).toBe('Eva Ruiz');
+  });
+
+  it('una alergia nunca se pierde', async () => {
+    expect((await reads('uno es celiaco', FULL)).alergias).toBe('uno es celiaco');
+  });
+
+  it('lo intenta con los dos modelos antes de rendirse', async () => {
+    await reads('mesa para 4');
+    expect(asksAI).toBe(3);
+  });
+});
+
+describe('conversaciones que se quedaban calladas', () => {
+  it('saludar y confirmar no gastan IA', async () => {
+    reading = 'caída';
+    expect((await says('Hola! como estamos', {})).text).toMatch(/Dime día, hora/);
+    expect(asksAI).toBe(0);
+  });
+
+  it('otra reserva después de la primera', async () => {
+    await says('mesa', FULL);
+    await taps('confirmar');
+    expect((await says('me gustaria hacer otra reserva')).text).toMatch(/qué día/);
+  });
+
+  it('los botones de un resumen antiguo no engañan', async () => {
+    await says('mesa', FULL);
+    await taps('confirmar');
+    expect((await taps('cambiar')).text).toMatch(/ya no está a medias/);
+    expect((await taps('dejarlo')).text).not.toMatch(/no reservo nada/);
+  });
+
+  it('si no entiende lo dice, y a la segunda ofrece una persona', async () => {
+    await says('para 4', { personas: 4 });
+    expect((await says('asdf', { intencion: 'otro' })).text).toMatch(/no te he entendido/);
+    expect((await says('qwer', { intencion: 'otro' })).text).toMatch(/escribe "persona"/);
+  });
+
+  it('espera a terminar con el mensaje anterior', async () => {
+    busyTurns = 3;
+    expect((await says('mesa', FULL)).text).toMatch(/Te resumo/);
+  });
+
+  it('si pasa del límite por hora se lo dice una vez', async () => {
+    inbox = 'freno';
+    await says('hola');
+    await says('hola');
+    expect(sent.map((m) => m.text)).toEqual([expect.stringMatching(/dentro de una hora/)]);
+  });
+
+  it('un móvil sin dar de alta en Meta queda explicado', async () => {
+    sendStatus = 400;
+    sendCode = 131030;
+    await post(message({ from: '34655000888', type: 'text', text: { body: 'hola' } }));
+    expect(asked('app_logs')[0].mensaje).toMatch(/lista de destinatarios/);
+    expect(asked('bot_avisar')[0].p_texto).toMatch(/no le ha llegado/);
+  });
+});
+
+describe('simulador de la app', () => {
+  const simulate = async (body) => {
+    const res = await handler(new Request('https://x/whatsapp', { method: 'POST', headers: { authorization: 'Bearer x' }, body: JSON.stringify(body) }));
+    return { status: res.status, ...(await res.json()) };
+  };
+
+  it('conversa sin apuntar nada', async () => {
+    reading = { ...EMPTY, ...FULL };
+    const first = await simulate({ texto: 'mesa para 4' });
+    expect(first).toMatchObject({ ok: true, paso: 'CONFIRMAR', leido: { personas: 4 } });
+    const second = await simulate({ boton: 'confirmar', paso: first.paso, memoria: first.memoria });
+    expect(second.texto).toMatch(/^Reserva confirmada/);
+    reading = { ...EMPTY, intencion: 'persona' };
+    await simulate({ texto: 'tenéis parking?' });
+    expect([...new Set(calls.map((c) => c.name))]).toEqual(['bot_disponibilidad']);
+    expect(sent).toEqual([]);
+  });
+
+  it('solo Dirección', async () => {
+    role = 'sala';
+    expect((await simulate({ texto: 'hola' })).status).toBe(403);
   });
 });

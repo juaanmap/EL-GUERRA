@@ -659,24 +659,22 @@
         <div class="flex items-center gap-2.5">
           <div class="w-9 h-9 rounded-full bg-emerald-400 text-stone-950 font-black flex items-center justify-center text-sm">EG</div>
           <div>
-            <p class="font-bold text-sm leading-tight">El Guerra · Simulador WA</p>
-            <p class="text-[11px] text-emerald-200">Modo vista previa (no guarda reservas reales)</p>
+            <p class="font-bold text-sm leading-tight">Simulador de WhatsApp</p>
+            <p class="text-[11px] text-emerald-100">El asistente de verdad, sin guardar reservas ni gastar mensajes</p>
           </div>
         </div>
-        <button type="button" data-close-modal="wa" class="text-white/80 hover:text-white text-lg font-bold px-2">&times;</button>
+        <button type="button" data-close-modal="wa" aria-label="Cerrar" class="min-w-[44px] min-h-[44px] text-white/90 hover:text-white text-lg font-bold">&times;</button>
       </div>
-      <div class="bg-[var(--eg-surface-muted)] px-3 py-2 border-b border-[var(--eg-border)] flex items-center justify-between gap-2 text-xs">
-        <span class="font-semibold text-[var(--eg-ink-soft)]">Simular flujo:</span>
-        <select id="wa-persona" class="eg-input px-2 py-1 text-xs font-medium">
-          <option value="nuevo">1. Cliente Nuevo (Pide nombre + datos)</option>
-          <option value="habitual">2. Habitual (Memoria CRM)</option>
-          <option value="grupo">3. Grupo Grande (16 pax)</option>
-          <option value="anti_no_show">4. Mensaje Anti-Plantón</option>
-          <option value="aviso_lluvia">5. Aviso Lluvia / Reubicación</option>
-        </select>
+      <div id="wa-chat-body" aria-live="polite" class="p-4 h-[50vh] overflow-y-auto space-y-2.5 bg-[#ECE5DD]"></div>
+      <div id="wa-buttons-area" class="p-3 pb-0 flex flex-wrap gap-2 justify-center"></div>
+      <form id="wa-form" class="p-3 flex gap-2">
+        <input id="wa-input" type="text" maxlength="600" autocomplete="off" aria-label="Mensaje del cliente" placeholder="Escribe un mensaje" class="eg-input flex-1 min-w-0 min-h-[44px] px-3 text-base" />
+        <button type="submit" class="eg-btn-primary min-h-[44px] px-4 text-sm">Enviar</button>
+      </form>
+      <div class="px-3 pb-3 flex gap-2">
+        <button type="button" id="wa-restart" class="eg-btn-secondary flex-1 min-h-[44px] px-3 text-sm">Empezar de nuevo</button>
+        <button type="button" id="wa-copy" class="eg-btn-secondary flex-1 min-h-[44px] px-3 text-sm">Copiar conversación</button>
       </div>
-      <div id="wa-chat-body" class="p-4 h-72 overflow-y-auto space-y-2.5 bg-[#ECE5DD] text-sm"></div>
-      <div id="wa-buttons-area" class="p-3 bg-[var(--eg-surface-muted)] border-t border-[var(--eg-border)] flex flex-wrap gap-1.5 justify-center"></div>
     </div>
   </div>
 

@@ -1,232 +1,122 @@
-// src/modules/wa.js — Simulador de flujos WhatsApp (modo vista previa segura)
-import { zoneStore } from '../stores/ZoneStore.js';
+// src/modules/wa.js — Simulador de WhatsApp: habla con el asistente de verdad (función "whatsapp") sin guardar reservas
+import { getDB } from './auth.js';
 import { showToast, escapeHTML } from '../utils/dom.js';
-import { isValidPhone, cleanPhone } from '../utils/validation.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 
-let waDraft = null;
+const EXAMPLES = ['mesa pa 4 el savado a las 2 y media', 'semos 6 y uno es celiaco', 'kiero anular la reserva'];
+const FIELD_NAMES = {
+  intencion: 'quiere', fecha: 'día', turno: 'turno', hora: 'hora', personas: 'personas', nombre: 'nombre',
+  ambiente: 'dónde', alergias: 'alergias', celebracion: 'celebración', notas: 'notas', respuesta: 'responde',
+};
+
+let chat = newChat();
+let busy = false;
+
+function newChat() {
+  return { paso: 'INICIO', memoria: {}, lines: [], buttons: EXAMPLES.map(title => ({ title })) };
+}
 
 export function initWA() {
-  document.getElementById('btn-wa-simulator')?.addEventListener('click', openWaSimulator);
-  document.getElementById('wa-persona')?.addEventListener('change', resetWaChat);
-
-  document.addEventListener('modal:closed', (e) => {
-    if (e.detail?.modal === 'wa') resetWaDraft();
+  document.getElementById('btn-wa-simulator')?.addEventListener('click', () => {
+    document.getElementById('wa-modal')?.classList.remove('hidden');
+    render();
   });
-
-  const buttonsArea = document.getElementById('wa-buttons-area');
-  buttonsArea?.addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-wa-action]');
-    if (!btn) return;
-    const action = btn.dataset.waAction;
-
-    if (action === 'pax') waSelectPax(Number(btn.dataset.value));
-    else if (action === 'time') waSelectTime(btn.dataset.value);
-    else if (action === 'zone') waSelectZone(btn.dataset.value);
-    else if (action === 'confirm') waFinishSimulation();
-    else if (action === 'reset') resetWaChat();
-    else if (action === 'anti-no-show') waSimulateAntiNoShow(btn.dataset.value === 'true');
-    else if (action === 'rain-ack') addWaBubble('user', 'Perfecto, gracias por avisar tan rápido!');
+  document.getElementById('wa-restart')?.addEventListener('click', () => {
+    chat = newChat();
+    render();
   });
-
-  buttonsArea?.addEventListener('submit', (e) => {
-    if (e.target.id === 'wa-identity-form') waSubmitIdentity(e);
+  document.getElementById('wa-copy')?.addEventListener('click', copyChat);
+  document.getElementById('wa-buttons-area')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-wa-index]');
+    const choice = btn && chat.buttons[Number(btn.dataset.waIndex)];
+    if (choice) say(choice.title, choice.id);
+  });
+  document.getElementById('wa-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = document.getElementById('wa-input');
+    const text = input.value.trim();
+    if (!text || busy) return;
+    input.value = '';
+    say(text);
   });
 }
 
-function resetWaDraft() {
-  const turno = zoneStore.currentTurno;
-  waDraft = {
-    name: '',
-    phone: '',
-    pax: 4,
-    turno,
-    time: turno === 'Mediodía' ? '14:30' : '21:30',
-    zone: 'La Casona',
-    status: 'Confirmada'
-  };
+async function say(text, button = '') {
+  if (busy) return;
+  busy = true;
+  const current = chat; // si se empieza de nuevo a medias, esta respuesta ya no pinta nada
+  current.lines.push({ who: 'cliente', text });
+  current.buttons = [];
+  render();
+  try {
+    const data = await ask({ texto: text, boton: button, paso: current.paso, memoria: current.memoria });
+    current.paso = data.paso;
+    current.memoria = data.memoria;
+    current.buttons = data.botones;
+    current.lines.push({ who: 'asistente', text: data.texto, note: describe(data) });
+  } catch (err) {
+    current.lines.push({ who: 'fallo', text: err.message });
+  } finally {
+    busy = false;
+    render();
+  }
 }
 
-function openWaSimulator() {
-  document.getElementById('wa-modal')?.classList.remove('hidden');
-  resetWaChat();
+async function ask(body) {
+  const { data: { session } } = await getDB().auth.getSession();
+  if (!session?.access_token) throw new Error('Sesión caducada. Vuelve a entrar.');
+  let res;
+  try {
+    res = await fetch(`${SUPABASE_URL}/functions/v1/whatsapp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error('No responde: o no hay red, o falta actualizar la función "whatsapp" en Supabase');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.ok) throw new Error(data.error || 'Falta actualizar la función "whatsapp" en Supabase');
+  return data;
 }
 
-function addWaBubble(sender, text) {
+/** Qué ha entendido, para ver de dónde viene una respuesta rara. */
+function describe({ leido, con, fallo }) {
+  if (!leido) return '';
+  const read = Object.entries(FIELD_NAMES).filter(([key]) => leido[key]).map(([key, name]) => `${name}: ${leido[key]}`).join(' · ');
+  return `Ha entendido: ${read}${con === 'reglas' ? ' (sin IA)' : ''}${fallo ? `. La IA ha fallado: ${fallo}` : ''}`;
+}
+
+function render() {
   const body = document.getElementById('wa-chat-body');
-  if (!body) return;
-  const align = sender === 'user' ? 'justify-end' : 'justify-start';
-  const bg = sender === 'user' ? 'bg-[#DCF8C6] text-[#1f1a17]' : 'bg-white text-stone-800';
-  const safeText = sender === 'user' ? escapeHTML(text) : text;
-  body.innerHTML += `
-    <div class="flex ${align}">
-      <div class="${bg} px-3 py-2 rounded-xl shadow-xs max-w-[88%] text-xs leading-relaxed">${safeText}</div>
-    </div>
-  `;
-  body.scrollTop = body.scrollHeight;
-}
-
-function setWaButtons(buttons) {
   const area = document.getElementById('wa-buttons-area');
-  if (!area) return;
-  area.innerHTML = buttons.map(b => {
-    const style = b.primary
-      ? 'bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-700'
-      : 'bg-white hover:bg-emerald-50 text-emerald-800 border-emerald-300';
-    const valAttr = b.value !== undefined ? ` data-value="${escapeHTML(String(b.value))}"` : '';
-    return `<button type="button" data-wa-action="${escapeHTML(b.action)}"${valAttr} class="${style} border font-semibold text-xs px-3 py-1.5 rounded-full transition">${escapeHTML(b.label)}</button>`;
-  }).join('');
-}
-
-function resetWaChat() {
-  resetWaDraft();
-  const persona = document.getElementById('wa-persona')?.value || 'nuevo';
-  const body = document.getElementById('wa-chat-body');
-  if (body) body.innerHTML = '';
-
-  if (persona === 'nuevo') {
-    waDraft.turno = 'Noche';
-    waDraft.time = '21:30';
-    addWaBubble('user', 'Hola, quiero reservar una mesa para esta noche.');
-    setTimeout(() => {
-      addWaBubble('bot', '¡Hola! Bienvenido a <strong>El Guerra</strong>. Para anotar la reserva, dime tu <strong>nombre y teléfono</strong>:');
-      document.getElementById('wa-buttons-area').innerHTML = `
-        <form id="wa-identity-form" class="w-full flex gap-1.5">
-          <input type="text" id="wa-input-name" required placeholder="Tu nombre" class="flex-1 border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs bg-white" />
-          <input type="tel" id="wa-input-phone" required placeholder="Teléfono" class="w-28 border border-stone-300 rounded-lg px-2.5 py-1.5 text-xs font-mono bg-white" />
-          <button type="submit" class="bg-emerald-600 text-white font-bold px-3 py-1.5 rounded-lg text-xs">Enviar</button>
-        </form>
-      `;
-    }, 150);
-  } else if (persona === 'habitual') {
-    waDraft.name = 'Carlos Ruiz';
-    waDraft.phone = '611222333';
-    waDraft.pax = 6;
-    waDraft.turno = 'Mediodía';
-    waDraft.time = '14:30';
-    waDraft.zone = 'La Casona';
-    addWaBubble('user', 'Hola, buenas! Quería reservar para hoy al mediodía, somos 6.');
-    setTimeout(() => {
-      addWaBubble('bot', `¡Hola de nuevo, <strong>${escapeHTML(waDraft.name)}</strong>! Tu salón habitual es <strong>${escapeHTML(waDraft.zone)}</strong>. ¿Dónde prefieres sentarte hoy?`);
-      setWaButtons([
-        { label: `${waDraft.zone} (14:30)`, action: 'zone', value: waDraft.zone },
-        { label: 'Cambiar a Terraza', action: 'zone', value: 'Terraza' }
-      ]);
-    }, 150);
-  } else if (persona === 'grupo') {
-    waDraft.name = 'Peña Granada';
-    waDraft.phone = '655443322';
-    waDraft.pax = 16;
-    waDraft.turno = 'Mediodía';
-    waDraft.time = '14:30';
-    waDraft.zone = 'Salón Andalucía';
-    waDraft.status = 'Pendiente grupo';
-    addWaBubble('user', 'Buenas tardes, somos un grupo de 16 personas para comer hoy.');
-    setTimeout(() => {
-      addWaBubble('bot', 'Al ser un grupo de <strong>16 personas</strong>, preparamos un montaje especial sujeto a revisión del encargado. ¿Qué salón preferís?');
-      setWaButtons([
-        { label: 'Salón Andalucía (14:30)', action: 'zone', value: 'Salón Andalucía' },
-        { label: 'La Casona (14:30)', action: 'zone', value: 'La Casona' }
-      ]);
-    }, 150);
-  } else if (persona === 'anti_no_show') {
-    addWaBubble('bot', '<strong>Recordatorio El Guerra:</strong> Hola, te recordamos tu reserva de hoy. Por favor confírmanos si asistís:');
-    setWaButtons([
-      { label: 'Sí, asistimos', action: 'anti-no-show', value: 'true' },
-      { label: 'Cancelar mesa', action: 'anti-no-show', value: 'false' }
-    ]);
-  } else if (persona === 'aviso_lluvia') {
-    addWaBubble('bot', '<strong>Aviso Meteorológico El Guerra:</strong> Debido a la lluvia en Granada hemos cerrado las zonas exteriores y trasladado tu mesa a <strong>Salón Andalucía (Interior)</strong> manteniendo tu hora.');
-    setWaButtons([
-      { label: 'Perfecto, gracias', action: 'rain-ack' }
-    ]);
-  }
-}
-
-function waSubmitIdentity(e) {
-  e.preventDefault();
-  const name = document.getElementById('wa-input-name').value.trim();
-  const phone = cleanPhone(document.getElementById('wa-input-phone').value);
-  if (!isValidPhone(phone)) {
-    showToast('Introduce un teléfono válido (9 a 15 dígitos)', true);
-    return;
-  }
-  waDraft.name = name;
-  waDraft.phone = phone;
-  addWaBubble('user', `Soy ${waDraft.name} (${waDraft.phone}).`);
-  setTimeout(() => {
-    addWaBubble('bot', `Encantado, <strong>${escapeHTML(waDraft.name)}</strong>. ¿Para cuántas personas sería la mesa?`);
-    setWaButtons([
-      { label: '2 personas', action: 'pax', value: 2 },
-      { label: '4 personas', action: 'pax', value: 4 },
-      { label: '6 personas', action: 'pax', value: 6 }
-    ]);
-  }, 150);
-}
-
-function waSelectPax(pax) {
-  waDraft.pax = pax;
-  addWaBubble('user', `Somos ${pax} personas.`);
-  setTimeout(() => {
-    addWaBubble('bot', `Genial (${pax} pax). ¿A qué hora os viene mejor cenar?`);
-    setWaButtons([
-      { label: '21:00', action: 'time', value: '21:00' },
-      { label: '21:30', action: 'time', value: '21:30' },
-      { label: '22:00', action: 'time', value: '22:00' }
-    ]);
-  }, 150);
-}
-
-function waSelectTime(time) {
-  waDraft.time = time;
-  addWaBubble('user', `A las ${time}.`);
-  setTimeout(() => {
-    addWaBubble('bot', '¿Dónde preferís sentaros hoy?');
-    setWaButtons([
-      { label: 'La Casona (Interior)', action: 'zone', value: 'La Casona' },
-      { label: 'Salón Andalucía', action: 'zone', value: 'Salón Andalucía' },
-      { label: 'Terraza (Exterior)', action: 'zone', value: 'Terraza' }
-    ]);
-  }, 150);
-}
-
-function waSelectZone(zone) {
-  waDraft.zone = zone;
-  addWaBubble('user', `En ${zone}.`);
-  setTimeout(() => {
-    addWaBubble('bot', `
-      <div class="border border-emerald-200 bg-emerald-50/70 rounded-lg p-2 space-y-1">
-        <p class="font-bold text-emerald-950">Resumen simulado:</p>
-        <p><strong>Cliente:</strong> ${escapeHTML(waDraft.name)} (${escapeHTML(waDraft.phone)})</p>
-        <p><strong>Turno / Hora:</strong> ${escapeHTML(waDraft.turno)} · ${escapeHTML(waDraft.time)}</p>
-        <p><strong>Comensales:</strong> ${waDraft.pax} pax</p>
-        <p><strong>Salón:</strong> ${escapeHTML(waDraft.zone)}</p>
+  if (!body || !area) return;
+  const bubbles = chat.lines.map(({ who, text, note }) => {
+    if (who === 'fallo') return `<p class="text-xs font-semibold text-rose-800 bg-rose-100 rounded-lg px-3 py-2">${escapeHTML(text)}</p>`;
+    const mine = who === 'cliente';
+    return `
+      <div class="flex ${mine ? 'justify-end' : 'justify-start'}">
+        <div class="${mine ? 'bg-[#DCF8C6]' : 'bg-white'} text-[#1f1a17] px-3 py-2 rounded-xl shadow-xs max-w-[88%] text-sm leading-relaxed whitespace-pre-line break-words">${escapeHTML(text)}</div>
       </div>
-      <p class="mt-1.5 text-[11px] text-stone-500">Vista previa segura: no altera las reservas reales de recepción.</p>
-    `);
-    setWaButtons([
-      { label: 'Simular confirmación', action: 'confirm', primary: true },
-      { label: 'Nueva simulación', action: 'reset', primary: false }
-    ]);
-  }, 150);
+      ${note ? `<p class="text-[11px] text-[#54483f] px-1 break-words">${escapeHTML(note)}</p>` : ''}`;
+  });
+  if (chat.lines.length === 0) bubbles.push('<p class="text-sm text-[#54483f] text-center py-6">Escribe como lo haría un cliente, con faltas y todo. O prueba con un ejemplo.</p>');
+  if (busy) bubbles.push('<p class="text-xs text-[#54483f] px-1">Escribiendo...</p>');
+  body.innerHTML = bubbles.join('');
+  body.scrollTop = body.scrollHeight;
+
+  area.innerHTML = chat.buttons.map((b, i) =>
+    `<button type="button" data-wa-index="${i}" class="eg-btn-secondary min-h-[44px] px-3 text-sm">${escapeHTML(b.title)}</button>`).join('');
+  area.classList.toggle('hidden', chat.buttons.length === 0);
+  document.getElementById('wa-copy').disabled = chat.lines.length === 0;
 }
 
-function waFinishSimulation() {
-  const { name, time, zone, status } = waDraft;
-  resetWaDraft();
-  addWaBubble('bot', status === 'Confirmada'
-    ? `<strong>[SIMULACIÓN] Reserva de ${escapeHTML(name)} confirmada</strong> para las <strong>${escapeHTML(time)}</strong> en <strong>${escapeHTML(zone)}</strong>.`
-    : `<strong>[SIMULACIÓN] Solicitud de ${escapeHTML(name)} marcada como Pendiente de Grupo.</strong>`);
-  setWaButtons([{ label: 'Probar otro flujo', action: 'reset', primary: true }]);
-  showToast('Simulación completada (sin modificar reservas reales)');
-}
-
-function waSimulateAntiNoShow(confirmed) {
-  if (confirmed) {
-    addWaBubble('user', 'Sí, asistimos');
-    addWaBubble('bot', '¡Estupendo! Confirmación registrada en la simulación.');
-  } else {
-    addWaBubble('user', 'Cancelar mesa');
-    addWaBubble('bot', 'Cancelación simulada (no se ha tocado ninguna reserva real).');
+async function copyChat() {
+  const text = chat.lines.map(l => `${l.who.toUpperCase()}: ${l.text}${l.note ? `\n   [${l.note}]` : ''}`).join('\n');
+  try {
+    await navigator.clipboard.writeText(text);
+    showToast('Conversación copiada', 'success');
+  } catch {
+    showToast('No se ha podido copiar', 'error');
   }
-  setWaButtons([{ label: 'Probar otro mensaje', action: 'reset', primary: false }]);
 }

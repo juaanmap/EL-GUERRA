@@ -147,7 +147,12 @@ select prueba.igual('el último los lleva todos', bot_tomar('el-guerra-granada',
 select prueba.igual('y solo una vez', bot_tomar('el-guerra-granada', '34655000111', 'm2'), null::jsonb);
 select bot_guardar('el-guerra-granada', '34655000111', 'CONFIRMAR', '{"personas": 4}');
 select bot_recibir('el-guerra-granada', '34655000111', 'm3', 'sí', 100);
-select prueba.igual('se acuerda', bot_tomar('el-guerra-granada', '34655000111', 'm3') -> 'memoria', '{"personas": 4}'::jsonb);
+select prueba.igual('otro mientras contesta', bot_recibir('el-guerra-granada', '34655000111', 'm3b', 'x', 100), 'nuevo');
+select bot_recibir('el-guerra-granada', '34655000777', 'z1', 'a', 100), bot_tomar('el-guerra-granada', '34655000777', 'z1'), bot_recibir('el-guerra-granada', '34655000777', 'z2', 'b', 100);
+select prueba.igual('el siguiente espera', bot_tomar('el-guerra-granada', '34655000777', 'z2'), '{"ocupado": true}'::jsonb);
+select bot_guardar('el-guerra-granada', '34655000777', 'INICIO', '{"personas": 9}');
+select prueba.igual('y lee lo ya entendido', bot_tomar('el-guerra-granada', '34655000777', 'z2') -> 'memoria', '{"personas": 9}'::jsonb);
+select prueba.igual('se acuerda', bot_tomar('el-guerra-granada', '34655000111', 'm3b') -> 'memoria', '{"personas": 4}'::jsonb);
 select prueba.igual('tope del mes', bot_recibir('el-guerra-granada', '34655000111', 'm4', 'x', 3), 'tope');
 select prueba.igual('freno por teléfono', (select max(bot_recibir('el-guerra-granada', '34655000999', 'f' || n, 'x', 1000)) from generate_series(1, 41) n), 'nuevo');
 select prueba.igual('freno: el siguiente no pasa', bot_recibir('el-guerra-granada', '34655000999', 'f42', 'x', 1000), 'freno');
