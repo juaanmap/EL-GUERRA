@@ -30,6 +30,7 @@ import { initRespuestas } from './modules/respuestas.js';
 import { initAdminNav } from './modules/adminNav.js';
 import { initRain } from './modules/rain.js';
 import { initPrint } from './modules/print.js';
+import { initAvisos } from './modules/avisos.js';
 import { initVoiceDemo } from './modules/voiceDemo.js';
 import { initGlobalUI } from './modules/ui.js';
 
@@ -53,6 +54,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initAdminNav();
   initRain();
   initPrint();
+  initAvisos();
   initVoiceDemo();
   initGaps();
   initPreparar();

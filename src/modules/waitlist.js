@@ -42,7 +42,7 @@ async function addFormToWaitlist() {
   const time = document.getElementById('f-time').value;
   const pax = parseInt(document.getElementById('f-pax').value, 10);
   const zone = document.getElementById('f-zone').value;
-  // En espera solo hay notas: el menú, la señal y las alergias se guardan ahí escritos
+  // En espera solo hay notas: el menú y las alergias se guardan ahí escritos
   const prep = readPrepFields('f');
   const notes = [document.getElementById('f-notes').value.trim(), ...getPreparation(prep).map(p => p.text)].filter(Boolean).join(' · ');
   const fecha = document.getElementById('service-date').value;

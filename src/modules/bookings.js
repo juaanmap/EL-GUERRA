@@ -284,7 +284,7 @@ async function addManualBooking(e) {
 
     await reloadBookingsAndCustomers();
     clearBookingForm();
-    if (prepError) showError(`Reserva de ${name} añadida, pero sin el menú, la señal ni las alergias: ponlos en Editar`, prepError, 'bookings');
+    if (prepError) showError(`Reserva de ${name} añadida, pero sin el menú ni las alergias: ponlos en Editar`, prepError, 'bookings');
     else showToast(`Reserva de ${name} añadida`);
   } finally {
     if (submitBtn) {

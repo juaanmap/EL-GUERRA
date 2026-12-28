@@ -1,4 +1,5 @@
 // src/modules/stock/index.js — Stock: apuntar, lista semanal, proveedores y guía de frigos
+import { pageHTML } from '../print.js';
 import { stockStore } from '../../stores/StockStore.js';
 import {
   generateIdempotencyKey,
@@ -286,7 +287,7 @@ async function saveCount() {
 }
 
 function printList() {
-  document.getElementById('stock-print-sheet').innerHTML = buildPrintHTML();
+  document.getElementById('stock-print-sheet').innerHTML = pageHTML(buildPrintHTML());
   document.body.classList.add('print-stock');
   window.addEventListener('afterprint', () => document.body.classList.remove('print-stock'), { once: true });
   window.print();

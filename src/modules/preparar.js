@@ -1,4 +1,4 @@
-// src/modules/preparar.js — "Preparar antes del turno" y los campos de menú, señal, celebración y alergias
+// src/modules/preparar.js — "Preparar antes del turno" y los campos de menú, celebración y alergias
 import { bookingStore } from '../stores/BookingStore.js';
 import { customerStore } from '../stores/CustomerStore.js';
 import { zoneStore } from '../stores/ZoneStore.js';
@@ -32,28 +32,18 @@ export function initPrepFields() {
         ${input('menu', 'Menú cerrado', 'type="text" maxlength="60" placeholder="Ej: Menú Navidad 35 €"')}
         ${input('menu-count', 'Cuántos', 'type="number" min="1" max="500" inputmode="numeric"')}
       </div>
-      ${input('celebration', 'Celebración o tarta', 'type="text" maxlength="80" placeholder="Ej: Cumpleaños, traen tarta"')}
-      <div class="grid grid-cols-2 gap-2.5 items-end">
-        ${input('deposit', 'Señal (€)', 'type="number" min="0" max="99999" step="0.01" inputmode="decimal"')}
-        <label class="flex items-center gap-2 min-h-[40px] text-sm text-[var(--eg-ink)]">
-          <input id="${prefix}-deposit-paid" type="checkbox" class="w-5 h-5 accent-[var(--eg-accent)]" /> Ya pagada
-        </label>
-      </div>`;
+      ${input('celebration', 'Celebración o tarta', 'type="text" maxlength="80" placeholder="Ej: Cumpleaños, traen tarta"')}`;
   }
 }
 
 export function readPrepFields(prefix) {
   const text = (name) => field(prefix, name)?.value.trim() || '';
   const menuCount = text('menu-count') ? Number(text('menu-count')) : null;
-  const deposit = Number(text('deposit')) || null;
   let error = '';
   if (menuCount !== null && !(Number.isInteger(menuCount) && menuCount >= 1 && menuCount <= 500)) error = 'Número de menús entre 1 y 500';
-  else if (deposit !== null && deposit < 0) error = 'La señal no puede ser negativa';
   return {
     menu: text('menu'),
     menuCount,
-    deposit,
-    depositPaid: Boolean(deposit && field(prefix, 'deposit-paid')?.checked),
     celebration: text('celebration'),
     allergies: text('allergies'),
     error,
@@ -64,11 +54,8 @@ export function writePrepFields(prefix, b) {
   const set = (name, value) => { const el = field(prefix, name); if (el) el.value = value ?? ''; };
   set('menu', b.menu);
   set('menu-count', b.menuCount);
-  set('deposit', b.deposit);
   set('celebration', b.celebration);
   set('allergies', b.allergies);
-  const paid = field(prefix, 'deposit-paid');
-  if (paid) paid.checked = Boolean(b.depositPaid);
 }
 
 export function clearPrepFields(prefix) {

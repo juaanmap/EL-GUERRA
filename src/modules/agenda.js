@@ -1,4 +1,5 @@
 // src/modules/agenda.js — Próximos 14 días de un vistazo y buscador de reservas en cualquier fecha futura
+import { switchTab } from './ui.js';
 import { bookingStore } from '../stores/BookingStore.js';
 import { getDB, mapBookings } from './auth.js';
 import { setTurno } from './bookings.js';
@@ -111,6 +112,11 @@ function goTo({ agendaDate, agendaTurno, agendaName }) {
   }
   card().open = false;
   document.getElementById(agendaName ? 'booking-search' : 'view-servicio')?.scrollIntoView({ behavior: 'smooth', block: agendaName ? 'center' : 'start' });
+}
+
+export function goToDay(date, turno) {
+  switchTab('servicio');
+  goTo({ agendaDate: date, agendaTurno: turno });
 }
 
 export function initAgenda() {

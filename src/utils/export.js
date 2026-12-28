@@ -29,9 +29,9 @@ export function exportClientsCSV(customers, dateStr) {
 
 export function exportReservasCSV(bookings, dateStr) {
   const rows = [
-    ['Fecha', 'Turno', 'Hora', 'Cliente', 'Teléfono', 'Comensales', 'Salón', 'Estado', 'Origen', 'Notas', 'Menú', 'Nº menús', 'Señal €', 'Señal pagada', 'Celebración', 'Alergias'],
+    ['Fecha', 'Turno', 'Hora', 'Cliente', 'Teléfono', 'Comensales', 'Salón', 'Estado', 'Origen', 'Notas', 'Menú', 'Nº menús', 'Celebración', 'Alergias'],
     ...bookings.map(b => [dateStr, b.turno, b.time, b.name, b.phone, b.pax, b.zone, b.status, b.origin, b.notes,
-      b.menu, b.menuCount, b.deposit, b.deposit ? (b.depositPaid ? 'Sí' : 'No') : '', b.celebration, b.allergies])
+      b.menu, b.menuCount, b.celebration, b.allergies])
   ];
   downloadCSV(`reservas_el_guerra_${dateStr}.csv`, rows);
 }

@@ -1,4 +1,4 @@
-// src/utils/preparation.js — Qué hay que preparar en cada mesa: menú, señal, celebración, alergias y tronas
+// src/utils/preparation.js — Qué hay que preparar en cada mesa: menú, celebración, alergias y tronas
 import { escapeHTML } from './dom.js';
 
 // "Sin alergias" no es un aviso
@@ -13,8 +13,6 @@ const hasAllergy = (text) => ALLERGY.test(String(text || '').replace(NO_ALLERGY,
 export const rowToPrep = (r) => ({
   menu: r.menu || '',
   menuCount: r.num_menus ?? null,
-  deposit: r.senal_eur == null ? null : Number(r.senal_eur),
-  depositPaid: Boolean(r.senal_pagada),
   celebration: r.celebracion || '',
   allergies: r.alergias || '',
 });
@@ -22,13 +20,9 @@ export const rowToPrep = (r) => ({
 export const prepToRow = (p) => ({
   menu: p.menu,
   num_menus: p.menuCount,
-  senal_eur: p.deposit,
-  senal_pagada: p.depositPaid,
   celebracion: p.celebration,
   alergias: p.allergies,
 });
-
-const euros = (n) => `${n.toLocaleString('es-ES', { maximumFractionDigits: 2 })} €`;
 
 /**
  * Avisos de una reserva, lo más delicado primero: [{ kind, text, fromNotes }].
@@ -49,12 +43,11 @@ export function getPreparation(b, customerNotes = '') {
   if (b.celebration) add('celebracion', b.celebration);
   else if (CELEBRATION.test(notes)) add('celebracion', 'Celebración: ver notas', true);
 
-  if (b.deposit) add(b.depositPaid ? 'pagada' : 'pendiente', `Señal ${euros(b.deposit)} ${b.depositPaid ? 'pagada' : 'sin pagar'}`);
   if (ACCESS.test(notes)) add('montaje', 'Trona, carrito o silla: ver notas', true);
   return out;
 }
 
-/** "3 mesas · 42 menús · 1 con alergias · 2 celebraciones · 1 señal sin pagar" */
+/** "3 mesas · 42 menús · 1 con alergias · 2 celebraciones" */
 export function summarizePreparation(items) {
   const count = (kind) => items.filter(i => i.prep.some(p => p.kind === kind)).length;
   const menus = items.reduce((sum, i) => sum + (i.booking.menuCount || 0), 0);
@@ -64,14 +57,11 @@ export function summarizePreparation(items) {
     plural(count('alergia'), 'con alergias', 'con alergias'),
     plural(menus, 'menú', 'menús'),
     plural(count('celebracion'), 'celebración', 'celebraciones'),
-    plural(count('pendiente'), 'señal sin pagar', 'señales sin pagar'),
   ].filter(Boolean).join(' · ');
 }
 
 const TAG_CLASS = {
   alergia: 'bg-rose-100 text-rose-800 border-rose-200',
-  pendiente: 'bg-[var(--eg-ochre-soft)] text-[var(--eg-ochre)] border-[var(--eg-ochre)]/30',
-  pagada: 'bg-[var(--eg-olive-soft)] text-[var(--eg-olive)] border-[var(--eg-olive)]/25',
 };
 
 export function preparationTagsHTML(booking, customerNotes) {

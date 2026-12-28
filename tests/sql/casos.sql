@@ -160,6 +160,7 @@ select prueba.igual('freno: el siguiente no pasa', bot_recibir('el-guerra-granad
 insert into bot select 'cambio', pg_temp.reserva(4, '34655000123', '', 12);
 create function pg_temp.cambia(tel text, dia int, personas int, ambiente text default '', hora text default '15:00') returns jsonb language sql as
   $$ select bot_cambiar('el-guerra-granada', tel, (select (r ->> 'id')::bigint from bot where que = 'cambio'), current_date + dia, 'Mediodía', hora, '', personas, ambiente, 'trona', '', '') $$;
+select set_config('request.method', 'POST', false); -- como si llegara por la API
 update reservas set notas = 'mesa junto a la ventana' where id = (select (r ->> 'id')::bigint from bot where que = 'cambio');
 select prueba.igual('cambia de día y personas', pg_temp.cambia('34655000123', 13, 6) ->> 'ok', 'true');
 select prueba.igual('queda bien apuntada', (select (fecha - current_date) || '/' || hora || '/' || personas || '/' || zona || '/' || notas || '/' || alergias || '/' || nombre from reservas where id = (select (r ->> 'id')::bigint from bot where que = 'cambio')),
@@ -168,6 +169,12 @@ select prueba.igual('pasa fuera si lo pide', pg_temp.cambia('34655000123', 13, 6
 select prueba.igual('y sigue en su salón si no dice nada', pg_temp.cambia('34655000123', 13, 7) ->> 'zona', 'Terraza');
 select prueba.igual('su propio sitio no le estorba', pg_temp.cambia('34655000123', 13, 60, 'Exterior') ->> 'zona', 'Terraza');
 select prueba.igual('un grupo vuelve a revisarse', (select estado from reservas where id = (select (r ->> 'id')::bigint from bot where que = 'cambio')), 'Pendiente grupo');
+select prueba.igual('el equipo se entera de cada cambio', (select string_agg(detalle, ' / ' order by id) from reservas_avisos where detalle like '%Personas%'),
+  (select 'Día: ' || to_char(current_date + 12, 'DD/MM') || ' a ' || to_char(current_date + 13, 'DD/MM') || ' · Hora: 14:30 a 15:00 · Personas: 4 a 6 · Notas nuevas / Personas: 6 a 7 / Personas: 7 a 60 · Falta aprobarla'));
+insert into bot select 'baja', pg_temp.reserva(2, '34655000321', '', 14);
+select pg_temp.reserva(2, '34655000322', '', 14);
+select bot_cancelar('el-guerra-granada', '34655000321', (select (r ->> 'id')::bigint from bot where que = 'baja'));
+select prueba.igual('y de una cancelación', (select count(*)::int from reservas_avisos where tipo = 'cancelada'), 1);
 select prueba.igual('nadie cambia la de otro', pg_temp.cambia('34655000222', 13, 2) ->> 'motivo', 'no_esta');
 select prueba.falla('fuera de horario no', $$select pg_temp.cambia('34655000123', 13, 6, '', '18:00')$$);
 select prueba.igual('en "mis reservas" sale el salón', bot_mis_reservas('el-guerra-granada', '34655000123') -> 0 ->> 'zona', 'Terraza');
@@ -185,6 +192,13 @@ select prueba.falla('pero no las de otro restaurante', $$insert into asistente_r
 select prueba.funciona('dirección resuelve una pregunta', $$update asistente_pendientes set resuelto = true where tipo = 'pregunta'$$);
 select prueba.igual('resuelta', (select count(*)::int from asistente_pendientes where not resuelto), 2);
 select prueba.entrar(1);
+select prueba.funciona('sala marca visto', $$update reservas_avisos set visto_en = now() where tipo = 'cancelada'$$);
+select prueba.igual('y queda quién ha sido', (select count(*)::int from reservas_avisos where tipo = 'cancelada' and visto_por = auth.jwt() ->> 'email'), 1);
+select prueba.falla('nadie inventa avisos', $$insert into reservas_avisos (tenant_id, reserva_id, tipo) select tenant_id, id, 'cancelada' from reservas limit 1$$);
+select prueba.funciona('lo que cambia el equipo no avisa', $$update reservas set personas = 3 where telefono = '655000322'$$);
+select prueba.igual('sin aviso', (select count(*)::int from reservas_avisos a join reservas r on r.id = a.reserva_id where r.telefono = '655000322'), 0);
+select prueba.funciona('apunta lo impreso', $$insert into reservas_impresas (tenant_id, reserva_id, fecha, turno, tipo, huella) select tenant_id, id, fecha, turno, 'papel', 'x' from reservas where telefono = '655000322'$$);
+select prueba.falla('ni en otro restaurante', $$insert into reservas_impresas (tenant_id, reserva_id, fecha, turno, tipo, huella) select 'otro', id, fecha, turno, 'lista', 'x' from reservas where telefono = '655000322'$$);
 select prueba.igual('sala no ve los pendientes del asistente', (select count(*)::int from asistente_pendientes), 0);
 select prueba.falla('sala no las escribe', $$insert into asistente_respuestas (tenant_id, tema, respuesta) values ('el-guerra-granada', 'Mascotas', 'No')$$);
 
@@ -199,7 +213,7 @@ reset role;
 select set_config('request.jwt.claims', '', false);
 set role anon;
 do $$ declare t text; begin
-  foreach t in array array['reservas', 'clientes', 'perfiles', 'bebidas_camara_lotes', 'notas_relevo', 'daily_reports', 'dias_especiales', 'temporadas', 'asistente_respuestas', 'asistente_pendientes'] loop
+  foreach t in array array['reservas', 'clientes', 'perfiles', 'bebidas_camara_lotes', 'notas_relevo', 'daily_reports', 'dias_especiales', 'temporadas', 'asistente_respuestas', 'asistente_pendientes', 'reservas_impresas', 'reservas_avisos'] loop
     perform prueba.falla('leer ' || t || ' sin sesión', 'select * from ' || t);
   end loop;
 end $$;

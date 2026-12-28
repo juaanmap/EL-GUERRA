@@ -24,6 +24,8 @@ function makeDB(rol) {
       { ...base, id: 2, hora: '15:00', nombre: 'Peña con un nombre larguísimo de verdad', estado: 'Pendiente grupo', personas: 16, origen: 'Teléfono' },
     ],
     temporadas: [],
+    reservas_impresas: [{ reserva_id: 9, fecha: day(), turno: 'Mediodía', tipo: 'papel', huella: 'x', impresa_en: new Date().toISOString(), reservas: { ...base, id: 9, hora: '14:00', nombre: 'Se <b>fue</b>', estado: 'Cancelada', personas: 5 } }],
+    reservas_avisos: [{ id: 3, tipo: 'cancelada', detalle: '', created_at: new Date().toISOString(), reservas: { ...base, hora: '14:00', nombre: 'Se <b>fue</b>', personas: 5 } }],
     asistente_pendientes: [{ id: 4, tipo: 'pregunta', texto: '¿Ponen el fútbol? <b>', telefono: '', veces: 3, ultima: new Date().toISOString() }, { id: 5, tipo: 'sin_atender', texto: 'Token', telefono: '34600111222', veces: 1, ultima: new Date().toISOString() }],
     asistente_respuestas: [{ id: 1, tema: 'Mascotas <b>', respuesta: 'Sí, en la terraza' }],
     dias_especiales: [{ id: 1, fecha: day(3), nombre: 'Fiesta <b>local</b>', mediodia: false, noche: true, mediodia_desde: '13:30:00', mediodia_hasta: '16:00:00', noche_desde: '19:30:00', noche_hasta: '22:00:00' }],
@@ -102,6 +104,28 @@ async function boss(browser, width) {
   const list = page.locator(width < 768 ? '#bookings-mobile-list' : '#bookings-tbody');
   await list.getByText('Peña con un nombre').waitFor();
 
+  // Avisos de WhatsApp: siguen hasta pulsar Visto
+  await page.locator('#booking-alerts').getByText('Cancelada por WhatsApp: Se <b>fue</b>, 5 personas').waitFor();
+  await page.click('[data-notice-action="seen"]');
+  assert.ok((await call('reservas_avisos')).visto_en);
+  await page.locator('#booking-alerts').waitFor({ state: 'hidden' });
+
+  // Imprimir: cada papel sale una vez, y el listado va aparte
+  await page.evaluate(() => { window.__prints = 0; window.print = () => { window.__prints++; window.dispatchEvent(new Event('afterprint')); }; });
+  await page.locator('#print-count-changes').getByText('1', { exact: true }).waitFor();
+  assert.equal(await page.locator('#print-count-new').textContent(), '2');
+  await page.click('#btn-print-changes');
+  await page.waitForFunction(() => window.__prints === 1);
+  assert.match(await page.locator('#ticket-sheet').textContent(), /Cancelada[\s\S]*Se <b>fue<\/b>/);
+  assert.deepEqual((await call('reservas_impresas')).map((r) => [r.reserva_id, r.tipo, r.huella]), [[9, 'papel', 'baja']]);
+  await page.click('#btn-print-new');
+  await page.waitForFunction(() => window.__prints === 2);
+  assert.equal((await call('reservas_impresas', (b) => b.length === 2)).length, 2);
+  assert.equal(await page.locator('#btn-print-new').isDisabled(), true, 'lo ya impreso no vuelve a salir');
+  await page.click('#btn-print-list');
+  await page.waitForFunction(() => window.__prints === 3);
+  await call('reservas_impresas', (b) => b.length === 2 && b[0].tipo === 'lista');
+
   await page.fill('#f-phone', '622 333 444');
   await page.fill('#f-name', 'Eva');
   await page.selectOption('#f-time', '15:30');
@@ -114,7 +138,7 @@ async function boss(browser, width) {
   const booking = await call('crear_reserva_con_cliente');
   assert.deepEqual([booking.p_nombre, booking.p_hora, booking.p_personas, booking.p_turno], ['Eva', '15:30', 3, 'Mediodía']);
   const prep = await call('reservas');
-  assert.deepEqual([prep.alergias, prep.menu, prep.num_menus, prep.senal_eur], ['1 celíaco', 'Navidad', 3, null]);
+  assert.deepEqual([prep.alergias, prep.menu, prep.num_menus], ['1 celíaco', 'Navidad', 3]);
   // La alergia de la ficha del cliente avisa aunque nadie la haya escrito en la reserva
   await page.locator('#prep-card').getByText('Ficha del cliente: Celíaco').first().waitFor();
 

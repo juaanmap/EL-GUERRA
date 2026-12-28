@@ -178,6 +178,7 @@
     <!-- CONTENIDO PRINCIPAL (NO SE IMPRIME) -->
     <main class="no-print flex-1 max-w-7xl w-full mx-auto px-4 lg:px-6 py-5 pb-24 md:pb-8">
       <div id="connection-banner" role="status" class="hidden mb-4 rounded-xl border border-[var(--eg-border)] bg-[var(--eg-ochre-soft)] max-w-2xl mx-auto"></div>
+      <div id="booking-alerts" role="alert" class="hidden mb-4 rounded-xl border border-[var(--eg-accent)] bg-[var(--eg-accent-soft)] max-w-3xl mx-auto overflow-hidden"></div>
       <div id="health-banner" role="status" class="hidden mb-4 rounded-xl border border-[var(--eg-border)] bg-[var(--eg-accent-soft)] max-w-2xl mx-auto"></div>
 
       <!-- ==================== VISTA 1: SERVICIO & SALAS ==================== -->
@@ -231,7 +232,7 @@
           </form>
         </div>
 
-        <!-- Mesas con menú, señal, celebración o alergias -->
+        <!-- Mesas con menú, celebración o alergias -->
         <details id="prep-card" open class="hidden eg-card overflow-hidden">
           <summary class="cursor-pointer p-4 min-h-[44px]">
             <h2 class="inline font-display text-base font-semibold text-[var(--eg-ink)]">Preparar antes del turno</h2>
@@ -310,7 +311,7 @@
               </div>
 
               <details id="f-prep" data-needs-prep class="hidden rounded-lg border border-[var(--eg-border)]">
-                <summary class="cursor-pointer px-3 py-3 text-sm font-semibold text-[var(--eg-ink-soft)]">Menú, señal, celebración y alergias</summary>
+                <summary class="cursor-pointer px-3 py-3 text-sm font-semibold text-[var(--eg-ink-soft)]">Menú, celebración y alergias</summary>
                 <div id="f-prep-fields" class="px-3 pb-3 space-y-3"></div>
               </details>
 
@@ -339,7 +340,16 @@
 
             <div id="gap-notice" role="status" class="hidden sticky top-16 z-10 eg-card overflow-hidden shadow-lg border-[var(--eg-olive)]"></div>
 
-            <div id="print-status-banner" class="hidden rounded-xl border px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2"></div>
+            <!-- Imprimir: papel de cada reserva y listado del turno -->
+            <div id="print-card" class="eg-card p-4 space-y-3">
+              <h2 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Imprimir</h2>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <button type="button" id="btn-print-new" disabled class="eg-btn-primary disabled:opacity-50 min-h-[48px] px-3 text-sm flex items-center justify-center gap-2">Reservas nuevas<span id="print-count-new" class="hidden min-w-[1.5rem] px-1.5 py-0.5 rounded-full bg-[var(--eg-surface)] text-[var(--eg-accent)] text-xs font-bold tabular-nums">0</span></button>
+                <button type="button" id="btn-print-changes" disabled class="eg-btn-secondary disabled:opacity-50 min-h-[48px] px-3 text-sm flex items-center justify-center gap-2">Canceladas y cambios<span id="print-count-changes" class="hidden min-w-[1.5rem] px-1.5 py-0.5 rounded-full bg-[var(--eg-accent-soft)] text-[var(--eg-accent)] text-xs font-bold tabular-nums">0</span></button>
+                <button type="button" id="btn-print-list" class="eg-btn-secondary min-h-[48px] px-3 text-sm">Listado del turno</button>
+              </div>
+              <div id="print-status-banner" role="status" class="hidden text-sm text-[var(--eg-ink-soft)]"></div>
+            </div>
 
             <div class="eg-card overflow-hidden">
               <div class="p-4 border-b border-[var(--eg-border)] space-y-3">
@@ -889,31 +899,29 @@
   </nav>
 
   <!-- ==================== LISTA SEMANAL DE BEBIDAS PARA IMPRIMIR ==================== -->
-  <section id="stock-print-sheet" class="hidden p-4 text-black bg-white"></section>
+  <section id="stock-print-sheet" class="hidden text-black bg-white"></section>
 
   <!-- ==================== HOJA DE IMPRESIÓN A4 ==================== -->
-  <section id="print-sheet" class="hidden print:block p-4 text-black bg-white">
-    <div class="flex justify-between items-end border-b-2 border-black pb-2.5 mb-4">
-      <div class="flex items-center gap-3.5">
-        <img src="/EL-GUERRA/logo-elguerra.png" alt="El Guerra" class="print-logo h-12 w-auto" />
-        <div>
-          <h1 class="text-lg font-black uppercase tracking-tight">Hoja de Servicio y Montaje de Sala</h1>
-          <p class="text-xs font-semibold mt-0.5">
-            Fecha: <span id="print-date"></span> &nbsp;|&nbsp; Turno: <span id="print-turno" class="font-black uppercase"></span>
-          </p>
+  <section id="ticket-sheet" class="hidden text-black bg-white"></section>
+
+  <section id="print-sheet" class="hidden print:block text-black bg-white">
+    <table class="print-page"><thead><tr><td class="print-gap"></td></tr></thead><tfoot><tr><td class="print-gap"></td></tr></tfoot>
+    <tbody><tr><td>
+      <div class="flex justify-between items-end border-b-2 border-black pb-2.5 mb-4">
+        <div class="flex items-center gap-3.5">
+          <img src="/EL-GUERRA/logo-elguerra.png" alt="El Guerra" class="print-logo h-12 w-auto" />
+          <div>
+            <h1 class="text-lg font-black">Reservas · <span id="print-turno"></span></h1>
+            <p class="text-sm font-semibold"><span id="print-date"></span></p>
+          </div>
+        </div>
+        <div class="text-right text-xs leading-snug">
+          <p class="font-black text-sm"><span id="print-total-res">0</span> reservas · <span id="print-total-pax">0</span> personas</p>
+          <p>Impreso el <span id="print-timestamp"></span></p>
         </div>
       </div>
-      <div class="text-right text-xs leading-snug">
-        <p class="font-black text-sm"><span id="print-total-pax">0</span> pax · <span id="print-total-res">0</span> reservas</p>
-        <p class="font-mono text-[11px]">Impreso: <span id="print-timestamp"></span></p>
-        <p class="text-[10px] italic">Apuntar Nº de mesa a boli tras montar salón</p>
-      </div>
-    </div>
-    <div id="print-zones-container" class="space-y-4"></div>
-    <div class="mt-4 pt-2 border-t border-black flex justify-between text-[10px] font-mono">
-      <span>El Guerra · Granada — Control de Recepción</span>
-      <span>Versión impresa: <span id="print-timestamp-footer"></span></span>
-    </div>
+      <div id="print-zones-container" class="space-y-4"></div>
+    </td></tr></tbody></table>
   </section>
 
   <!-- TOAST -->

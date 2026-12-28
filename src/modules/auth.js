@@ -47,7 +47,7 @@ function updateSoundButtonUI() {
     : 'Aviso sonoro silenciado (clic para activar)';
 }
 
-function playNotificationChime() {
+export function playNotificationChime() {
   if (!isSoundEnabled()) return;
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;

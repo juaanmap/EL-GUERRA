@@ -409,19 +409,23 @@ html.dark-mode body {
 /* ==================== REGLAS DE IMPRESIÓN A4 (INTACTAS) ==================== */
 @page {
   size: A4 portrait;
-  margin: 10mm;
+  margin: 0; /* sin sitio, el navegador no pone la dirección de la web ni la fecha */
 }
 
 @media print {
   .no-print { display: none !important; }
   #app-shell-main { display: none !important; } /* sin esto deja una primera página en blanco */
   #print-sheet { display: block !important; }
-  body.print-stock #print-sheet { display: none !important; }
+  body.print-stock #print-sheet,
+  body.print-tickets #print-sheet { display: none !important; }
+  body.print-tickets #ticket-sheet { display: block !important; }
   body.print-stock #stock-print-sheet { display: block !important; }
   body { background: #ffffff !important; color: #000000 !important; }
   /* En modo noche también se imprime en negro sobre blanco */
   .dark-mode #print-sheet,
   .dark-mode #stock-print-sheet,
+  .dark-mode #ticket-sheet,
+  .dark-mode #ticket-sheet *,
   .dark-mode #print-sheet *,
   .dark-mode #stock-print-sheet * {
     background-color: transparent !important;
@@ -429,13 +433,21 @@ html.dark-mode body {
   }
   .print-logo { filter: grayscale(100%) contrast(135%); }
   .zone-print-block { break-inside: avoid; page-break-inside: avoid; }
-  #print-sheet tr { break-inside: avoid; page-break-inside: avoid; }
+  .zone-print-block tr { break-inside: avoid; page-break-inside: avoid; }
+  .print-page { width: 100%; border-collapse: collapse; }
+  .print-page > tbody > tr > td { padding: 0 10mm; }
+  .print-gap { height: 10mm; }
+  .ticket { break-inside: avoid; border: 1.5px solid #000000; border-radius: 6px; padding: 4mm 5mm; margin-bottom: 6mm; font-size: 12pt; line-height: 1.45; }
+  .ticket-head { display: flex; justify-content: space-between; border-bottom: 1px solid #000000; padding-bottom: 1.5mm; margin-bottom: 2mm; }
+  .ticket-head strong { font-size: 14pt; }
+  .ticket-main { display: flex; align-items: baseline; gap: 6mm; font-size: 18pt; font-weight: 700; }
+  .ticket-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .ticket-pax { white-space: nowrap; }
   .print-note-alert {
     display: inline-block;
     border: 1.5px solid #000000;
     padding: 1px 5px;
     font-weight: 800;
-    text-transform: uppercase;
-    font-size: 10px;
+    font-size: 11px;
   }
 }
