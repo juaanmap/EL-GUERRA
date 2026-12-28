@@ -125,6 +125,7 @@ class StockStore extends BaseStore {
     const candidates = prevBatches
       .filter(b => b.producto_id === pid && b.ubicacion_id === uid && b.cantidad > 0 && (allowExpired || b.daysLeft >= 0))
       .sort((a, b) =>
+        Number(b.daysLeft < 0) - Number(a.daysLeft < 0) || // merma: lo caducado sale primero
         Number(b.prioridad_barra) - Number(a.prioridad_barra) ||
         a.caducidad.localeCompare(b.caducidad) ||
         a.id - b.id
