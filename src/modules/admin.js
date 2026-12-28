@@ -21,7 +21,6 @@ export function initAdmin() {
       renderAdminZones();
       refreshHealth();
       loadAppLogs();
-      loadAdminUsers();
       loadAuditLogs();
     }
   });
@@ -356,49 +355,6 @@ async function resolveAllAppLogs() {
   showToast('Todos los registros pendientes marcados como resueltos');
   loadAppLogs();
   refreshHealth();
-}
-
-// ==================== USUARIOS DEL EQUIPO ====================
-async function loadAdminUsers() {
-  const tbody = document.getElementById('admin-users-tbody');
-  if (!tbody) return;
-
-  const db = getDB();
-  const { data, error } = await db
-    .from('perfiles')
-    .select('id, email, rol, tenant_id, debe_cambiar_password, created_at')
-    .order('created_at');
-
-  if (error) {
-    tbody.innerHTML = `<tr><td colspan="4" class="py-4 px-4 text-xs text-rose-700">No se pudieron cargar los usuarios: ${escapeHTML(error.message)}</td></tr>`;
-    return;
-  }
-
-  if (!data || data.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="4" class="py-4 px-4 text-xs text-[var(--eg-ink-muted)]">No hay perfiles registrados.</td></tr>';
-    return;
-  }
-
-  tbody.innerHTML = data.map(u => `
-    <tr class="hover:bg-[var(--eg-surface-muted)]/70 transition">
-      <td data-label="Correo" class="py-3 px-4 font-semibold text-[var(--eg-ink)]">${escapeHTML(u.email)}</td>
-      <td data-label="Restaurante" class="py-3 px-4 font-mono text-xs text-[var(--eg-ink-muted)]">${escapeHTML(u.tenant_id)}</td>
-      <td data-label="Rol" class="py-3 px-4">
-        <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
-          u.rol === 'superadmin'
-            ? 'bg-[var(--eg-accent-soft)] text-[var(--eg-accent)]'
-            : 'bg-[var(--eg-surface-muted)] text-[var(--eg-ink-soft)]'
-        }">
-          ${escapeHTML(String(u.rol || 'sala').toUpperCase())}
-        </span>
-      </td>
-      <td data-label="Acceso" class="py-3 px-4 text-right text-xs">
-        ${u.debe_cambiar_password
-          ? '<span class="text-[var(--eg-ochre)] font-semibold">Pendiente cambio clave</span>'
-          : '<span class="text-[var(--eg-olive)] font-semibold">Clave activa</span>'}
-      </td>
-    </tr>
-  `).join('');
 }
 
 // ==================== AUDITORÍA DE RESERVAS ====================

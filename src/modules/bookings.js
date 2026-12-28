@@ -191,6 +191,7 @@ function clearBookingFilters() {
 
 function setupEditModalForm() {
   document.getElementById('edit-booking-form')?.addEventListener('submit', saveEditedBooking);
+  ['edit-date', 'edit-turno'].forEach(id => document.getElementById(id)?.addEventListener('change', syncEditTimes));
 }
 
 export function clearBookingForm() {
@@ -751,12 +752,30 @@ function openEditModal(id) {
   if (!b) return;
   document.getElementById('edit-id').value = b.id;
   document.getElementById('edit-name').value = b.name;
-  fillTimeSelect(document.getElementById('edit-time'), getServiceDate(), TURNOS.includes(b.turno) ? b.turno : 'Mediodía', b.time, { keep: true });
+  document.getElementById('edit-date').value = getServiceDate();
+  document.getElementById('edit-turno').value = TURNOS.includes(b.turno) ? b.turno : 'Mediodía';
+  fillTimeSelect(document.getElementById('edit-time'), getServiceDate(), document.getElementById('edit-turno').value, b.time, { keep: true });
+  document.getElementById('edit-day-info').textContent = openingLabel(getServiceDate());
   writePrepFields('edit', b);
   document.getElementById('edit-pax').value = b.pax;
   document.getElementById('edit-zone').value = b.zone;
   document.getElementById('edit-notes').value = b.notes || '';
   document.getElementById('edit-modal')?.classList.remove('hidden');
+}
+
+/** Al mover una reserva de día o de turno cambian las horas que se pueden elegir. */
+function syncEditTimes() {
+  const date = document.getElementById('edit-date').value;
+  if (!date) return;
+  const select = document.getElementById('edit-time');
+  fillTimeSelect(select, date, document.getElementById('edit-turno').value, select.value);
+  document.getElementById('edit-day-info').textContent = openingLabel(date);
+}
+
+async function isZoneClosed(fecha, zona) {
+  const { data, error } = await getDB().from('cierres_zona').select('cerrada')
+    .eq('tenant_id', TENANT_ID).eq('fecha', fecha).eq('zona_nombre', zona).maybeSingle();
+  return !error && Boolean(data?.cerrada);
 }
 
 async function saveEditedBooking(e) {
@@ -776,7 +795,14 @@ async function saveEditedBooking(e) {
 
   if (!nombre) { showToast('El nombre es obligatorio', true); return; }
   if (!hora) { showToast('La hora es obligatoria', true); return; }
-  const timeError = hora !== normalizeTime(booking.time) && getScheduleError(getServiceDate(), booking.turno, hora);
+  const fecha = document.getElementById('edit-date').value;
+  const turno = document.getElementById('edit-turno').value;
+  if (!fecha) { showToast('Elige el día', true); return; }
+  const viewedDate = getServiceDate();
+  const newDay = fecha !== viewedDate;
+  const moved = newDay || turno !== booking.turno;
+  if (newDay && fecha < getLocalDateString()) { showToast('Ese día ya ha pasado', true); return; }
+  const timeError = (moved || hora !== normalizeTime(booking.time)) && getScheduleError(fecha, turno, hora);
   if (timeError) { showToast(timeError, true); return; }
   if (!Number.isFinite(personas) || personas < 1 || personas > 200) {
     showToast('Comensales entre 1 y 200', true);
@@ -787,6 +813,8 @@ async function saveEditedBooking(e) {
   if (prep.error) { showToast(prep.error, true); return; }
 
   const newData = { nombre, hora, personas, zona, notas, ...(preparationReady() ? prepToRow(prep) : {}) };
+  if (moved) Object.assign(newData, { fecha, turno });
+  if (newDay) newData.confirmada_wa = false; // confirmó para el otro día
   const oldData = { ...booking };
 
   if (saveBtn) {
@@ -794,7 +822,17 @@ async function saveEditedBooking(e) {
     saveBtn.textContent = 'Guardando...';
   }
 
+  if (newDay && await isZoneClosed(fecha, zona)) {
+    showToast(`${zona} está cerrada ese día: elige otro salón`, true);
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Guardar cambios';
+    }
+    return;
+  }
+
   bookingStore.updateBooking(id, {
+    turno,
     name: nombre,
     time: normalizeTime(hora),
     pax: personas,
@@ -813,7 +851,9 @@ async function saveEditedBooking(e) {
     }
 
     closeEditModal();
-    showToast('Reserva actualizada');
+    if (newDay && getServiceDate() === viewedDate) bookingStore.setBookings(bookingStore.bookings.filter(b => b.id !== id));
+    const day = new Date(`${fecha}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long' });
+    showToast(moved ? `${nombre}: movida al ${day}, ${turno}, ${hora}` : 'Reserva actualizada');
   } finally {
     if (saveBtn) {
       saveBtn.disabled = false;

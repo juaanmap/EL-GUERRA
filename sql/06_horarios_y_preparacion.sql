@@ -3,7 +3,7 @@
 begin;
 
 -- 1) HORARIO EDITABLE desde Dirección. Manda el día especial; si no hay, la temporada; si no, lo de siempre:
---    comidas de 13:30 a 16:00 todos los días y cenas de 20:00 a 23:00 viernes y sábado que no sean festivo.
+--    comidas de 13:30 a 16:00 todos los días y cenas de 20:00 a 23:00 viernes y sábado, menos en las fiestas de festivo().
 create table if not exists public.temporadas (
   id bigint generated always as identity primary key,
   tenant_id text not null,
@@ -56,23 +56,10 @@ do $$ declare t text; begin
   end loop;
 end $$;
 
--- En festivo se cierra a las 8 de la tarde: no hay cenas aunque sea viernes o sábado. La misma lista está en schedule.js.
+-- Estos días se cierra a las 8 de la tarde, caigan en el día que caigan: no hay cenas. La misma lista está en schedule.js.
 create or replace function public.festivo(p_fecha date) returns boolean
-language plpgsql immutable set search_path to 'public'
-as $function$
-declare
-  y int := extract(year from p_fecha);
-  a int := y % 19;
-  c int := y / 100;
-  h int := (19 * a + c - c / 4 - (8 * c + 13) / 25 + 15) % 30;
-  i int := h - (h / 28) * (1 - (29 / (h + 1)) * ((21 - a) / 11));
-  j int := (y + y / 4 + i + 2 - c + c / 4) % 7;
-begin
-  return to_char(p_fecha, 'MM-DD') in ('01-01', '01-02', '01-06', '02-28', '05-01', '08-15', '10-12', '11-01',
-      '12-06', '12-08', '12-24', '12-25', '12-31')
-    or p_fecha = make_date(y, 3, 28) + (i - j) - 2; -- Viernes Santo
-end;
-$function$;
+language sql immutable set search_path to 'public'
+as $function$ select to_char(p_fecha, 'MM-DD') in ('12-24', '12-25', '12-31', '01-01', '01-06'); $function$;
 
 -- Horario de un turno en una fecha. La app hace la misma cuenta en src/utils/schedule.js.
 create or replace function public.horario_turno(

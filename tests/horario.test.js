@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { getCurrentService, getHoliday, getScheduleError, getSlots, openingLabel, setScheduleConfig } from '../src/utils/schedule.js';
+import { getCurrentService, getScheduleError, getSlots, openingLabel, setScheduleConfig } from '../src/utils/schedule.js';
 import { calculateDaysLeft, getLocalDateString } from '../src/utils/date.js';
 import { cleanPhone, validateBookingForm } from '../src/utils/validation.js';
 
@@ -57,16 +57,21 @@ describe('días especiales y temporadas', () => {
     }
   });
 
-  it('en festivo no hay cenas aunque sea viernes o sábado, y comidas sí', () => {
-    // Año Nuevo y la Toma de 2027, Nochebuena, Navidad y Nochevieja de 2027, Viernes Santo de 2027 y 2028
-    for (const fecha of ['2027-01-01', '2027-01-02', '2027-12-24', '2027-12-25', '2027-12-31', '2027-03-26', '2028-04-14']) {
-      expect(getHoliday(fecha)).not.toBe('');
+  it('Nochebuena, Navidad, Nochevieja, Año Nuevo y Reyes: sin cenas caigan cuando caigan', () => {
+    // Todas estas caen en viernes o sábado
+    for (const fecha of ['2027-01-01', '2027-12-24', '2027-12-25', '2027-12-31', '2029-01-06']) {
+      expect([5, 6]).toContain(new Date(`${fecha}T12:00:00`).getDay());
       expect(getScheduleError(fecha, 'Noche', '21:00')).toMatch(/no hay cenas/);
       expect(getScheduleError(fecha, 'Mediodía', '14:30')).toBe('');
     }
-    expect(getHoliday('2027-01-08')).toBe('');
     setScheduleConfig({ temporadas: [{ ...verano, desde: '2027-01-01', hasta: '2027-12-31' }] });
     expect(getScheduleError('2027-12-31', 'Noche', '21:00')).toMatch(/no hay cenas/);
+  });
+
+  it('los demás festivos y Halloween: cenas solo si es viernes o sábado', () => {
+    // Toma de Granada, Viernes Santo, 1 de mayo y Halloween en sábado
+    for (const fecha of ['2027-01-02', '2027-03-26', '2027-05-01', '2026-10-31']) expect(getScheduleError(fecha, 'Noche', '21:00')).toBe('');
+    expect(getScheduleError('2028-10-31', 'Noche', '21:00')).toMatch(/no hay cenas/); // Halloween en martes
   });
 
   it('un día cerrado no admite nada, aunque sea sábado de temporada', () => {

@@ -4,7 +4,7 @@ Tareas sacadas de la revisión del código. Se hacen en orden, salvo que Direcci
 
 - `[ ]` pendiente · `[x]` terminada · **[SQL]** hay que pegar un bloque en Supabase.
 - Una tarea está terminada con el build y las pruebas en verde, revisada a 390px y en modo día y noche, y publicada en `main`.
-- **SQL al día:** `sql/PONER_AL_DIA.sql` ejecutado el 28/12/2026 (incluye del 02c al 06). Las notas de "hay que ejecutar" hasta la tarea 27 ya están cumplidas.
+- **SQL al día:** `sql/PONER_AL_DIA.sql` ejecutado el 28/12/2026 (incluía del 02c al 06; falta el 07). Las notas de "hay que ejecutar" hasta la tarea 27 ya están cumplidas.
 
 ## Bloque A · Blindaje y Quick Wins
 
@@ -49,7 +49,7 @@ Tareas sacadas de la revisión del código. Se hacen en orden, salvo que Direcci
 
 ## Bloque F · Fiestas, temporadas y grupos
 
-- [x] **26. Días especiales y temporadas. [SQL]** Dirección abre, cierra o cambia las horas de cualquier día (Nochevieja, Reyes) y de una temporada entera (verano). Manda el día especial, luego la temporada y si no, lo de siempre. En festivo hay comidas y no cenas (cierran a las 8), aunque sea viernes o sábado. Lo cumplen también WhatsApp y llamadas. Antes de guardar avisa de las reservas que se quedan fuera. **Hay que ejecutar `sql/PONER_AL_DIA.sql`** (incluye el 06). *(`horarios.js`, `utils/schedule.js`)*
+- [x] **26. Días especiales y temporadas. [SQL]** Dirección abre, cierra o cambia las horas de cualquier día (Nochevieja, Reyes) y de una temporada entera (verano). Manda el día especial, luego la temporada y si no, lo de siempre. Lo cumplen también WhatsApp y llamadas. Antes de guardar avisa de las reservas que se quedan fuera. **Hay que ejecutar `sql/PONER_AL_DIA.sql`** (incluye el 06). *(`horarios.js`, `utils/schedule.js`)*
 - [x] **27. Preparar antes del turno. [SQL]** Cada reserva guarda menú cerrado y cuántos, señal, celebración y alergias. Resumen arriba del servicio, avisos en cada mesa y en la hoja impresa; también saca alergias de las notas y de la ficha del cliente. *(`preparar.js`, `utils/preparation.js`)*
 - [x] **28. Ensayo de la copia.** Cada lunes se restaura la última copia real en una base vacía y se compara fila a fila; si no vuelve igual, GitHub avisa por correo. *(`ensayo-copia.yml`, `scripts/ensayar-copia.mjs`)*
 
@@ -57,21 +57,22 @@ Tareas sacadas de la revisión del código. Se hacen en orden, salvo que Direcci
 
 El 28/12/2026 hay 1 cuenta, 20 reservas, 14 clientes y ningún frigo contado: la app está lista, pero el equipo todavía no trabaja con ella. Esto va antes que cualquier otra mejora.
 
-- [ ] **29. Dar de alta al equipo desde Dirección. [función]** Crear la cuenta de cada persona, elegir si es sala o dirección, clave provisional que se cambia al entrar, y quitar el acceso a quien se va. Hoy solo se puede desde Supabase.
-- [ ] **30. Botón "Algo no va bien".** Cualquiera escribe una línea desde el móvil y llega a la caja negra con la pantalla en la que estaba. Es la lista de mejoras de verdad.
-- [ ] **31. Puesta en marcha (dueño y equipo).** Pasar las reservas ya apuntadas en papel, contar cámara y frigos una vez y hacer una semana con papel y app a la vez. Se da por buena cuando el papel ya no aporte nada.
+- [x] **29. Dar de alta al equipo desde Dirección. [función]** Alta con clave provisional que se cambia al entrar, clave nueva, cambio de permiso y quitar el acceso. Nadie puede tocar su propia cuenta, así siempre queda alguien de Dirección. **Hay que crear la función `equipo` en Supabase** con `supabase/functions/equipo/index.ts`. *(`equipo.js`)*
+- [ ] **30. Botón "Algo no va bien".** Pendiente de que el dueño lo apruebe. Cualquiera escribe una línea desde el móvil y Dirección la ve con la pantalla en la que estaba.
+- [ ] **31. Puesta en marcha (dueño y equipo).** El primer conteo de cámara y frigos se hace a mano, y de ahí sale cómo mejorarlo. Pasar las reservas apuntadas en papel y hacer una semana con papel y app a la vez.
 
 ## Bloque H · Reservas más cómodas
 
-- [ ] **32. Vista de los próximos días.** 14 días de un vistazo: reservas, personas, grupos y qué hay que preparar. Hoy solo se ve un día cada vez.
-- [ ] **33. Buscar en todas las fechas y mover de día.** "¿Para cuándo tenía mesa García?" sin saber el día, y cambiar día o turno sin borrar y volver a apuntar.
-- [ ] **34. Marcar "No ha venido".** Queda en la ficha y avisa la próxima vez que llame, para pedir señal.
-- [ ] **35. Festivos en viernes y sábado. [SQL]** Matiz del dueño: Nochebuena, Nochevieja, Año Nuevo y Reyes cierran siempre a las 8; un festivo normal que caiga en viernes o sábado sí da cenas. Hoy la app cierra todos los festivos. Sin prisa: mientras, se abre ese día en Dirección → Horario de reservas. Confirmar antes Navidad y Viernes Santo.
+- [x] **32. Vista de los próximos días.** 14 días de un vistazo: personas y reservas por turno, grupos por confirmar y qué hay que preparar. Al tocar un día se abre. *(`agenda.js`)*
+- [x] **33. Buscar en todas las fechas y mover de día.** Por nombre o teléfono, de hoy en adelante. En Editar se cambia día y turno; respeta horario y salones cerrados, y vuelve a pedir la reconfirmación. *(`agenda.js`, `bookings.js`)*
+- ~~**34. Marcar "No ha venido".**~~ Descartada por el dueño.
+- [x] **35. Festivos. [SQL]** Solo Nochebuena, Navidad, Nochevieja, Año Nuevo y Reyes cierran a las 8, caigan en el día que caigan. Los demás (Toma, Viernes Santo, Halloween...) dan cenas si caen en viernes o sábado. **Hay que ejecutar `sql/07_festivos.sql`.**
 
 ## Bloque I · WhatsApp y llamadas
 
-- [ ] **36. Saber qué está funcionando.** El código de WhatsApp y de las llamadas no está en este repositorio: traerlo, comprobar que respeta horario y festivos, y que quede en la copia.
-- [ ] **37. Recordatorio automático el día antes.** "¿Seguís viniendo?", y la reserva se reconfirma o se cancela sola. Mirar antes el coste por mensaje.
+- [ ] **36. WhatsApp que toma reservas.** Conectado a la app: mira horario, festivos y salones cerrados, apunta la reserva y pasa a una persona lo que no entienda. Antes: saber qué hay ya montado en Supabase y con qué número. El código, en este repositorio.
+- [ ] **36b. Teléfono con voz que toma reservas.** Las mismas reglas y la misma función de reservas que WhatsApp. Empezar solo por las llamadas que nadie coge, con un número de pruebas.
+- [ ] **37. Recordatorio automático el día antes.** "¿Seguís viniendo?", y la reserva se reconfirma o se cancela sola. Cálculo de diciembre de 2026 con 400 reservas al mes: 7-11 € de recordatorios. Las respuestas del WhatsApp son gratis hasta 1.000 al mes. Voz: unos 0,08-0,15 $ por minuto más 5,50 $ al mes del número; 200 llamadas de 2,5 minutos, 45-80 $. Poner tope de gasto y comprobar las tarifas oficiales antes de contratar.
 
 ## Bloque J · Con un mes de datos reales
 

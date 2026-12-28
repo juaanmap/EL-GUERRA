@@ -25,7 +25,7 @@ const ACTIONS = {
   t: () => {
     switchTab('servicio');
     const next = zoneStore.currentTurno === 'Mediodía' ? 'Noche' : 'Mediodía';
-    if (next === 'Mediodía' || !document.getElementById('btn-noche')?.disabled) setTurno(next);
+    if (!document.getElementById(next === 'Noche' ? 'btn-noche' : 'btn-mediodia')?.disabled) setTurno(next);
   },
   p: () => document.getElementById('btn-print')?.click(),
   1: () => switchTab('servicio'),

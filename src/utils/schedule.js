@@ -1,5 +1,5 @@
 // src/utils/schedule.js — Horario de reservas. Manda el día especial; si no hay, la temporada; si no, el habitual.
-// En festivo no hay cenas, salvo que Dirección las abra con un día especial.
+// En las fiestas de la lista no hay cenas, salvo que Dirección las abra con un día especial.
 // La base de datos hace la misma cuenta (función horario_turno, sql/06_horarios_y_preparacion.sql):
 // npm run test:sql comprueba que las dos coinciden.
 import { getLocalDateString, normalizeTime } from './date.js';
@@ -14,27 +14,14 @@ const DEFAULT_WINDOWS = {
   'Noche': { from: '20:00', to: '23:00', usual: '21:30' },
 };
 
-// En festivo se cierra a las 8 de la tarde: hay comidas pero no cenas, aunque caiga en viernes o sábado.
-// Los festivos que siempre son jueves (Jueves Santo, Corpus) no cambian nada: ese día ya no hay cenas.
+// Estos días se cierra a las 8 de la tarde, caigan en el día que caigan: hay comidas y no hay cenas.
+// Los demás festivos no cambian nada: si caen en viernes o sábado, hay cenas.
 // Al tocar esta lista hay que tocar festivo() en la base de datos.
-const HOLIDAYS = {
-  '01-01': 'Año Nuevo', '01-02': 'Toma de Granada', '01-06': 'Reyes', '02-28': 'Día de Andalucía',
-  '05-01': 'Día del Trabajo', '08-15': 'La Asunción', '10-12': 'Día del Pilar', '11-01': 'Todos los Santos',
-  '12-06': 'Día de la Constitución', '12-08': 'La Inmaculada', '12-24': 'Nochebuena', '12-25': 'Navidad', '12-31': 'Nochevieja',
-};
-
-function goodFriday(year) {
-  const a = year % 19;
-  const c = Math.floor(year / 100);
-  const h = (19 * a + c - Math.floor(c / 4) - Math.floor((8 * c + 13) / 25) + 15) % 30;
-  const i = h - Math.floor(h / 28) * (1 - Math.floor(29 / (h + 1)) * Math.floor((21 - a) / 11));
-  const j = (year + Math.floor(year / 4) + i + 2 - c + Math.floor(c / 4)) % 7;
-  return getLocalDateString(i - j - 2, new Date(year, 2, 28, 12)); // el domingo de Pascua menos dos días
-}
+const HOLIDAYS = { '12-24': 'Nochebuena', '12-25': 'Navidad', '12-31': 'Nochevieja', '01-01': 'Año Nuevo', '01-06': 'Reyes' };
 
 /** Nombre del festivo, o '' si es un día normal. */
 export function getHoliday(dateStr) {
-  return HOLIDAYS[dateStr.slice(5)] || (dateStr === goodFriday(Number(dateStr.slice(0, 4))) ? 'Viernes Santo' : '');
+  return HOLIDAYS[dateStr.slice(5)] || '';
 }
 
 let config = { temporadas: [], especiales: [] };

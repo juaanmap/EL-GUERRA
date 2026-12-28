@@ -209,6 +209,15 @@
           </div>
         </div>
 
+        <!-- Próximos 14 días y buscador en todas las fechas -->
+        <details id="agenda-card" class="eg-card overflow-hidden">
+          <summary class="cursor-pointer p-4 min-h-[44px]"><h2 class="inline font-display text-base font-semibold text-[var(--eg-ink)]">Próximos días y buscar una reserva</h2></summary>
+          <div class="px-4 pb-3">
+            <input type="search" id="agenda-search" placeholder="Nombre o teléfono, en cualquier fecha" aria-label="Buscar una reserva en cualquier fecha" class="eg-input w-full min-h-[44px] px-3 text-sm" />
+          </div>
+          <div id="agenda-body" class="border-t border-[var(--eg-border)] max-h-[60vh] overflow-y-auto"></div>
+        </details>
+
         <!-- Notas de un turno para el siguiente -->
         <div id="relevo-card" class="hidden eg-card p-4">
           <div class="flex items-center justify-between gap-2">
@@ -575,19 +584,29 @@
           <div id="admin-zones-grid" class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
         </div>
 
-        <div class="eg-card overflow-hidden">
+        <div id="admin-team-card" class="eg-card overflow-hidden">
           <div class="p-4 border-b border-[var(--eg-border)]">
-            <h3 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Usuarios y permisos del equipo</h3>
-            <p class="text-xs text-[var(--eg-ink-muted)]">Cuentas autorizadas actualmente en el sistema.</p>
+            <h3 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Equipo</h3>
+            <p class="text-sm text-[var(--eg-ink-soft)]">Sala: reservas, clientes y stock. Dirección: todo, también esta pantalla.</p>
           </div>
+          <form id="team-form" class="p-4 grid grid-cols-1 sm:grid-cols-[1fr_auto_auto] gap-2.5 sm:items-end border-b border-[var(--eg-border)]">
+            <label class="text-xs font-semibold text-[var(--eg-ink-soft)]">Correo de la persona
+              <input type="email" id="team-email" required maxlength="120" autocomplete="off" placeholder="ana@ejemplo.com" class="eg-input block w-full min-h-[44px] px-3 mt-1 text-sm" />
+            </label>
+            <label class="text-xs font-semibold text-[var(--eg-ink-soft)]">Permiso
+              <select id="team-role" class="eg-input block w-full min-h-[44px] px-3 mt-1 text-sm"><option value="sala">Sala</option><option value="superadmin">Dirección</option></select>
+            </label>
+            <button type="submit" id="team-save" class="eg-btn-primary min-h-[44px] px-4 text-sm">Dar de alta</button>
+          </form>
+          <div id="team-password" role="status" class="hidden p-4 space-y-2 border-b border-[var(--eg-border)] bg-[var(--eg-olive-soft)]"></div>
           <div class="overflow-x-auto">
             <table class="eg-table-cards w-full text-left border-collapse">
               <thead>
                 <tr class="bg-[var(--eg-surface-muted)] border-b border-[var(--eg-border)] text-[10px] font-bold uppercase tracking-wider text-[var(--eg-ink-muted)]">
-                  <th class="py-3 px-4">Correo del usuario</th>
-                  <th class="py-3 px-4">Restaurante</th>
-                  <th class="py-3 px-4">Rol actual</th>
-                  <th class="py-3 px-4 text-right">Estado acceso</th>
+                  <th class="py-3 px-4">Correo</th>
+                  <th class="py-3 px-4">Permiso</th>
+                  <th class="py-3 px-4">Acceso</th>
+                  <th class="py-3 px-4"></th>
                 </tr>
               </thead>
               <tbody id="admin-users-tbody" class="divide-y divide-[var(--eg-border)] text-sm"></tbody>
@@ -717,6 +736,17 @@
           <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Nombre del cliente</label>
           <input type="text" id="edit-name" maxlength="80" required class="eg-input w-full px-3 py-2 text-sm" />
         </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label for="edit-date" class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Día</label>
+            <input type="date" id="edit-date" required class="eg-input w-full px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label for="edit-turno" class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Turno</label>
+            <select id="edit-turno" class="eg-input w-full px-3 py-2 text-sm"><option>Mediodía</option><option>Noche</option></select>
+          </div>
+        </div>
+        <p id="edit-day-info" class="text-sm text-[var(--eg-ink-soft)]"></p>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Hora</label>

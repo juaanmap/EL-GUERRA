@@ -354,7 +354,7 @@ async function initializePanelData() {
   subscribeRealtime();
 }
 
-function mapBookings(rows) {
+export function mapBookings(rows) {
   return (rows || []).map(r => ({
     id: r.id,
     turno: r.turno,

@@ -57,6 +57,10 @@ async function openApp(browser, { rol, width }) {
       const exp = Math.floor(Date.now() / 1000) + 3600;
       return json({ access_token: `${b64({ alg: 'HS256' })}.${b64({ sub: 'u1', exp, role: 'authenticated' })}.x`, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r', user });
     }
+    if (url.pathname.endsWith('/functions/v1/equipo')) {
+      calls.push({ name: 'equipo', method: 'POST', body: req.postDataJSON() });
+      return json({ ok: true, clave: 'abcd-efgh-jkmn' });
+    }
     const [, rpc, name] = url.pathname.match(/\/rest\/v1\/(rpc\/)?(\w+)/) || [];
     if (!name) return route.abort();
     if (req.method() !== 'GET' && req.method() !== 'HEAD') calls.push({ name, method: req.method(), body: req.postDataJSON() });
@@ -120,6 +124,21 @@ async function boss(browser, width) {
   await page.fill('#service-date', day());
   await page.click('#btn-mediodia');
 
+  // Buscar sin saber la fecha y mover de día
+  await page.click('#agenda-card summary');
+  await page.fill('#agenda-search', 'larguisimo');
+  await checkFits(page, `buscador, ${width}px`);
+  await page.locator('#agenda-body').getByText('Peña con un nombre').click();
+  await list.locator('[data-action="edit"][data-id="2"]').click();
+  await page.fill('#edit-date', day(3));
+  await page.selectOption('#edit-turno', 'Noche');
+  await page.locator('#edit-day-info').getByText('Sin comidas').waitFor();
+  assert.equal(await page.locator('#edit-time option').first().textContent(), '19:30');
+  await page.click('#btn-save-edit');
+  const move = await call('reservas', (b) => b.fecha);
+  assert.deepEqual([move.fecha, move.turno, move.confirmada_wa], [day(3), 'Noche', false]);
+  await page.fill('#booking-search', '');
+
   for (const mode of ['día', 'noche']) {
     for (const [name, text] of [['servicio', 'Lola'], ['stock', 'Alhambra Especial'], ['crm', 'Ángel'], ['admin', 'Copia de seguridad al día']]) {
       await tab(name);
@@ -130,6 +149,10 @@ async function boss(browser, width) {
   }
 
   await tab('admin');
+  await page.fill('#team-email', 'eva@x.es');
+  await page.click('#team-save');
+  assert.deepEqual(await call('equipo'), { accion: 'crear', email: 'eva@x.es', rol: 'sala' });
+  await page.locator('#team-password').getByText('abcd-efgh-jkmn').waitFor();
   await page.click('[data-schedule-action="new"][data-kind="dia"]:not([data-date])');
   await page.fill('#sch-fecha', day(40));
   await page.check('#sch-noche');

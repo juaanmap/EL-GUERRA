@@ -148,7 +148,7 @@ function renderAdmin() {
       ${heading('Temporadas')}
       <ul class="divide-y divide-[var(--eg-border)]">
         ${seasons.map(t => rowHTML('temporada', t, `${t.nombre} · ${shortDate(t.desde)} a ${shortDate(t.hasta)}`, seasonText(t))).join('')}
-        <li class="px-4 py-3 text-sm text-[var(--eg-ink-soft)]">El resto del año: comidas todos los días y cenas viernes y sábado que no sean festivo.</li>
+        <li class="px-4 py-3 text-sm text-[var(--eg-ink-soft)]">El resto del año: comidas todos los días y cenas viernes y sábado, menos Nochebuena, Navidad, Nochevieja, Año Nuevo y Reyes.</li>
       </ul>
       <div class="px-4 pb-4"><button type="button" data-schedule-action="new" data-kind="temporada" class="eg-btn-secondary min-h-[44px] px-4 text-sm">Añadir temporada</button></div>
     </div>`;
