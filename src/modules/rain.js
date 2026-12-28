@@ -73,7 +73,7 @@ async function handleRainToggle() {
         document.getElementById('rain-count').textContent = `${affected.length} reservas`;
         document.getElementById('rain-affected-list').innerHTML = affected.map(a => `
           <div class="p-2.5 flex justify-between items-center bg-stone-50">
-            <div><strong>${escapeHTML(a.time)} · ${escapeHTML(a.name)}</strong> (${a.pax} pax)</div>
+            <div><strong>${escapeHTML(a.time)} · ${escapeHTML(a.name)}</strong> (${Number(a.pax)} pax)</div>
             <span class="text-sky-700 font-semibold">${escapeHTML(a.zone)}</span>
           </div>
         `).join('');

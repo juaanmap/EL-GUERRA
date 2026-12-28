@@ -1,6 +1,7 @@
 // src/modules/stock/viewFinanzas.js — Proveedores, Precios por Caja, Control de Gasto y Movimientos (SOLO SUPERADMIN)
 import { stockStore } from '../../stores/StockStore.js';
 import { escapeHTML } from '../../utils/dom.js';
+import { formatLocalDateTime, getLocalDateString } from '../../utils/date.js';
 import { icon } from '../../utils/icons.js';
 
 const FAMILIAS = ['Cervezas', 'Refrescos', 'Aguas', 'Vinos', 'Destilados', 'Otros'];
@@ -12,14 +13,14 @@ export function renderFinanzasView() {
   const orders = stockStore.orders;
   const movements = stockStore.movements;
 
-  const thisMonth = new Date().toISOString().slice(0, 7);
+  const thisMonth = getLocalDateString().slice(0, 7);
   const spentMonth = orders
     .filter(o => (o.estado === 'Recibido' || o.estado === 'Parcial') && String(o.fecha_recepcion || o.fecha_pedido || '').startsWith(thisMonth))
-    .reduce((acc, o) => acc + Number(o.total_eur || 0), 0);
+    .reduce((acc, o) => acc + stockStore.getOrderAmounts(o).received, 0);
 
   const pendingCommit = orders
     .filter(o => o.estado === 'Pedido' || o.estado === 'Parcial')
-    .reduce((acc, o) => acc + Number(o.total_eur || 0), 0);
+    .reduce((acc, o) => acc + stockStore.getOrderAmounts(o).pending, 0);
 
   const inventoryValue = stockStore.getActiveProducts().reduce((acc, p) => {
     const qty = stockStore.getTotalValidStock(p.id);
@@ -79,7 +80,7 @@ export function renderFinanzasView() {
           <form data-stock-form="edit-provider" class="eg-card-muted p-3 space-y-2 text-xs">
             <input type="hidden" name="id" value="${Number(pr.id)}" />
             <div class="flex items-center justify-between gap-2">
-              <input type="text" name="nombre" value="${escapeHTML(pr.nombre)}" required class="eg-input font-semibold px-2.5 py-1.5 flex-1" />
+              <input type="text" name="nombre" value="${escapeHTML(pr.nombre)}" required class="eg-input font-semibold px-2.5 py-1.5 flex-1 min-w-0" />
               <button type="submit" class="min-h-[38px] sm:min-h-0 eg-btn-primary px-3 py-1.5">Guardar</button>
             </div>
             <div class="grid grid-cols-3 gap-1.5">
@@ -112,6 +113,7 @@ export function renderFinanzasView() {
         <div class="sm:col-span-2">
           <label class="eg-label block mb-1">Proveedor</label>
           <select name="proveedor_id" class="eg-input w-full px-2 py-2">
+            <option value="">Sin proveedor</option>
             ${providers.map(pr => `<option value="${Number(pr.id)}">${escapeHTML(pr.nombre)}</option>`).join('')}
           </select>
         </div>
@@ -133,7 +135,7 @@ export function renderFinanzasView() {
       </form>
 
       <div class="overflow-x-auto">
-        <table class="w-full text-left border-collapse text-xs">
+        <table class="eg-table-cards w-full text-left border-collapse text-xs">
           <thead>
             <tr class="bg-[var(--eg-surface-muted)] border-b border-[var(--eg-border)] text-[10px] font-bold uppercase tracking-wider text-[var(--eg-ink-muted)]">
               <th class="py-2.5 px-2">Bebida / Familia</th>
@@ -155,24 +157,25 @@ export function renderFinanzasView() {
                     <p class="font-semibold text-[var(--eg-ink)]">${escapeHTML(p.nombre)}</p>
                     <p class="text-[10px] text-[var(--eg-ink-muted)]">${escapeHTML(p.familia)} · ${escapeHTML(p.unidad)}</p>
                   </td>
-                  <td class="py-2 px-2">
+                  <td data-label="Proveedor" class="py-2 px-2">
                     <select data-prod-field="proveedor_id" data-id="${Number(p.id)}" class="eg-input px-1.5 py-1">
-                      ${providers.map(pr => `<option value="${Number(pr.id)}" ${p.proveedor_id === pr.id ? 'selected' : ''}>${escapeHTML(pr.nombre)}</option>`).join('')}
+                      <option value="">Sin proveedor</option>
+                      ${providers.map(pr => `<option value="${Number(pr.id)}" ${stockStore.isProductFromProvider(p, pr) ? 'selected' : ''}>${escapeHTML(pr.nombre)}</option>`).join('')}
                     </select>
                   </td>
-                  <td class="py-2 px-2">
+                  <td data-label="Precio caja €" class="py-2 px-2">
                     <input type="number" step="0.05" min="0" inputmode="decimal" value="${Number(cost.precio_caja).toFixed(2)}"
                       data-prod-field="precio_caja" data-id="${Number(p.id)}" class="eg-input w-20 px-1.5 py-1 font-bold" />
                   </td>
-                  <td class="py-2 px-2">
+                  <td data-label="IVA %" class="py-2 px-2">
                     <input type="number" step="1" min="0" max="30" inputmode="numeric" value="${Number(cost.iva_pct)}"
                       data-prod-field="iva_pct" data-id="${Number(p.id)}" class="eg-input w-14 px-1.5 py-1" />
                   </td>
-                  <td class="py-2 px-2">
+                  <td data-label="Mín. cámara" class="py-2 px-2">
                     <input type="number" min="0" inputmode="numeric" value="${Number(p.stock_minimo_camara)}"
                       data-prod-field="stock_minimo_camara" data-id="${Number(p.id)}" class="eg-input w-14 px-1.5 py-1" />
                   </td>
-                  <td class="py-2 px-2">
+                  <td data-label="Cajas / 100 pax" class="py-2 px-2">
                     <input type="number" step="0.5" min="0" inputmode="decimal" value="${Number(p.ratio_por_100_pax || 0)}"
                       data-prod-field="ratio_por_100_pax" data-id="${Number(p.id)}" class="eg-input w-16 px-1.5 py-1" />
                   </td>
@@ -208,7 +211,7 @@ export function renderFinanzasView() {
               <span class="text-[var(--eg-ink-soft)]">· ${escapeHTML(m.detalle || m.motivo || '')}</span>
             </div>
             <span class="text-[11px] text-[var(--eg-ink-muted)] font-mono">
-              ${escapeHTML(String(m.created_at || '').slice(0, 16).replace('T', ' '))} · ${escapeHTML(m.usuario || '')}
+              ${escapeHTML(formatLocalDateTime(m.created_at))} · ${escapeHTML(m.usuario || '')}
             </span>
           </div>
         `).join('')}

@@ -1,4 +1,5 @@
 // src/utils/dom.js
+import { icon } from './icons.js';
 
 let toastTimer = null;
 
@@ -47,17 +48,18 @@ export function toggleDarkMode() {
   document.body.classList.toggle('dark-mode', isDark);
   localStorage.setItem('elguerra_dark_mode', isDark);
   updateThemeButtons(isDark);
-  showToast(isDark ? 'Modo oscuro activado' : 'Modo claro activado');
+  showToast(isDark ? 'Modo noche activado' : 'Modo día activado');
 }
 
 function updateThemeButtons(isDark) {
   const adminBtn = document.getElementById('btn-theme-toggle');
   if (adminBtn) {
-    adminBtn.textContent = isDark ? '☀️ Cambiar a Modo Claro' : '🌙 Activar Modo Oscuro';
+    adminBtn.innerHTML = `${icon(isDark ? 'sun' : 'moon', 'w-4 h-4 inline-block mr-1.5')}${isDark ? 'Cambiar a modo día' : 'Activar modo noche'}`;
   }
   const headerBtn = document.getElementById('btn-header-theme');
   if (headerBtn) {
-    headerBtn.textContent = isDark ? '☀️' : '🌙';
+    headerBtn.innerHTML = icon(isDark ? 'sun' : 'moon', 'w-4 h-4');
+    headerBtn.title = isDark ? 'Cambiar a modo día' : 'Cambiar a modo noche';
   }
 }
 

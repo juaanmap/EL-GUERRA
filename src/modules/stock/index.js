@@ -153,7 +153,7 @@ function renderStockModule(forceFull = false) {
         }">
         ${icon(iconName, 'w-3.5 h-3.5')}
         <span>${label}</span>
-        ${count > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${active ? 'bg-white/20 text-white' : 'bg-[var(--eg-accent-soft)] text-[var(--eg-accent)]'}">${count}</span>` : ''}
+        ${count > 0 ? `<span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${active ? 'bg-black/25 text-white' : 'bg-[var(--eg-accent-soft)] text-[var(--eg-accent)]'}">${count}</span>` : ''}
       </button>
     `;
   };
@@ -244,6 +244,12 @@ function buildWhatsAppLink(provider, lines, totalEur) {
   const msg = `Hola ${provider.nombre}, te paso el pedido semanal para Restaurante El Guerra (Granada):\n\n${listText}\n\nImporte estimado: ${eur(totalEur)}\n¡Muchas gracias!`;
   const base = cleanPhone ? `https://wa.me/${cleanPhone}` : 'https://wa.me/';
   return `${base}?text=${encodeURIComponent(msg)}`;
+}
+
+/** Un 0 escrito es un 0; el valor por defecto solo se usa si el campo está vacío. */
+function readNumber(input, fallback) {
+  const n = parseFloat(input?.value);
+  return Number.isFinite(n) ? n : fallback;
 }
 
 function reportStockError(err) {
@@ -525,13 +531,13 @@ function setupDelegation() {
       const prodPayload = {
         id,
         proveedor_id: provId,
-        proveedor: provObj?.nombre || 'Distribuidor General',
+        proveedor: provObj?.nombre || 'Sin proveedor',
         stock_minimo_camara: parseInt(tr.querySelector('[data-prod-field="stock_minimo_camara"]')?.value, 10) || 0,
         ratio_por_100_pax: parseFloat(tr.querySelector('[data-prod-field="ratio_por_100_pax"]')?.value) || 0,
       };
       const costPayload = {
         precio_caja: parseFloat(tr.querySelector('[data-prod-field="precio_caja"]')?.value) || 0,
-        iva_pct: parseFloat(tr.querySelector('[data-prod-field="iva_pct"]')?.value) || 10,
+        iva_pct: readNumber(tr.querySelector('[data-prod-field="iva_pct"]'), 10),
       };
       runSafe(() => saveProductAndCost(prodPayload, costPayload), 'Producto y precio actualizados');
       return;
@@ -669,10 +675,10 @@ function setupDelegation() {
             nombre: form.querySelector('[name="nombre"]').value.trim(),
             familia: fam,
             proveedor_id: provId,
-            proveedor: provObj?.nombre || 'Distribuidor General',
+            proveedor: provObj?.nombre || 'Sin proveedor',
             unidad: fam === 'Vinos' ? 'botellas' : 'cajas',
-            stock_minimo_camara: parseInt(form.querySelector('[name="stock_minimo_camara"]').value, 10) || 4,
-            ratio_por_100_pax: parseFloat(form.querySelector('[name="ratio_por_100_pax"]').value) || 2,
+            stock_minimo_camara: Math.round(readNumber(form.querySelector('[name="stock_minimo_camara"]'), 5)),
+            ratio_por_100_pax: readNumber(form.querySelector('[name="ratio_por_100_pax"]'), 2),
           },
           {
             precio_caja: parseFloat(form.querySelector('[name="precio_caja"]').value) || 0,

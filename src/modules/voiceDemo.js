@@ -1,6 +1,7 @@
 // src/modules/voiceDemo.js — Probador gratuito de voz (Web Speech API + Edge Function voice-demo)
 import { getDB, getCurrentUserRole } from './auth.js';
 import { escapeHTML, showToast } from '../utils/dom.js';
+import { icon } from '../utils/icons.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 
 const FIRST_GREETING = 'Hola, buenas, Restaurante El Guerra en Granada. ¿Para qué día y cuántas personas te gustaría reservar mesa?';
@@ -45,14 +46,14 @@ function syncVoiceButtons() {
   const callBtn = document.getElementById('btn-voice-call-toggle');
   const micBtn = document.getElementById('btn-voice-mic');
   if (callBtn) {
-    callBtn.textContent = isCallActive ? '📞 Colgar llamada' : '📞 Iniciar llamada';
+    callBtn.textContent = isCallActive ? 'Colgar llamada' : 'Iniciar llamada';
     callBtn.className = isCallActive
       ? 'bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition'
       : 'bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition';
   }
   if (micBtn) {
     micBtn.disabled = isSending || !getSpeechRecognitionCtor();
-    micBtn.textContent = isListening ? '⏹️ Escuchando...' : '🎙️ Hablar';
+    micBtn.innerHTML = `${icon('mic', 'w-3.5 h-3.5 inline-block mr-1')}${isListening ? 'Escuchando...' : 'Hablar'}`;
     micBtn.className = isListening
       ? 'bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition animate-pulse'
       : 'bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition';
@@ -183,7 +184,7 @@ function startListening() {
       showToast('Permiso de micrófono denegado en el navegador', true);
       setStatus('Micrófono bloqueado', 'idle');
     } else if (event.error === 'no-speech') {
-      setStatus('No te oí. Pulsa 🎙️ Hablar o escribe', 'idle');
+      setStatus('No te oí. Pulsa Hablar o escribe', 'idle');
     } else if (event.error !== 'aborted') {
       setStatus(`Error de audio (${event.error})`, 'idle');
     }
@@ -194,7 +195,7 @@ function startListening() {
     recognition = null;
     syncVoiceButtons();
     if (!gotResult && !isSending) {
-      setStatus(isCallActive ? 'Pulsa 🎙️ Hablar para responder' : 'En espera', 'idle');
+      setStatus(isCallActive ? 'Pulsa Hablar para responder' : 'En espera', 'idle');
     }
   };
 

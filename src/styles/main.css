@@ -241,6 +241,40 @@ input[type="date"],
   }
 }
 
+/* ==================== TABLAS QUE PASAN A TARJETAS EN MÓVIL ==================== */
+@media (max-width: 767px) {
+  .eg-table-cards thead { display: none; }
+  .eg-table-cards,
+  .eg-table-cards tbody,
+  .eg-table-cards tr { display: block; width: 100%; }
+  .eg-table-cards tr { padding: 0.75rem 1rem; }
+  .eg-table-cards td {
+    display: block;
+    max-width: none;
+    padding: 0.3rem 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .eg-table-cards td[data-label] {
+    display: grid;
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+    column-gap: 0.75rem;
+    align-items: baseline;
+  }
+  .eg-table-cards td[data-label]::before {
+    content: attr(data-label);
+    grid-row: 1 / span 3;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--eg-ink-muted);
+  }
+  .eg-table-cards td[data-label] > * { grid-column: 2; justify-self: start; min-width: 0; max-width: 100%; }
+  .eg-table-cards td button,
+  .eg-table-cards td select,
+  .eg-table-cards td input { min-height: 40px; }
+}
+
 /* ==================== COMPATIBILIDAD MODO OSCURO PARA VISTAS DINÁMICAS ==================== */
 html.dark-mode body {
   background-color: var(--eg-canvas) !important;
@@ -334,6 +368,17 @@ html.dark-mode body {
 .dark-mode .text-sky-900,
 .dark-mode .text-rose-800,
 .dark-mode .text-rose-700 { color: var(--eg-ink) !important; }
+
+/* Etiquetas claras: de noche, fondo oscuro con el texto claro de arriba */
+.dark-mode .bg-amber-100 { background-color: #3a2a16 !important; border-color: #6b461c !important; }
+.dark-mode .bg-sky-100 { background-color: #15303f !important; border-color: #1e4d6b !important; }
+.dark-mode .bg-emerald-100 { background-color: #17352a !important; border-color: #1f5c41 !important; }
+.dark-mode .bg-rose-200 { background-color: #4a2024 !important; border-color: #6e272e !important; }
+.dark-mode .text-sky-700,
+.dark-mode .text-sky-800 { color: #a5dbf7 !important; }
+.dark-mode .text-emerald-700,
+.dark-mode .text-emerald-800 { color: #a9e5c6 !important; }
+.dark-mode .text-rose-900 { color: var(--eg-ink) !important; }
 
 /* Ajuste del logo en modo noche para mantener contraste cálido */
 .dark-mode .eg-logo-mark {

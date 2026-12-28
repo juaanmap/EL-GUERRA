@@ -9,10 +9,10 @@ const MODAL_IDS = {
 };
 
 const TAB_META = {
-  servicio: { title: 'Servicio y Salas', subtitle: 'Cuadrante diario, salones y lista de espera' },
-  stock: { title: 'Stock y Bodega', subtitle: 'Cámara central, patio, previsión semanal y proveedores' },
-  crm: { title: 'Clientes CRM', subtitle: 'Fichero de habituales, preferencias y alergias' },
-  admin: { title: 'Dirección', subtitle: 'Aforos, equipo, auditoría y copias de seguridad' },
+  servicio: { short: 'Servicio', title: 'Servicio y Salas', subtitle: 'Cuadrante diario, salones y lista de espera' },
+  stock: { short: 'Stock', title: 'Stock y Bodega', subtitle: 'Cámara central, patio, previsión semanal y proveedores' },
+  crm: { short: 'Clientes', title: 'Clientes CRM', subtitle: 'Fichero de habituales, preferencias y alergias' },
+  admin: { short: 'Dirección', title: 'Dirección', subtitle: 'Aforos, equipo, auditoría y copias de seguridad' },
 };
 
 export function switchTab(tab) {
@@ -40,7 +40,11 @@ export function switchTab(tab) {
   const meta = TAB_META[safeTab];
   const titleEl = document.getElementById('topbar-page-title');
   const subEl = document.getElementById('topbar-page-subtitle');
-  if (meta && titleEl) titleEl.textContent = meta.title;
+  if (meta && titleEl) {
+    const [mobile, desktop] = titleEl.children;
+    mobile.textContent = meta.short;
+    desktop.textContent = meta.title;
+  }
   if (meta && subEl) subEl.textContent = meta.subtitle;
 
   window.scrollTo({ top: 0, behavior: 'smooth' });

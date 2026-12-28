@@ -153,7 +153,7 @@ export function updatePrintStatusUI() {
   banner.className = 'rounded-xl border-2 border-amber-400 bg-amber-50 text-amber-950 px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-2 shadow-sm';
   banner.innerHTML = `
     <div>
-      <strong>⚠️ Cambios tras imprimir (${escapeHTML(diff.printedAt)}):</strong> ${escapeHTML(parts.join(' · '))}. La hoja en sala está desactualizada.
+      <strong>Cambios tras imprimir (${escapeHTML(diff.printedAt)}):</strong> ${escapeHTML(parts.join(' · '))}. La hoja en sala está desactualizada.
     </div>
     <button type="button" data-action="reprint" class="bg-stone-900 hover:bg-stone-700 text-white font-bold px-3 py-1.5 rounded-lg text-xs transition">
       Reimprimir A4 actualizada
@@ -258,7 +258,7 @@ export function preparePrint() {
                     <td class="py-1.5 pr-2"><div class="border border-black h-5 w-11"></div></td>
                     <td class="py-1.5 font-mono font-bold">${escapeHTML(r.time)}</td>
                     <td class="py-1.5 font-bold">${escapeHTML(r.name)}</td>
-                    <td class="py-1.5 text-center font-black">${r.pax}</td>
+                    <td class="py-1.5 text-center font-black">${Number(r.pax)}</td>
                     <td class="py-1.5 font-mono text-[11px]">${escapeHTML(r.phone)}</td>
                     <td class="py-1.5">${formatPrintNotes(r)}</td>
                   </tr>

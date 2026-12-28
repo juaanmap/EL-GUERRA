@@ -82,7 +82,7 @@ function renderCrmTable() {
         <td class="py-3 px-4 font-semibold text-[var(--eg-ink)]">${escapeHTML(c.name)}</td>
         <td class="py-3 px-4 font-mono text-xs text-[var(--eg-ink-soft)] tabular-nums">${escapeHTML(c.phone)}</td>
         <td class="py-3 px-4 text-center tabular-nums">
-          <span class="bg-[var(--eg-olive-soft)] text-[var(--eg-olive)] font-bold text-xs px-2.5 py-0.5 rounded-full">${c.visits}</span>
+          <span class="bg-[var(--eg-olive-soft)] text-[var(--eg-olive)] font-bold text-xs px-2.5 py-0.5 rounded-full">${Number(c.visits)}</span>
         </td>
         <td class="py-3 px-4 font-medium text-[var(--eg-ink-soft)]">${escapeHTML(c.favZone)}</td>
         <td class="py-3 px-4 text-xs text-[var(--eg-ink-muted)]">${escapeHTML(c.notes || '—')}</td>
@@ -105,7 +105,7 @@ function renderCrmTable() {
             <p class="font-mono text-xs text-[var(--eg-ink-muted)] mt-0.5 tabular-nums">${escapeHTML(c.phone)}</p>
           </div>
           <span class="shrink-0 bg-[var(--eg-olive-soft)] text-[var(--eg-olive)] font-bold text-xs px-2.5 py-0.5 rounded-full tabular-nums">
-            ${c.visits} ${c.visits === 1 ? 'visita' : 'visitas'}
+            ${Number(c.visits)} ${c.visits === 1 ? 'visita' : 'visitas'}
           </span>
         </div>
 

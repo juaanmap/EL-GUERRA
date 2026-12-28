@@ -70,6 +70,7 @@ export async function loadStockData(client, role, { force = false } = {}) {
   const reqId = ++loadSeq;
   const isAdmin = _role === 'superadmin';
   const today = getLocalDateString();
+  const ordersSince = getLocalDateString(-90);
 
   const commonPromises = [
     _db.from('bebidas_productos').select('*').eq('tenant_id', TENANT_ID).order('familia').order('nombre'),
@@ -85,7 +86,10 @@ export async function loadStockData(client, role, { force = false } = {}) {
     ? [
         _db.from('bebidas_proveedores').select('*').eq('tenant_id', TENANT_ID).order('nombre'),
         _db.from('bebidas_costes').select('*').eq('tenant_id', TENANT_ID),
-        _db.from('bebidas_pedidos').select('*').eq('tenant_id', TENANT_ID).order('created_at', { ascending: false }).limit(40),
+        // Últimos 90 días y, además, todo lo que siga abierto
+        _db.from('bebidas_pedidos').select('*').eq('tenant_id', TENANT_ID)
+          .or(`fecha_pedido.gte.${ordersSince},fecha_recepcion.gte.${ordersSince},estado.in.(Borrador,Pedido,Parcial)`)
+          .order('created_at', { ascending: false }),
       ]
     : [];
 

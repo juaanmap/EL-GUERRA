@@ -28,3 +28,10 @@ export function calculateDaysLeft(expiryStr) {
 export function formatTimeForDisplay(timeStr) {
   return normalizeTime(timeStr);
 }
+
+/** Fecha y hora de la base de datos (UTC) en la hora del móvil: "28/12 14:30". */
+export function formatLocalDateTime(isoString) {
+  const d = new Date(isoString);
+  if (!isoString || Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+}

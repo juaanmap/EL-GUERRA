@@ -364,8 +364,24 @@ class StockStore extends BaseStore {
 
   getProviderProducts(provider) {
     return this.getActiveProducts().filter(
-      p => p.proveedor_id === provider.id || (!p.proveedor_id && p.proveedor === provider.nombre)
+      p => this.isProductFromProvider(p, provider)
     );
+  }
+
+  /** Por id; si la bebida aún no lo tiene (datos antiguos), por nombre. */
+  isProductFromProvider(product, provider) {
+    return product.proveedor_id === provider.id || (!product.proveedor_id && product.proveedor === provider.nombre);
+  }
+
+  /** Importe con IVA de lo ya recibido y de lo que falta por llegar de un pedido. */
+  getOrderAmounts(order) {
+    const lines = Array.isArray(order.lineas) ? order.lineas : [];
+    const sum = (getQty) => lines.reduce((acc, l) =>
+      acc + getQty(l) * Number(l.precio_caja || 0) * (1 + Number(l.iva_pct ?? 10) / 100), 0);
+    return {
+      received: sum(l => Number(l.cantidad_recibida || 0)),
+      pending: sum(l => Math.max(0, Number(l.cantidad_pedida || 0) - Number(l.cantidad_recibida || 0))),
+    };
   }
 
   calcProviderDraft(provider) {

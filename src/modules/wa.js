@@ -55,7 +55,7 @@ function addWaBubble(sender, text) {
   const body = document.getElementById('wa-chat-body');
   if (!body) return;
   const align = sender === 'user' ? 'justify-end' : 'justify-start';
-  const bg = sender === 'user' ? 'bg-[#DCF8C6] text-stone-900' : 'bg-white text-stone-800';
+  const bg = sender === 'user' ? 'bg-[#DCF8C6] text-[#1f1a17]' : 'bg-white text-stone-800';
   const safeText = sender === 'user' ? escapeHTML(text) : text;
   body.innerHTML += `
     <div class="flex ${align}">
@@ -129,15 +129,15 @@ function resetWaChat() {
       ]);
     }, 150);
   } else if (persona === 'anti_no_show') {
-    addWaBubble('bot', '📅 <strong>Recordatorio El Guerra:</strong> Hola, te recordamos tu reserva de hoy. Por favor confírmanos si asistís:');
+    addWaBubble('bot', '<strong>Recordatorio El Guerra:</strong> Hola, te recordamos tu reserva de hoy. Por favor confírmanos si asistís:');
     setWaButtons([
-      { label: '✅ Sí, asistimos', action: 'anti-no-show', value: 'true' },
-      { label: '❌ Cancelar mesa', action: 'anti-no-show', value: 'false' }
+      { label: 'Sí, asistimos', action: 'anti-no-show', value: 'true' },
+      { label: 'Cancelar mesa', action: 'anti-no-show', value: 'false' }
     ]);
   } else if (persona === 'aviso_lluvia') {
-    addWaBubble('bot', '🌧️ <strong>Aviso Meteorológico El Guerra:</strong> Debido a la lluvia en Granada hemos cerrado las zonas exteriores y trasladado tu mesa a <strong>Salón Andalucía (Interior)</strong> manteniendo tu hora.');
+    addWaBubble('bot', '<strong>Aviso Meteorológico El Guerra:</strong> Debido a la lluvia en Granada hemos cerrado las zonas exteriores y trasladado tu mesa a <strong>Salón Andalucía (Interior)</strong> manteniendo tu hora.');
     setWaButtons([
-      { label: '👍 Perfecto, gracias', action: 'rain-ack' }
+      { label: 'Perfecto, gracias', action: 'rain-ack' }
     ]);
   }
 }
@@ -195,7 +195,7 @@ function waSelectZone(zone) {
   setTimeout(() => {
     addWaBubble('bot', `
       <div class="border border-emerald-200 bg-emerald-50/70 rounded-lg p-2 space-y-1">
-        <p class="font-bold text-emerald-950">📋 Resumen simulado:</p>
+        <p class="font-bold text-emerald-950">Resumen simulado:</p>
         <p><strong>Cliente:</strong> ${escapeHTML(waDraft.name)} (${escapeHTML(waDraft.phone)})</p>
         <p><strong>Turno / Hora:</strong> ${escapeHTML(waDraft.turno)} · ${escapeHTML(waDraft.time)}</p>
         <p><strong>Comensales:</strong> ${waDraft.pax} pax</p>
@@ -204,8 +204,8 @@ function waSelectZone(zone) {
       <p class="mt-1.5 text-[11px] text-stone-500">Vista previa segura: no altera las reservas reales de recepción.</p>
     `);
     setWaButtons([
-      { label: '✅ Simular confirmación', action: 'confirm', primary: true },
-      { label: '🔄 Nueva simulación', action: 'reset', primary: false }
+      { label: 'Simular confirmación', action: 'confirm', primary: true },
+      { label: 'Nueva simulación', action: 'reset', primary: false }
     ]);
   }, 150);
 }
@@ -214,19 +214,19 @@ function waFinishSimulation() {
   const { name, time, zone, status } = waDraft;
   resetWaDraft();
   addWaBubble('bot', status === 'Confirmada'
-    ? `✅ <strong>[SIMULACIÓN] Reserva de ${escapeHTML(name)} confirmada</strong> para las <strong>${escapeHTML(time)}</strong> en <strong>${escapeHTML(zone)}</strong>.`
-    : `⏳ <strong>[SIMULACIÓN] Solicitud de ${escapeHTML(name)} marcada como Pendiente de Grupo.</strong>`);
-  setWaButtons([{ label: '🔄 Probar otro flujo', action: 'reset', primary: true }]);
+    ? `<strong>[SIMULACIÓN] Reserva de ${escapeHTML(name)} confirmada</strong> para las <strong>${escapeHTML(time)}</strong> en <strong>${escapeHTML(zone)}</strong>.`
+    : `<strong>[SIMULACIÓN] Solicitud de ${escapeHTML(name)} marcada como Pendiente de Grupo.</strong>`);
+  setWaButtons([{ label: 'Probar otro flujo', action: 'reset', primary: true }]);
   showToast('Simulación completada (sin modificar reservas reales)');
 }
 
 function waSimulateAntiNoShow(confirmed) {
   if (confirmed) {
-    addWaBubble('user', '✅ Sí, asistimos');
+    addWaBubble('user', 'Sí, asistimos');
     addWaBubble('bot', '¡Estupendo! Confirmación registrada en la simulación.');
   } else {
-    addWaBubble('user', '❌ Cancelar mesa');
+    addWaBubble('user', 'Cancelar mesa');
     addWaBubble('bot', 'Cancelación simulada (no se ha tocado ninguna reserva real).');
   }
-  setWaButtons([{ label: '🔄 Probar otro mensaje', action: 'reset', primary: false }]);
+  setWaButtons([{ label: 'Probar otro mensaje', action: 'reset', primary: false }]);
 }

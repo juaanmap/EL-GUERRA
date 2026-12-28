@@ -166,13 +166,13 @@ function renderWaitlist() {
       <div>
         <span class="font-mono font-semibold text-xs text-[var(--eg-ink-soft)] tabular-nums">${escapeHTML(w.time)}</span> ·
         <strong class="text-[var(--eg-ink)]">${escapeHTML(w.name)}</strong>
-        <span class="text-xs font-bold bg-[var(--eg-ochre-soft)] text-[var(--eg-ochre)] px-1.5 py-0.5 rounded ml-1 tabular-nums">${w.pax} pax</span>
+        <span class="text-xs font-bold bg-[var(--eg-ochre-soft)] text-[var(--eg-ochre)] px-1.5 py-0.5 rounded ml-1 tabular-nums">${Number(w.pax)} pax</span>
         <span class="text-xs text-[var(--eg-ink-soft)] ml-1">(${escapeHTML(w.zone)})</span>
         <div class="text-[11px] text-[var(--eg-ink-muted)] font-mono mt-0.5">${escapeHTML(w.phone)}${w.notes ? ` · <span class="font-sans text-[var(--eg-ink-soft)]">${escapeHTML(w.notes)}</span>` : ''}</div>
       </div>
       <div class="flex items-center gap-1.5">
-        <button type="button" data-action="promote" data-id="${w.id}" class="eg-btn-primary text-xs px-3 py-1.5">Pasar a reservas</button>
-        <button type="button" data-action="remove" data-id="${w.id}" title="Quitar de espera" class="text-[var(--eg-ink-muted)] hover:text-rose-700 text-sm font-bold px-2 py-1">&times;</button>
+        <button type="button" data-action="promote" data-id="${Number(w.id)}" class="eg-btn-primary text-xs px-3 py-1.5">Pasar a reservas</button>
+        <button type="button" data-action="remove" data-id="${Number(w.id)}" title="Quitar de espera" class="text-[var(--eg-ink-muted)] hover:text-rose-700 text-sm font-bold px-2 py-1">&times;</button>
       </div>
     </div>
   `).join('');
