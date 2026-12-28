@@ -6,7 +6,7 @@ import { zoneStore } from '../stores/ZoneStore.js';
 import { getDB, reloadBookingsAndCustomers } from './auth.js';
 import { clearBookingForm } from './bookings.js';
 import { showToast, showError, escapeHTML } from '../utils/dom.js';
-import { emptyStateHTML, focusBookingForm } from '../utils/emptyState.js';
+import { emptyStateHTML, focusBookingForm, toggleBookingForm } from '../utils/emptyState.js';
 import { normalizeTime } from '../utils/date.js';
 import { cleanPhone, validateBookingForm } from '../utils/validation.js';
 import { TENANT_ID } from '../config.js';
@@ -91,6 +91,7 @@ async function addFormToWaitlist() {
 
     waitlistStore.updateItem(tempId, { id: data.id });
     clearBookingForm();
+    toggleBookingForm(false);
     showToast(`${name} añadido a lista de espera (${currentTurno})`);
   } finally {
     if (btn) btn.disabled = false;

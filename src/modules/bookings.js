@@ -12,7 +12,7 @@ import { fillTimeSelect, getScheduleError, getSlots, isOpen, openingLabel, TURNO
 import { getPreparation, preparationTagsHTML, prepToRow, rowToPrep } from '../utils/preparation.js';
 import { clearPrepFields, initPrepFields, openPrepField, preparationReady, readPrepFields, writePrepFields } from './preparar.js';
 import { matchesSearch, debounce } from '../utils/text.js';
-import { emptyStateHTML, focusBookingForm } from '../utils/emptyState.js';
+import { emptyStateHTML, focusBookingForm, toggleBookingForm } from '../utils/emptyState.js';
 import { icon } from '../utils/icons.js';
 import { TENANT_ID } from '../config.js';
 import { askWhatsApp } from './wa.js';
@@ -284,6 +284,7 @@ async function addManualBooking(e) {
 
     await reloadBookingsAndCustomers();
     clearBookingForm();
+    toggleBookingForm(false); // guardada: a la vista queda la lista
     if (prepError) showError(`Reserva de ${name} añadida, pero sin el menú ni las alergias: ponlos en Editar`, prepError, 'bookings');
     else showToast(`Reserva de ${name} añadida`);
   } finally {
@@ -417,7 +418,7 @@ function renderZones() {
     const pct = Math.min(100, Math.round((pax / Math.max(1, z.capacity)) * 100));
 
     return `
-      <div class="eg-card p-4 transition ${!z.active ? 'opacity-60' : over ? 'border-[var(--eg-ochre)]' : ''}">
+      <div class="eg-card p-3 sm:p-4 transition ${!z.active ? 'opacity-60' : over ? 'border-[var(--eg-ochre)]' : ''}">
         <div class="flex items-start justify-between gap-2">
           <div>
             <span class="eg-label inline-block px-1.5 py-0.5 rounded bg-[var(--eg-surface-muted)]">${escapeHTML(z.env)}</span>
@@ -485,7 +486,7 @@ function renderTimeline() {
     return { time: s.label, pax };
   });
 
-  badge.textContent = maxPax > 0 ? `Hora punta: ${peakSlot} (${maxPax} pax)` : 'Sin picos registrados';
+  badge.textContent = maxPax > 0 ? `Hora punta: ${peakSlot}, ${maxPax} ${maxPax === 1 ? 'persona' : 'personas'}` : 'Sin reservas en este turno';
 
   container.innerHTML = slotData.map(item => {
     const isPeak = item.pax === maxPax && maxPax > 0;

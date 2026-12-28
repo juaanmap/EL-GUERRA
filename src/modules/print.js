@@ -143,6 +143,15 @@ function renderPanel() {
     badge.classList.toggle('hidden', listRows.length === 0 || stale === 0);
   }
 
+  const summary = byId('print-note');
+  if (summary) {
+    summary.textContent = [
+      ready && paper.fresh.length ? plural(paper.fresh.length, 'reserva nueva', 'reservas nuevas') : '',
+      ready && changes ? plural(changes, 'cancelada o cambiada', 'canceladas o cambiadas') : '',
+      listRows.length > 0 && stale > 0 ? 'listado antiguo' : '',
+    ].filter(Boolean).join(' · ') || (ready ? 'Nada pendiente' : 'Listado del turno');
+  }
+
   const note = byId('print-status-banner');
   if (!note) return;
   const lines = [];

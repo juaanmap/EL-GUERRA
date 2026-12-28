@@ -3,7 +3,7 @@ import { customerStore } from '../stores/CustomerStore.js';
 import { showToast, escapeHTML } from '../utils/dom.js';
 import { switchTab } from './ui.js';
 import { lookupCustomer } from './bookings.js';
-import { emptyStateHTML, focusBookingForm } from '../utils/emptyState.js';
+import { emptyStateHTML, focusBookingForm, toggleBookingForm } from '../utils/emptyState.js';
 import { icon } from '../utils/icons.js';
 import { debounce } from '../utils/text.js';
 
@@ -122,6 +122,7 @@ function renderCrmTable() {
 
 function quickBookFromCrm(phone) {
   switchTab('servicio');
+  toggleBookingForm(true);
   const input = document.getElementById('f-phone');
   if (input) {
     input.value = phone;

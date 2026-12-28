@@ -86,7 +86,9 @@ function render() {
     .sort((a, b) => a.booking.time.localeCompare(b.booking.time));
 
   card.classList.toggle('hidden', items.length === 0);
-  document.getElementById('prep-totals').textContent = summarizePreparation(items);
+  // Las alergias se ven aunque esté plegado
+  document.getElementById('prep-totals').innerHTML = escapeHTML(summarizePreparation(items))
+    .replace(/\d+ con alergias/, '<strong class="text-[var(--eg-accent)]">$&</strong>');
   document.getElementById('prep-list').innerHTML = items.map(({ booking: b, customerNotes, prep }) => `
     <li class="px-4 py-3">
       <p class="text-sm text-[var(--eg-ink)] break-words"><strong class="tabular-nums">${escapeHTML(b.time)}</strong> · <strong>${escapeHTML(b.name)}</strong> · ${Number(b.pax)} pax · ${escapeHTML(b.zone)}</p>

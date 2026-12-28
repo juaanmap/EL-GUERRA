@@ -451,3 +451,37 @@ html.dark-mode body {
     font-size: 11px;
   }
 }
+/* Apartados que se despliegan en Servicio */
+.eg-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 68px;
+  padding: 0.625rem 1rem;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.eg-fold > summary::-webkit-details-marker,
+.eg-fold-button > summary::-webkit-details-marker { display: none; }
+.eg-fold > summary::after {
+  content: 'Ver ↓';
+  flex-shrink: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--eg-ink-soft);
+}
+.eg-fold[open] > summary::after { content: 'Ver menos ↑'; }
+.eg-fold > summary:hover { background: var(--eg-surface-hover); }
+.eg-fold-button > summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 56px;
+  font-size: 1.125rem;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.eg-fold-button[open] > summary { font-size: 0; }
+.eg-fold-button[open] > summary::after { content: 'Cerrar'; font-size: 1.125rem; }

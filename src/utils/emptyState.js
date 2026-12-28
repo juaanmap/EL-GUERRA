@@ -13,8 +13,14 @@ export function emptyStateHTML({ text, action = '', label = '', iconName = 'sear
   `;
 }
 
-/** Lleva al formulario de reserva y deja el cursor en el teléfono. */
+export function toggleBookingForm(open) {
+  const box = document.getElementById('new-booking');
+  if (box) box.open = open;
+}
+
+/** Abre el formulario de reserva y deja el cursor en el teléfono. */
 export function focusBookingForm() {
+  toggleBookingForm(true);
   const input = document.getElementById('f-phone');
   document.getElementById('booking-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   input?.focus({ preventScroll: true });

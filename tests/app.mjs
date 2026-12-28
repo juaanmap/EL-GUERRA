@@ -113,6 +113,8 @@ async function boss(browser, width) {
 
   // Imprimir: cada papel sale una vez, y el listado va aparte
   await page.evaluate(() => { window.__prints = 0; window.print = () => { window.__prints++; window.dispatchEvent(new Event('afterprint')); }; });
+  await page.locator('#print-note').getByText('2 reservas nuevas · 1 cancelada o cambiada').waitFor(); // se ve sin abrirlo
+  await page.click('#print-card summary');
   await page.locator('#print-count-changes').getByText('1', { exact: true }).waitFor();
   assert.equal(await page.locator('#print-count-new').textContent(), '2');
   await page.click('#btn-print-changes');
@@ -127,6 +129,10 @@ async function boss(browser, width) {
   await page.waitForFunction(() => window.__prints === 3);
   await call('reservas_impresas', (b) => b.length === 2 && b[0].tipo === 'lista');
 
+  // El formulario está plegado hasta que hace falta
+  assert.equal(await page.locator('#f-phone').isVisible(), false);
+  await page.click('#new-booking > summary');
+  await checkFits(page, `nueva reserva, ${width}px`);
   await page.fill('#f-phone', '622 333 444');
   await page.fill('#f-name', 'Eva');
   await page.selectOption('#f-time', '15:30');
@@ -141,6 +147,9 @@ async function boss(browser, width) {
   const prep = await call('reservas');
   assert.deepEqual([prep.alergias, prep.menu, prep.num_menus], ['1 celíaco', 'Navidad', 3]);
   // La alergia de la ficha del cliente avisa aunque nadie la haya escrito en la reserva
+  await page.locator('#f-phone').waitFor({ state: 'hidden' }); // guardada, se cierra solo
+  await page.locator('#prep-totals strong').getByText('con alergias').waitFor(); // se ve sin abrirlo
+  await page.click('#prep-card summary');
   await page.locator('#prep-card').getByText('Ficha del cliente: Celíaco').first().waitFor();
 
   // Día especial: sin comidas y con cenas a otras horas
@@ -180,8 +189,11 @@ async function boss(browser, width) {
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('#relevo-modal').isVisible(), false);
 
+  await page.click('#waitlist-card summary');
+  await page.locator('#waitlist-container').getByText('Lola').waitFor();
+  await page.click('#timeline-card summary');
   for (const mode of ['día', 'noche']) {
-    for (const [name, text] of [['servicio', 'Lola'], ['stock', 'Cervezas'], ['crm', 'Ángel'], ['admin', 'Horario de reservas']]) {
+    for (const [name, text] of [['servicio', 'Lista de espera'], ['stock', 'Cervezas'], ['crm', 'Ángel'], ['admin', 'Horario de reservas']]) {
       await tab(name);
       await page.locator(`#view-${name}`).getByText(text).filter({ visible: true }).first().waitFor();
       await checkFits(page, `${name}, ${mode}, ${width}px`);
@@ -267,6 +279,12 @@ async function boss(browser, width) {
   await page.fill('#stock-catalog-search', 'alhambra especial');
   await page.click('[data-stock-action="catalog-toggle"][aria-pressed="true"]');
   assert.deepEqual(await call('bebidas_productos', (b) => b.activo === false), { activo: false });
+
+  // Desde la ficha del cliente se abre el formulario con su teléfono
+  await tab('crm');
+  await page.locator('[data-quick-book]').filter({ visible: true }).first().click();
+  await page.locator('#f-phone').waitFor();
+  assert.notEqual(await page.inputValue('#f-phone'), '');
 
   assert.equal(await page.evaluate(() => window.__xss), undefined, 'se ha ejecutado código escrito en un nombre');
   assert.deepEqual(errors, []);
