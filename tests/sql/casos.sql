@@ -1,7 +1,7 @@
 -- Comprueba horario, permisos y stock en la base de datos. Si algo no cuadra, se para con error.
 \set ON_ERROR_STOP 1
 create schema prueba;
-grant usage on schema prueba to anon, authenticated;
+grant usage on schema prueba to anon, authenticated, service_role;
 
 -- Entrar como el usuario u (1 sala, 2 dirección, 3 dirección de otro restaurante)
 create function prueba.entrar(u int) returns void language sql as $$
@@ -114,6 +114,47 @@ select prueba.falla('un horario del revés', $$insert into temporadas (tenant_id
 select prueba.falla('un día para otro restaurante', $$insert into dias_especiales (tenant_id, fecha) values ('otro', current_date)$$);
 select prueba.igual('dirección ve precios', (select count(*)::int from bebidas_costes), 1);
 select prueba.igual('dirección ve solo las copias', (select string_agg(name, ',') from storage.objects), 'copia');
+
+-- ========== ASISTENTE DE WHATSAPP ==========
+select prueba.falla('el equipo no llama a las funciones del asistente', $$select bot_mis_reservas('el-guerra-granada', '34655000111')$$);
+reset role;
+select set_config('request.jwt.claims', '', false);
+set role service_role;
+create temp table bot (que text, r jsonb);
+create function pg_temp.reserva(personas int, tel text, ambiente text default '', dia int default 3) returns jsonb language sql as
+  $$ select bot_crear_reserva('el-guerra-granada', 'WhatsApp', current_date + dia, 'Mediodía', '14:30', 'Bot', tel, personas, ambiente, '', 'gluten', '') $$;
+insert into cierres_zona (tenant_id, fecha, zona_nombre, cerrada) values ('el-guerra-granada', current_date + 3, 'La Casona', true);
+insert into bot select 'uno', pg_temp.reserva(4, '34655000111');
+select prueba.igual('salta el salón cerrado', (select r ->> 'zona' from bot where que = 'uno'), 'Salón Andalucía');
+select prueba.igual('teléfono como lo apunta el equipo', (select telefono || '/' || origen || '/' || alergias from reservas where id = (select (r ->> 'id')::bigint from bot where que = 'uno')), '655000111/WhatsApp/gluten');
+select prueba.igual('un grupo queda pendiente', pg_temp.reserva(12, '34655000222') ->> 'estado', 'Pendiente grupo');
+select prueba.igual('fuera, en Terraza', pg_temp.reserva(50, '34655000333', 'Exterior') ->> 'zona', 'Terraza');
+select prueba.igual('si no cabe, el siguiente salón de fuera', pg_temp.reserva(30, '34655000444', 'Exterior') ->> 'zona', 'Los Toneles');
+select prueba.igual('fuera ya no cabe nadie más', pg_temp.reserva(30, '34655000555', 'Exterior') ->> 'motivo', 'completo');
+select prueba.igual('ni con fecha pasada', pg_temp.reserva(2, '34655000555', '', -1) ->> 'motivo', 'fecha');
+select prueba.igual('ni para dentro de un año', pg_temp.reserva(2, '34655000555', '', 365) ->> 'motivo', 'fecha');
+select pg_temp.reserva(2, '34655000111', '', 6), pg_temp.reserva(2, '34655000111', '', 7);
+select prueba.igual('máximo 3 reservas por teléfono', pg_temp.reserva(2, '+34 655 000 111', '', 10) ->> 'motivo', 'demasiadas');
+select prueba.falla('el horario también vale para el bot', $$select bot_crear_reserva('el-guerra-granada', 'WhatsApp', current_date + 6, 'Mediodía', '18:00', 'Bot', '34655000666', 2, '', '', '', '')$$);
+select prueba.igual('ve las suyas', jsonb_array_length(bot_mis_reservas('el-guerra-granada', '34655000111')), 3);
+select prueba.igual('no cancela la de otro', bot_cancelar('el-guerra-granada', '34655000222', (select (r ->> 'id')::bigint from bot where que = 'uno')), false);
+select prueba.igual('sí la suya', bot_cancelar('el-guerra-granada', '34655000111', (select (r ->> 'id')::bigint from bot where que = 'uno')), true);
+select prueba.igual('mensaje nuevo', bot_recibir('el-guerra-granada', '34655000111', 'm1', 'hola', 100), 'nuevo');
+select prueba.igual('Meta lo repite', bot_recibir('el-guerra-granada', '34655000111', 'm1', 'hola', 100), 'repetido');
+select prueba.igual('otro seguido', bot_recibir('el-guerra-granada', '34655000111', 'm2', 'para 4', 100), 'nuevo');
+select prueba.igual('el primero no contesta', bot_tomar('el-guerra-granada', '34655000111', 'm1'), null::jsonb);
+select prueba.igual('el último los lleva todos', bot_tomar('el-guerra-granada', '34655000111', 'm2') -> 'textos', '["hola", "para 4"]'::jsonb);
+select prueba.igual('y solo una vez', bot_tomar('el-guerra-granada', '34655000111', 'm2'), null::jsonb);
+select bot_guardar('el-guerra-granada', '34655000111', 'CONFIRMAR', '{"personas": 4}');
+select bot_recibir('el-guerra-granada', '34655000111', 'm3', 'sí', 100);
+select prueba.igual('se acuerda', bot_tomar('el-guerra-granada', '34655000111', 'm3') -> 'memoria', '{"personas": 4}'::jsonb);
+select prueba.igual('tope del mes', bot_recibir('el-guerra-granada', '34655000111', 'm4', 'x', 3), 'tope');
+select prueba.igual('freno por teléfono', (select max(bot_recibir('el-guerra-granada', '34655000999', 'f' || n, 'x', 1000)) from generate_series(1, 41) n), 'nuevo');
+select prueba.igual('freno: el siguiente no pasa', bot_recibir('el-guerra-granada', '34655000999', 'f42', 'x', 1000), 'freno');
+select bot_avisar('el-guerra-granada', 'WhatsApp', 'Llamar a Bot');
+select prueba.igual('el aviso llega al equipo', (select autor from notas_relevo where texto = 'Llamar a Bot'), 'WhatsApp');
+reset role;
+set role authenticated;
 
 -- ========== OTRO RESTAURANTE Y SIN SESIÓN ==========
 select prueba.entrar(3);

@@ -4,7 +4,7 @@ Tareas sacadas de la revisión del código. Se hacen en orden, salvo que Direcci
 
 - `[ ]` pendiente · `[x]` terminada · **[SQL]** hay que pegar un bloque en Supabase.
 - Una tarea está terminada con el build y las pruebas en verde, revisada a 390px y en modo día y noche, y publicada en `main`.
-- **SQL al día:** `sql/PONER_AL_DIA.sql` ejecutado el 28/12/2026 (incluía del 02c al 06; falta el 07). Las notas de "hay que ejecutar" hasta la tarea 27 ya están cumplidas.
+- **SQL al día:** `sql/PONER_AL_DIA.sql` ejecutado el 28/12/2026 (incluía del 02c al 06; después, el 07 y el 08). Las notas de "hay que ejecutar" hasta la tarea 27 ya están cumplidas.
 
 ## Bloque A · Blindaje y Quick Wins
 
@@ -70,7 +70,7 @@ El 28/12/2026 hay 1 cuenta, 20 reservas, 14 clientes y ningún frigo contado: la
 
 ## Bloque I · WhatsApp y llamadas
 
-- [ ] **36. WhatsApp que toma reservas.** Conectado a la app: mira horario, festivos y salones cerrados, apunta la reserva y pasa a una persona lo que no entienda. Antes: saber qué hay ya montado en Supabase y con qué número. El código, en este repositorio.
+- [ ] **36. WhatsApp que toma reservas. [SQL] [función]** Programado y probado con Meta y la IA de mentira; falta conectarlo y probarlo con el número de pruebas. La IA solo entiende el mensaje: horario, sitio libre y reserva los decide la base de datos. Pide confirmar siempre, cancela solo reservas de ese teléfono, y lo que no sabe lo deja en "Notas para el siguiente turno". Tope de mensajes al mes. **`sql/08_asistente_reservas.sql` y función `whatsapp`.** Antes de pasar al número real: token permanente, y retirar `hyper-action`, la versión anterior. *(`supabase/functions/whatsapp`)*
 - [ ] **36b. Teléfono con voz que toma reservas.** Las mismas reglas y la misma función de reservas que WhatsApp. Empezar solo por las llamadas que nadie coge, con un número de pruebas.
 - [ ] **37. Recordatorio automático el día antes.** "¿Seguís viniendo?", y la reserva se reconfirma o se cancela sola. Cálculo de diciembre de 2026 con 400 reservas al mes: 7-11 € de recordatorios. Las respuestas del WhatsApp son gratis hasta 1.000 al mes. Voz: unos 0,08-0,15 $ por minuto más 5,50 $ al mes del número; 200 llamadas de 2,5 minutos, 45-80 $. Poner tope de gasto y comprobar las tarifas oficiales antes de contratar.
 

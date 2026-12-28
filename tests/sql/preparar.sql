@@ -4,6 +4,7 @@ do $$ declare r text; begin
     if not exists (select 1 from pg_roles where rolname = r) then execute format('create role %I', r); end if;
   end loop;
 end $$;
+alter role service_role bypassrls; -- como en Supabase
 create schema auth;
 create table auth.users (id uuid primary key);
 create function auth.jwt() returns jsonb language sql stable as
