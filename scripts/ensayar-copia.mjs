@@ -63,7 +63,8 @@ async function rehearse() {
   if (make.status !== 0) throw new Error('No se ha podido generar el SQL de restauración');
   psql(DB, ['-f', output], 'Restaurar');
 
-  // Fila a fila: todo lo que hay en la copia tiene que estar igual en la base restaurada
+  // Fila a fila: todo lo que hay en la copia tiene que estar igual en la base restaurada.
+  // Las columnas creadas después de la copia no se miran: ahí no podían estar.
   let bad = 0;
   for (const table of BACKUP_TABLES) {
     const rows = copy.tables[table] || [];
@@ -73,8 +74,10 @@ async function rehearse() {
       const file = join(dir, 'comparar.sql');
       const tag = '$ensayo_7f3a$';
       writeFileSync(file, `with c as (select r.v from jsonb_array_elements(${tag}${JSON.stringify(rows)}${tag}::jsonb) r(v)),
-        n as (select to_jsonb(x) v from c, jsonb_populate_record(null::public.${table}, c.v) x)
-        select count(*) from (select v from n intersect all select to_jsonb(t) from public.${table} t) i;`, { mode: 0o600 });
+        sobran as (select coalesce(array_agg(attname::text), '{}') ks from pg_attribute
+          where attrelid = 'public.${table}'::regclass and attnum > 0 and not (select v ? attname::text from c limit 1)),
+        n as (select to_jsonb(x) - (select ks from sobran) v from c, jsonb_populate_record(null::public.${table}, c.v) x)
+        select count(*) from (select v from n intersect all select to_jsonb(t) - (select ks from sobran) from public.${table} t) i;`, { mode: 0o600 });
       same = Number(psql(DB, ['-f', file], `Comparar ${table}`));
     }
     const ok = same === rows.length;
