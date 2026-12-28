@@ -1,6 +1,7 @@
 // src/modules/wa.js — Simulador de WhatsApp: habla con el asistente de verdad (función "whatsapp") sin guardar reservas
 import { getDB } from './auth.js';
 import { showToast, escapeHTML } from '../utils/dom.js';
+import { icon } from '../utils/icons.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 
 const EXAMPLES = ['mesa pa 4 el savado a las 2 y media', 'semos 6 y uno es celiaco', 'kiero anular la reserva'];
@@ -26,6 +27,7 @@ export function initWA() {
     render();
   });
   document.getElementById('wa-copy')?.addEventListener('click', copyChat);
+  document.getElementById('wa-connect-form')?.addEventListener('submit', connect);
   document.getElementById('wa-buttons-area')?.addEventListener('click', (e) => {
     const btn = e.target.closest('button[data-wa-index]');
     const choice = btn && chat.buttons[Number(btn.dataset.waIndex)];
@@ -39,6 +41,30 @@ export function initWA() {
     input.value = '';
     say(text);
   });
+}
+
+/** Comprueba las claves y enlaza el número con el asistente. Las claves no salen de Supabase. */
+async function connect(e) {
+  e.preventDefault();
+  const button = document.getElementById('wa-connect');
+  const result = document.getElementById('wa-connect-result');
+  button.disabled = true;
+  button.textContent = 'Comprobando...';
+  let steps;
+  try {
+    const data = await askWhatsApp({ accion: 'conectar', cuenta: document.getElementById('wa-account').value.trim() });
+    steps = data.pasos || [{ ok: false, texto: 'Falta actualizar la función "whatsapp" en Supabase' }];
+  } catch (err) {
+    // La función antigua no conoce esta orden y la toma por un mensaje vacío
+    steps = [{ ok: false, texto: err.message === 'Falta el mensaje' ? 'Falta actualizar la función "whatsapp" en Supabase' : err.message }];
+  }
+  result.innerHTML = steps.map(s => `
+    <li class="flex gap-2 text-sm ${s.ok ? 'text-[var(--eg-ink)]' : 'font-semibold text-[var(--eg-accent)]'}">
+      <span class="shrink-0 mt-0.5">${icon(s.ok ? 'check' : 'alert', 'w-4 h-4')}</span><span class="min-w-0 break-words">${escapeHTML(s.texto)}</span>
+    </li>`).join('');
+  result.classList.remove('hidden');
+  button.disabled = false;
+  button.textContent = 'Comprobar y conectar';
 }
 
 async function say(text, button = '') {

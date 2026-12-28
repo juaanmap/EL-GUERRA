@@ -23,6 +23,8 @@ let group;
 let chatRow;
 let sendSubcode;
 let unseen;
+let graphCalls;
+let graphFails;
 
 const EMPTY = { intencion: 'reservar', fecha: '', turno: '', hora: '', personas: 0, nombre: '', ambiente: '', alergias: '', celebracion: '', notas: '', respuesta: '' };
 const inDays = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
@@ -60,6 +62,12 @@ beforeAll(async () => {
     if (url.pathname.endsWith('/reservas')) { calls.push({ name: 'leer', args: url.search }); return json(group); }
     if (url.pathname.endsWith('/notas_relevo')) return json(unseen);
     if (url.pathname.endsWith('/whatsapp_sesiones')) return json(chatRow);
+    if (url.hostname === 'graph.facebook.com' && !url.pathname.endsWith('/messages')) {
+      const what = `${init.method} ${url.pathname.replace('/v25.0/', '')}${url.searchParams.has('appsecret_proof') ? ' clave' : ''}${init.body ? ' dirección' : ''}`;
+      graphCalls.push({ what, body: init.body && JSON.parse(init.body) });
+      if (what === graphFails) return json({ error: { message: 'No', code: 100 } }, 400);
+      return json({ id: '1', name: 'ElGuerra', data: [{ display_phone_number: '+1 555' }], success: true });
+    }
     const body = JSON.parse(init.body);
     if (url.hostname === 'graph.facebook.com') {
       if (sendStatus !== 200) return json({ error: { code: sendCode, error_subcode: sendSubcode } }, sendStatus);
@@ -84,7 +92,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  work = null; sent = []; calls = []; mine = []; sendStatus = 200; sendCode = 190; busyTurns = 0; asksAI = 0; role = 'superadmin'; inbox = 'nuevo'; sendSubcode = undefined; unseen = [];
+  work = null; sent = []; calls = []; mine = []; sendStatus = 200; sendCode = 190; busyTurns = 0; asksAI = 0; role = 'superadmin'; inbox = 'nuevo'; sendSubcode = undefined; unseen = []; graphCalls = []; graphFails = '';
   group = [{ fecha: inDays(5), hora: '14:30:00', personas: 16, zona: 'La Casona', telefono: '655000111' }];
   chatRow = [{ telefono: '34655000111', updated_at: new Date().toISOString(), datos: { memoria: { linea: '99' } } }];
   session = { paso: 'INICIO', memoria: {}, textos: [] };
@@ -373,5 +381,37 @@ describe('avisar al aprobar un grupo', () => {
   it('la conversación recuerda por qué número escribió', async () => {
     await says('mesa', FULL);
     expect(session.memoria.linea).toBe('99');
+  });
+});
+
+describe('conectar el número desde la app', () => {
+  const connect = async (cuenta = '12345678901') => {
+    const res = await handler(new Request('https://x/whatsapp', { method: 'POST', headers: { authorization: 'Bearer x' }, body: JSON.stringify({ accion: 'conectar', cuenta }) }));
+    return { status: res.status, ...(await res.json()) };
+  };
+
+  it('enlaza la cuenta y manda los mensajes a esta función', async () => {
+    const { pasos } = await connect();
+    expect(pasos.every((p) => p.ok)).toBe(true);
+    expect(graphCalls.map((c) => c.what)).toEqual([
+      'GET app', 'GET app clave', 'GET 12345678901/phone_numbers', 'POST 12345678901/subscribed_apps', 'POST 12345678901/subscribed_apps dirección']);
+    expect(graphCalls.at(-1).body).toEqual({ override_callback_uri: 'https://db/functions/v1/whatsapp', verify_token: 'palabra' });
+    expect(JSON.stringify(pasos)).not.toMatch(/palabra|secreto-de-meta/);
+  });
+
+  it('dice qué clave está mal y no toca nada más', async () => {
+    graphFails = 'GET app clave';
+    const { pasos } = await connect();
+    expect(pasos.at(-1)).toMatchObject({ ok: false, texto: expect.stringMatching(/WHATSAPP_APP_SECRET no es/) });
+    graphFails = 'GET app';
+    expect((await connect()).pasos).toEqual([{ ok: false, texto: expect.stringMatching(/caducado/) }]);
+    expect(graphCalls.some((c) => c.what.startsWith('POST'))).toBe(false);
+  });
+
+  it('solo Dirección, y solo con números', async () => {
+    expect((await connect('1/../me')).status).toBe(400);
+    role = 'sala';
+    expect((await connect()).status).toBe(403);
+    expect(graphCalls).toEqual([]);
   });
 });

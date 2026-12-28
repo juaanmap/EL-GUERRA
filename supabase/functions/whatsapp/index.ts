@@ -77,6 +77,7 @@ async function send(to: string, phoneId: string, { text, buttons }: Reply, retry
   }
   throw new SendError(
     res.status === 401 || code === 190 ? 'WhatsApp: el token ha caducado o no vale. Hay que poner uno nuevo en WHATSAPP_TOKEN'
+    : code === 131037 ? `WhatsApp: Meta no deja enviar desde ese número hasta que apruebe su nombre visible (identificador ${phoneId})`
     : code === 131030 ? 'WhatsApp: ese móvil no está en la lista de destinatarios del número de pruebas. Se añade en Meta, en "Pruébalo"'
     : code === 100 && error.error_subcode === 33 || code === 10 || (code >= 200 && code < 300)
       ? `WhatsApp: WHATSAPP_TOKEN no tiene permiso para el número al que escribe el cliente (identificador ${phoneId}). Suele ser un token de otro número u otra app. Código ${code}`
@@ -644,12 +645,66 @@ async function tellGroup(id: number): Promise<Response> {
   }
 }
 
+type Step = { ok: boolean; texto: string };
+
+/** Enlaza la cuenta de WhatsApp con esta función y dice en claro qué falla. */
+async function connect(account: string): Promise<Response> {
+  if (!/^\d{8,20}$/.test(account)) return json({ ok: false, error: 'El identificador de la cuenta son solo números' }, 400);
+  const steps: Step[] = [];
+  const done = (texto: string) => { steps.push({ ok: true, texto }); };
+  const stop = (texto: string) => { steps.push({ ok: false, texto }); return json({ ok: true, pasos: steps }); };
+  const graph = async (path: string, method = 'GET', body?: unknown) => {
+    const res = await fetch(`${GRAPH}/${path}`, {
+      method,
+      signal: AbortSignal.timeout(15_000),
+      headers: { Authorization: `Bearer ${env('WHATSAPP_TOKEN')}`, 'Content-Type': 'application/json' },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    const data = await res.json().catch(() => ({}));
+    const e = data.error;
+    return { ok: res.ok && !e, data, why: e ? `${String(e.message ?? '').slice(0, 160)} (código ${e.code ?? res.status})` : `error ${res.status}` };
+  };
+
+  try {
+    const missing = ['WHATSAPP_TOKEN', 'WHATSAPP_APP_SECRET', 'WHATSAPP_VERIFY_TOKEN'].filter((name) => !env(name));
+    if (missing.length) return stop(`Falta en Supabase: ${missing.join(', ')}`);
+
+    const app = await graph('app?fields=id,name');
+    if (!app.ok) return stop(`WHATSAPP_TOKEN no vale o ha caducado. Genera otro en Meta. ${app.why}`);
+    done(`El token vale. Es de la app "${app.data.name}"`);
+
+    // Meta solo acepta esta prueba si la clave y el token son de la misma app
+    const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(env('WHATSAPP_APP_SECRET')), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+    const proof = [...new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(env('WHATSAPP_TOKEN'))))].map((b) => b.toString(16).padStart(2, '0')).join('');
+    const same = await graph(`app?fields=id&appsecret_proof=${proof}`);
+    if (!same.ok) return stop(`WHATSAPP_APP_SECRET no es la clave secreta de la app "${app.data.name}". ${same.why}`);
+    done('La clave secreta es de esa misma app');
+
+    const phones = await graph(`${account}/phone_numbers?fields=id,display_phone_number`);
+    if (!phones.ok) return stop(`El token no tiene permiso para esa cuenta de WhatsApp. ${phones.why}`);
+    const numbers = (phones.data.data ?? []).map((p: { display_phone_number?: string }) => p.display_phone_number).join(', ');
+    done(`Número de esa cuenta: ${numbers || 'ninguno'}`);
+
+    // Primero la app se suscribe a la cuenta y después se le dice a dónde mandar los mensajes
+    const subscribed = await graph(`${account}/subscribed_apps`, 'POST');
+    if (!subscribed.ok) return stop(`Meta no deja enlazar la cuenta con la app. ${subscribed.why}`);
+    const address = `${env('SUPABASE_URL')}/functions/v1/whatsapp`;
+    const pointed = await graph(`${account}/subscribed_apps`, 'POST', { override_callback_uri: address, verify_token: env('WHATSAPP_VERIFY_TOKEN') });
+    if (!pointed.ok) return stop(`La cuenta está enlazada, pero Meta no acepta la dirección de la función. ${pointed.why}`);
+    done('Los mensajes de ese número vienen a este asistente. Escríbele "hola" desde tu móvil');
+    return json({ ok: true, pasos: steps });
+  } catch {
+    return stop('Meta no responde. Prueba otra vez en un minuto');
+  }
+}
+
 async function fromApp(req: Request): Promise<Response> {
   const role = await getRole(req.headers.get('authorization') ?? '');
   if (!role) return json({ ok: false, error: 'Sesión no válida' }, 403);
   const body = await req.json().catch(() => null);
   if (body?.accion === 'grupo') return await tellGroup(Number(body.id));
-  if (role !== 'superadmin') return json({ ok: false, error: 'Solo Dirección puede usar el simulador' }, 403);
+  if (role !== 'superadmin') return json({ ok: false, error: 'Esto solo lo puede hacer Dirección' }, 403);
+  if (body?.accion === 'conectar') return await connect(String(body.cuenta ?? '').trim());
   return await simulate(body);
 }
 
