@@ -52,6 +52,8 @@ do $$ declare r record; pasa boolean; begin
   end loop;
 end $$;
 delete from reservas;
+delete from dias_especiales;
+delete from temporadas;
 
 -- ========== SALA ==========
 select prueba.entrar(1);
@@ -61,6 +63,9 @@ select prueba.funciona('sala apunta una reserva',
 select prueba.igual('la reserva se guarda', (select count(*)::int from reservas), 1);
 select prueba.igual('y crea la ficha del cliente', (select count(*)::int from clientes), 1);
 select prueba.igual('sala no ve precios', (select count(*)::int from bebidas_costes), 0);
+select prueba.falla('sala no cambia el horario', $$insert into dias_especiales (tenant_id, fecha, noche) values ('el-guerra-granada', current_date, true)$$);
+select prueba.funciona('sala apunta menú y alergias', $$update reservas set menu = 'Navidad', num_menus = 4, senal_eur = 50, alergias = 'marisco'$$);
+select prueba.falla('una señal negativa', $$update reservas set senal_eur = -1$$);
 select prueba.igual('sala no ve los partes', (select count(*)::int from daily_reports), 0);
 select prueba.igual('sala no ve las copias', (select count(*)::int from storage.objects), 0);
 select prueba.falla('cambiar cantidades a mano', 'update bebidas_camara_lotes set cantidad = 99');
@@ -101,6 +106,10 @@ select prueba.entrar(2);
 select prueba.igual('recibo una parte', stock_recibir_pedido(1, 1, jsonb_build_array(jsonb_build_object('producto_id', 1, 'cantidad_recibida', 6, 'caducidad', current_date + 90))) ->> 'estado', 'Parcial');
 select prueba.igual('recibo el resto', stock_recibir_pedido(1, 1, jsonb_build_array(jsonb_build_object('producto_id', 1, 'cantidad_recibida', 4, 'caducidad', current_date + 90))) ->> 'estado', 'Recibido');
 select prueba.igual('las cajas entran en Cámara', pg_temp.lotes(), '1/-1=5 1/90=11 2/60=4');
+select prueba.funciona('dirección abre un día', $$insert into dias_especiales (tenant_id, fecha, nombre, noche) values ('el-guerra-granada', current_date + 9, 'Fiesta', true)$$);
+select prueba.funciona('y crea una temporada', $$insert into temporadas (tenant_id, nombre, desde, hasta) values ('el-guerra-granada', 'Verano', current_date + 90, current_date + 150)$$);
+select prueba.falla('un horario del revés', $$insert into temporadas (tenant_id, nombre, desde, hasta) values ('el-guerra-granada', 'Mal', current_date, current_date - 1)$$);
+select prueba.falla('un día para otro restaurante', $$insert into dias_especiales (tenant_id, fecha) values ('otro', current_date)$$);
 select prueba.igual('dirección ve precios', (select count(*)::int from bebidas_costes), 1);
 select prueba.igual('dirección ve solo las copias', (select string_agg(name, ',') from storage.objects), 'copia');
 
@@ -109,12 +118,13 @@ select prueba.entrar(3);
 select prueba.igual('otro restaurante no ve reservas', (select count(*)::int from reservas), 0);
 select prueba.igual('ni clientes', (select count(*)::int from clientes), 0);
 select prueba.igual('ni stock', (select count(*)::int from bebidas_camara_lotes), 0);
+select prueba.igual('ni horarios', (select count(*)::int from dias_especiales), 0);
 select prueba.igual('ni copias', (select count(*)::int from storage.objects), 0);
 reset role;
 select set_config('request.jwt.claims', '', false);
 set role anon;
 do $$ declare t text; begin
-  foreach t in array array['reservas', 'clientes', 'perfiles', 'bebidas_camara_lotes', 'notas_relevo', 'daily_reports'] loop
+  foreach t in array array['reservas', 'clientes', 'perfiles', 'bebidas_camara_lotes', 'notas_relevo', 'daily_reports', 'dias_especiales', 'temporadas'] loop
     perform prueba.falla('leer ' || t || ' sin sesión', 'select * from ' || t);
   end loop;
 end $$;

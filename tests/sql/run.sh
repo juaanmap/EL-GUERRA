@@ -30,6 +30,8 @@ sql -d eg_restaurada -c "insert into auth.users select ('00000000-0000-0000-0000
 node scripts/restaurar-copia.mjs "$TMP/copia.json" "$TMP/restaurar.sql" > /dev/null
 sql -d eg_restaurada -f "$TMP/restaurar.sql" -f "$TMP/restaurar.sql" > /dev/null
 volcar eg_restaurada > "$TMP/copia2.json"
-cmp "$TMP/copia.json" "$TMP/copia2.json"
+# Se comparan los valores: 50 y 50.00 son el mismo importe
+node -e "const r = (f) => JSON.parse(require('fs').readFileSync(f)); require('assert').deepStrictEqual(r(process.argv[1]), r(process.argv[2]))" "$TMP/copia.json" "$TMP/copia2.json"
+COPIA="$TMP/copia.json" node scripts/ensayar-copia.mjs > "$TMP/ensayo" 2>&1 || { cat "$TMP/ensayo"; exit 1; }
 sql -d postgres -c 'drop database eg_prueba' -c 'drop database eg_restaurada'
 echo 'Base de datos: todo bien'

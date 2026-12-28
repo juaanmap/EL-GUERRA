@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { getCurrentService, getScheduleError, getSlots } from '../src/utils/schedule.js';
+import { afterEach, describe, expect, it } from 'vitest';
+import { getCurrentService, getScheduleError, getSlots, openingLabel, setScheduleConfig } from '../src/utils/schedule.js';
 import { calculateDaysLeft, getLocalDateString } from '../src/utils/date.js';
 import { cleanPhone, validateBookingForm } from '../src/utils/validation.js';
 
@@ -20,7 +20,7 @@ describe('horario de reservas', () => {
   });
 
   it('ofrece horas cada 15 minutos sin pasarse del límite', () => {
-    const slots = getSlots('Noche', 15);
+    const slots = getSlots(VIERNES, 'Noche', 15);
     expect(slots[0]).toBe('20:00');
     expect(slots.at(-1)).toBe('23:00');
     expect(slots).toHaveLength(13);
@@ -37,6 +37,43 @@ describe('jornada y turno que tocan', () => {
     ['2027-01-12T19:00:00', '2027-01-12', 'Mediodía'], // martes: no hay cenas
     ['2027-01-13T00:30:00', '2027-01-13', 'Mediodía'],
   ])('%s', (now, date, turno) => expect(at(now)).toEqual({ date, turno }));
+});
+
+describe('días especiales y temporadas', () => {
+  const horas = { mediodia_desde: '13:30:00', mediodia_hasta: '16:00:00', noche_desde: '20:00:00', noche_hasta: '23:00:00' };
+  const verano = { id: 1, nombre: 'Verano', desde: '2027-06-15', hasta: '2027-09-15', dias_mediodia: [1, 2, 3, 4, 5, 6, 7], dias_noche: [1, 2, 3, 4, 5, 6, 7], ...horas };
+  const dia = (fecha, extra) => ({ id: 1, fecha, nombre: '', mediodia: true, noche: false, ...horas, ...extra });
+  afterEach(() => setScheduleConfig({}));
+
+  it('Nochevieja y víspera de Reyes: cenas aunque no sean viernes ni sábado', () => {
+    for (const fecha of ['2026-12-31', '2027-01-05']) {
+      setScheduleConfig({});
+      expect(getScheduleError(fecha, 'Noche', '21:00')).toMatch(/no hay cenas/);
+      setScheduleConfig({ especiales: [dia(fecha, { nombre: 'Fiesta', noche: true, noche_hasta: '22:00:00' })] });
+      expect(getScheduleError(fecha, 'Noche', '21:00')).toBe('');
+      expect(getScheduleError(fecha, 'Noche', '22:15')).not.toBe('');
+      expect(openingLabel(fecha)).toBe('Fiesta · Comidas de 13:30 a 16:00 · Cenas de 20:00 a 22:00');
+      expect(getCurrentService(new Date(`${fecha}T19:00:00`))).toEqual({ date: fecha, turno: 'Noche' });
+    }
+  });
+
+  it('un día cerrado no admite nada, aunque sea sábado de temporada', () => {
+    setScheduleConfig({ temporadas: [verano], especiales: [dia('2027-07-10', { mediodia: false })] });
+    expect(getScheduleError('2027-07-10', 'Mediodía', '14:30')).toMatch(/no hay comidas/);
+    expect(getScheduleError('2027-07-10', 'Noche', '21:00')).toMatch(/no hay cenas/);
+    expect(openingLabel('2027-07-10')).toBe('Cerrado');
+  });
+
+  it('la temporada vale el primer y el último día, y ni uno más', () => {
+    setScheduleConfig({ temporadas: [verano] });
+    const lunesAJueves = ['2027-06-14', '2027-06-15', '2027-09-15', '2027-09-16'];
+    expect(lunesAJueves.map((f) => getScheduleError(f, 'Noche', '21:00') === '')).toEqual([false, true, true, false]);
+  });
+
+  it('si solo hay cenas, la app abre en Noche desde por la mañana', () => {
+    setScheduleConfig({ especiales: [dia(MARTES, { mediodia: false, noche: true })] });
+    expect(getCurrentService(new Date(`${MARTES}T11:00:00`)).turno).toBe('Noche');
+  });
 });
 
 describe('fechas', () => {

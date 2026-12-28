@@ -47,12 +47,15 @@ Tareas sacadas de la revisión del código. Se hacen en orden, salvo que Direcci
 - [x] **24. Limpieza de código muerto.** Fuera funciones, métodos, iconos, `logo.svg` y 4 dependencias sin uso. Superadmin y voz siguen en el archivo principal a propósito: cargarlos aparte ahorra poco y daría error a quien tenga la app abierta al publicar.
 - [x] **25. La app abre sin cobertura.** `sw.js` guarda los archivos de cada versión publicada y borra los de la anterior; con red siempre se abre la última, y si el servidor tarda más de 3 s, la guardada.
 
-## Más adelante (ideas del dueño, sin empezar)
+## Bloque F · Fiestas, temporadas y grupos
+
+- [x] **26. Días especiales y temporadas. [SQL]** Dirección abre, cierra o cambia las horas de cualquier día (Nochevieja, Reyes) y de una temporada entera (verano). Manda el día especial, luego la temporada y si no, lo de siempre. Lo cumplen también WhatsApp y llamadas. Antes de guardar avisa de las reservas que se quedan fuera. **Hay que ejecutar `sql/PONER_AL_DIA.sql`** (incluye el 06). *(`horarios.js`, `utils/schedule.js`)*
+- [x] **27. Preparar antes del turno. [SQL]** Cada reserva guarda menú cerrado y cuántos, señal, celebración y alergias. Resumen arriba del servicio, avisos en cada mesa y en la hoja impresa; también saca alergias de las notas y de la ficha del cliente. *(`preparar.js`, `utils/preparation.js`)*
+- [x] **28. Ensayo de la copia.** Cada lunes se restaura la última copia real en una base vacía y se compara fila a fila; si no vuelve igual, GitHub avisa por correo. *(`ensayo-copia.yml`, `scripts/ensayar-copia.mjs`)*
+
+## Más adelante (sin empezar)
 
 Prioridad ahora: que la app se use en el día a día. Las mejoras saldrán del uso.
 
-- **Verano.** Abren todos los días. Habrá que cambiar el horario en `src/utils/schedule.js` y en `comprobar_horario_reserva` (SQL 04); si solo se cambia uno, las pruebas fallan.
-- **Días especiales** (Nochevieja y similares): cenas fuera de viernes y sábado.
-- **Grupos con menú.**
-- **Cumpleaños.**
 - **Menú de piscina** en verano.
+- **Apuntar por voz** y **chuleta de una página** para el equipo: solo si se echan en falta.

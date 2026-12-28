@@ -123,6 +123,10 @@ input[type="date"],
   border-radius: 0.75rem;
 }
 
+/* Calendario, reloj y casillas del propio navegador */
+.dark-mode input,
+.dark-mode select { color-scheme: dark; }
+
 .eg-label {
   font-size: 0.6875rem;
   font-weight: 700;

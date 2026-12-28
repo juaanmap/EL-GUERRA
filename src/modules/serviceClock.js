@@ -34,6 +34,7 @@ function syncService() {
 export function initServiceClock() {
   syncService();
   setInterval(syncService, 60_000);
+  document.addEventListener('schedule:changed', syncService);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') syncService();
   });

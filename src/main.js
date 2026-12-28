@@ -17,6 +17,8 @@ import { initWaitlist } from './modules/waitlist.js';
 import { initCRM } from './modules/crm.js';
 import { initAdmin } from './modules/admin.js';
 import { initGaps } from './modules/gaps.js';
+import { initHorarios } from './modules/horarios.js';
+import { initPreparar } from './modules/preparar.js';
 import { initRelevo } from './modules/relevo.js';
 import { initHealth } from './modules/health.js';
 import { initServiceClock } from './modules/serviceClock.js';
@@ -47,6 +49,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   initPrint();
   initVoiceDemo();
   initGaps();
+  initPreparar();
+  initHorarios();
   initRelevo();
   initHealth();
   initShortcuts();

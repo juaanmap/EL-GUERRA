@@ -1,7 +1,9 @@
 // src/modules/print.js — Hoja A4 de servicio y seguimiento de cambios tras imprimir
 import { zoneStore } from '../stores/ZoneStore.js';
 import { bookingStore } from '../stores/BookingStore.js';
+import { customerStore } from '../stores/CustomerStore.js';
 import { escapeHTML } from '../utils/dom.js';
+import { getPreparation } from '../utils/preparation.js';
 
 const CRITICAL_NOTE_REGEX = /(alerg|cel[ií]a|intoleran|sin gluten|lactosa|trona|carrito|cumple|men[uú]|grupo|silla de ruedas|aniversario)/i;
 
@@ -14,7 +16,8 @@ function getSnapshotKey(dateStr, turno) {
 }
 
 function bookingFingerprint(b) {
-  return `${b.time}|${b.name}|${b.pax}|${b.zone}|${b.status}|${b.notes || ''}`;
+  const prep = getPreparation({ ...b, notes: '' }).map(p => p.text).join('|');
+  return `${b.time}|${b.name}|${b.pax}|${b.zone}|${b.status}|${b.notes || ''}${prep && `|${prep}`}`;
 }
 
 function readSnapshot(dateStr, turno) {
@@ -191,6 +194,11 @@ function formatPrintNotes(booking) {
       parts.push(escapeHTML(notes));
     }
   }
+
+  // Lo que ya está escrito en las notas no se repite
+  getPreparation(booking, customerStore.findByPhone(booking.phone)?.notes)
+    .filter(p => !p.fromNotes)
+    .forEach(p => parts.push(`<span class="print-note-alert">${escapeHTML(p.text)}</span>`));
 
   return parts.join(' ');
 }

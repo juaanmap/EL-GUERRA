@@ -1,4 +1,5 @@
 // src/modules/auth.js
+import { rowToPrep } from '../utils/preparation.js';
 import { createClient } from '@supabase/supabase-js';
 import { zoneStore } from '../stores/ZoneStore.js';
 import { bookingStore } from '../stores/BookingStore.js';
@@ -365,7 +366,8 @@ function mapBookings(rows) {
     status: r.estado,
     origin: r.origen,
     waConfirmed: r.confirmada_wa,
-    notes: r.notas || ''
+    notes: r.notas || '',
+    ...rowToPrep(r)
   }));
 }
 

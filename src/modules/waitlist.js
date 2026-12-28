@@ -1,4 +1,6 @@
 // src/modules/waitlist.js
+import { getPreparation } from '../utils/preparation.js';
+import { readPrepFields } from './preparar.js';
 import { waitlistStore } from '../stores/WaitlistStore.js';
 import { zoneStore } from '../stores/ZoneStore.js';
 import { getDB, reloadBookingsAndCustomers } from './auth.js';
@@ -40,13 +42,15 @@ async function addFormToWaitlist() {
   const time = document.getElementById('f-time').value;
   const pax = parseInt(document.getElementById('f-pax').value, 10);
   const zone = document.getElementById('f-zone').value;
-  const notes = document.getElementById('f-notes').value.trim();
+  // En espera solo hay notas: el menú, la señal y las alergias se guardan ahí escritos
+  const prep = readPrepFields('f');
+  const notes = [document.getElementById('f-notes').value.trim(), ...getPreparation(prep).map(p => p.text)].filter(Boolean).join(' · ');
   const fecha = document.getElementById('service-date').value;
   const currentTurno = zoneStore.currentTurno;
 
   const { isValid, errors } = validateBookingForm({ phone, name, time, pax, zone, fecha, turno: currentTurno });
-  if (!isValid) {
-    showToast(Object.values(errors)[0], true);
+  if (!isValid || prep.error) {
+    showToast(Object.values(errors)[0] || prep.error, true);
     return;
   }
 

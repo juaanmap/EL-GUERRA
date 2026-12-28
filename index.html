@@ -222,6 +222,15 @@
           </form>
         </div>
 
+        <!-- Mesas con menú, señal, celebración o alergias -->
+        <details id="prep-card" open class="hidden eg-card overflow-hidden">
+          <summary class="cursor-pointer p-4 min-h-[44px]">
+            <h2 class="inline font-display text-base font-semibold text-[var(--eg-ink)]">Preparar antes del turno</h2>
+            <p id="prep-totals" class="text-sm text-[var(--eg-ink-soft)] mt-0.5"></p>
+          </summary>
+          <ul id="prep-list" class="divide-y divide-[var(--eg-border)] border-t border-[var(--eg-border)]"></ul>
+        </details>
+
         <div id="zone-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
 
         <div class="eg-card p-4">
@@ -290,6 +299,11 @@
                 </div>
                 <input type="text" id="f-notes" maxlength="200" placeholder="Ej: Carrito bebé, mesa tranquila..." class="eg-input w-full px-3 py-2 text-sm" />
               </div>
+
+              <details id="f-prep" data-needs-prep class="hidden rounded-lg border border-[var(--eg-border)]">
+                <summary class="cursor-pointer px-3 py-3 text-sm font-semibold text-[var(--eg-ink-soft)]">Menú, señal, celebración y alergias</summary>
+                <div id="f-prep-fields" class="px-3 pb-3 space-y-3"></div>
+              </details>
 
               <div>
                 <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Notas permanentes CRM / Alergias</label>
@@ -474,6 +488,16 @@
               </button>
             </form>
           </div>
+        </div>
+
+        <!-- HORARIO: DÍAS ESPECIALES Y TEMPORADAS -->
+        <div id="admin-schedule-card" class="scroll-mt-20 eg-card overflow-hidden">
+          <div class="p-4 border-b border-[var(--eg-border)]">
+            <h3 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Horario de reservas</h3>
+            <p id="schedule-today" class="text-sm text-[var(--eg-ink-soft)] mt-0.5"></p>
+          </div>
+          <div id="schedule-list"></div>
+          <form id="schedule-form" class="hidden p-4 border-t border-[var(--eg-border)] space-y-4 bg-[var(--eg-surface-muted)]"></form>
         </div>
 
         <!-- PRUEBAS (en PC están en la cabecera) -->
@@ -687,7 +711,7 @@
         <h3 class="font-display text-lg font-semibold">Editar reserva</h3>
         <button type="button" data-close-modal="edit" class="text-white/80 hover:text-white text-lg font-bold">&times;</button>
       </div>
-      <form id="edit-booking-form" class="p-5 space-y-3 text-sm">
+      <form id="edit-booking-form" class="p-5 space-y-3 text-sm max-h-[78vh] overflow-y-auto">
         <input type="hidden" id="edit-id" />
         <div>
           <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Nombre del cliente</label>
@@ -716,6 +740,7 @@
           <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Notas de sala</label>
           <input type="text" id="edit-notes" maxlength="200" class="eg-input w-full px-3 py-2 text-sm" />
         </div>
+        <div id="edit-prep-fields" data-needs-prep class="hidden space-y-3 pt-3 border-t border-[var(--eg-border)]"></div>
         <div class="flex justify-end gap-2 pt-2">
           <button type="button" data-close-modal="edit" class="eg-btn-secondary px-4 py-2 text-xs">Cancelar</button>
           <button type="submit" id="btn-save-edit" class="eg-btn-primary px-4 py-2 text-xs">Guardar cambios</button>

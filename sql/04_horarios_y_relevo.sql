@@ -1,5 +1,5 @@
 -- El Guerra · Bloque C: horario de reservas y notas de relevo. Se puede ejecutar varias veces.
--- No toca las reservas que ya existen.
+-- No toca las reservas que ya existen. Después hay que ejecutar el 06, que hace editable el horario.
 begin;
 
 -- 1) HORARIO. Vale para todo lo que entre: app, WhatsApp y llamadas.

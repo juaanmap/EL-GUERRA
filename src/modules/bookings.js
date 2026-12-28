@@ -8,7 +8,9 @@ import { closeEditModal } from './ui.js';
 import { showToast, showError, escapeHTML, syncZoneSelects } from '../utils/dom.js';
 import { getLocalDateString, normalizeTime } from '../utils/date.js';
 import { isValidPhone, cleanPhone, validateBookingForm } from '../utils/validation.js';
-import { BOOKING_WINDOWS, fillTimeSelect, getScheduleError, getSlots, hasDinner, openingLabel } from '../utils/schedule.js';
+import { fillTimeSelect, getScheduleError, getSlots, isOpen, openingLabel, TURNOS } from '../utils/schedule.js';
+import { getPreparation, preparationTagsHTML, prepToRow, rowToPrep } from '../utils/preparation.js';
+import { clearPrepFields, initPrepFields, openPrepField, preparationReady, readPrepFields, writePrepFields } from './preparar.js';
 import { matchesSearch, debounce } from '../utils/text.js';
 import { emptyStateHTML, focusBookingForm } from '../utils/emptyState.js';
 import { icon } from '../utils/icons.js';
@@ -16,6 +18,8 @@ import { TENANT_ID } from '../config.js';
 
 const lookupCustomerDebounced = debounce((phone) => lookupCustomer(phone), 250);
 let lookupSeq = 0;
+
+const getServiceDate = () => document.getElementById('service-date')?.value || getLocalDateString();
 
 export function initBookings() {
   zoneStore.subscribe(() => {
@@ -30,7 +34,15 @@ export function initBookings() {
   });
 
   document.addEventListener('print:updated', () => renderBookings());
+  document.addEventListener('schedule:changed', () => {
+    leaveClosedTurno(isTurnoAvailable);
+    const select = document.getElementById('f-time');
+    fillTimeSelect(select, getServiceDate(), zoneStore.currentTurno, select?.value);
+    syncTurnoUI();
+    renderAll();
+  });
 
+  initPrepFields();
   setupTurnoButtons();
   setupZoneFilters();
   setupBookingForm();
@@ -46,23 +58,31 @@ export function initBookings() {
 function setupTurnoButtons() {
   document.getElementById('btn-mediodia')?.addEventListener('click', () => setTurno('Mediodía'));
   document.getElementById('btn-noche')?.addEventListener('click', () => setTurno('Noche'));
-  fillTimeSelect(document.getElementById('f-time'), zoneStore.currentTurno);
+  fillTimeSelect(document.getElementById('f-time'), getServiceDate(), zoneStore.currentTurno);
   document.getElementById('service-date')?.addEventListener('change', () => {
-    if (!isNightOpen() && zoneStore.currentTurno === 'Noche') setTurno('Mediodía');
-    else syncTurnoUI();
+    leaveClosedTurno(t => isOpen(getServiceDate(), t)); // las reservas cargadas son aún las del día anterior
+    const select = document.getElementById('f-time');
+    fillTimeSelect(select, getServiceDate(), zoneStore.currentTurno, select?.value); // cada día tiene sus horas
+    syncTurnoUI();
   });
 }
 
-const getServiceDate = () => document.getElementById('service-date')?.value || getLocalDateString();
+/** Un turno cerrado se puede abrir si le quedan reservas: hay que poder verlas. */
+function isTurnoAvailable(turno) {
+  return isOpen(getServiceDate(), turno) || bookingStore.getActiveByTurno(turno).length > 0;
+}
 
-/** De domingo a jueves no hay cenas, pero si quedara alguna reserva de noche hay que poder verla. */
-function isNightOpen() {
-  return hasDinner(getServiceDate()) || bookingStore.getActiveByTurno('Noche').length > 0;
+function leaveClosedTurno(isAvailable) {
+  const current = zoneStore.currentTurno;
+  const other = TURNOS.find(t => t !== current);
+  if (isAvailable(current)) return;
+  if (isAvailable(other)) setTurno(other);
+  else if (current !== 'Mediodía') setTurno('Mediodía');
 }
 
 export function setTurno(turno) {
   zoneStore.setTurno(turno);
-  fillTimeSelect(document.getElementById('f-time'), turno);
+  fillTimeSelect(document.getElementById('f-time'), getServiceDate(), turno);
 }
 
 function syncTurnoUI() {
@@ -75,12 +95,12 @@ function syncTurnoUI() {
 
   const btnMed = document.getElementById('btn-mediodia');
   const btnNoc = document.getElementById('btn-noche');
-  if (btnMed) btnMed.className = turno === 'Mediodía' ? activeCls : idleCls;
-  if (btnNoc) {
-    const open = isNightOpen();
-    btnNoc.className = turno === 'Noche' ? activeCls : `${idleCls} disabled:opacity-60 disabled:cursor-not-allowed`;
-    btnNoc.disabled = !open && turno !== 'Noche';
-    btnNoc.textContent = open ? 'Noche' : 'Sin cenas';
+  for (const [btn, name, closed] of [[btnMed, 'Mediodía', 'Sin comidas'], [btnNoc, 'Noche', 'Sin cenas']]) {
+    if (!btn) continue;
+    const open = isTurnoAvailable(name);
+    btn.className = turno === name ? activeCls : `${idleCls} disabled:opacity-60 disabled:cursor-not-allowed`;
+    btn.disabled = !open && turno !== name;
+    btn.textContent = open ? name : closed;
   }
 }
 
@@ -184,7 +204,8 @@ export function clearBookingForm() {
 
   document.getElementById('f-phone').value = '';
   document.getElementById('f-name').value = '';
-  fillTimeSelect(document.getElementById('f-time'), currentTurno);
+  fillTimeSelect(document.getElementById('f-time'), getServiceDate(), currentTurno);
+  clearPrepFields('f');
   document.getElementById('f-pax').value = '4';
   document.getElementById('f-zone').value = firstZone;
   document.getElementById('f-notes').value = '';
@@ -200,6 +221,7 @@ export function clearBookingForm() {
 }
 
 function appendTag(tag) {
+  if (openPrepField(tag)) return;
   const input = document.getElementById('f-notes');
   if (!input) return;
   const current = input.value.trim();
@@ -222,9 +244,11 @@ async function addManualBooking(e) {
   const fecha = document.getElementById('service-date').value;
   const currentTurno = zoneStore.currentTurno;
 
+  const prep = readPrepFields('f');
+
   const { isValid, errors } = validateBookingForm({ phone, name, time, pax, zone, fecha, turno: currentTurno });
-  if (!isValid) {
-    showToast(Object.values(errors)[0], true);
+  if (!isValid || prep.error) {
+    showToast(Object.values(errors)[0] || prep.error, true);
     return;
   }
 
@@ -235,7 +259,7 @@ async function addManualBooking(e) {
 
   try {
     const db = getDB();
-    const { error } = await db.rpc('crear_reserva_con_cliente', {
+    const { data: newId, error } = await db.rpc('crear_reserva_con_cliente', {
       p_fecha: fecha,
       p_turno: currentTurno,
       p_hora: time,
@@ -252,9 +276,14 @@ async function addManualBooking(e) {
       return;
     }
 
+    const { error: prepError } = getPreparation(prep).length > 0
+      ? await db.from('reservas').update(prepToRow(prep)).eq('id', newId)
+      : {};
+
     await reloadBookingsAndCustomers();
     clearBookingForm();
-    showToast(`Reserva de ${name} añadida`);
+    if (prepError) showError(`Reserva de ${name} añadida, pero sin el menú, la señal ni las alergias: ponlos en Editar`, prepError, 'bookings');
+    else showToast(`Reserva de ${name} añadida`);
   } finally {
     if (submitBtn) {
       submitBtn.disabled = false;
@@ -355,7 +384,7 @@ function renderShiftSummary() {
   const confirmedAntiNoShow = turnoList.filter(b => b.waConfirmed).length;
 
   container.innerHTML = `
-    <p class="w-full text-[var(--eg-ink-soft)] tabular-nums">${openingLabel(getServiceDate())}</p>
+    <p class="w-full text-[var(--eg-ink-soft)] tabular-nums">${escapeHTML(openingLabel(getServiceDate()))}</p>
     <div class="bg-[var(--eg-surface-muted)] border border-[var(--eg-border)] px-3 py-1.5 rounded-lg tabular-nums">
       <span class="text-[var(--eg-ink-muted)]">Turno:</span>
       <strong class="text-[var(--eg-ink)] ml-1">${totalPax} pax</strong>
@@ -430,7 +459,7 @@ function renderTimeline() {
 
   const currentTurno = zoneStore.currentTurno;
   // Cada tramo es de media hora: "14:00" son las entradas de 14:00 a 14:29
-  const slots = getSlots(currentTurno, 30).map(label => ({ label, from: toMinutes(label) }));
+  const slots = getSlots(getServiceDate(), currentTurno, 30).map(label => ({ label, from: toMinutes(label) }));
 
   const counts = slots.map(() => 0);
   const turnoBookings = bookingStore.getActiveByTurno(currentTurno);
@@ -472,6 +501,8 @@ function renderTimeline() {
     `;
   }).join('');
 }
+
+const customerNotes = (b) => customerStore.findByPhone(b.phone)?.notes || '';
 
 function renderBookings() {
   const tbody = document.getElementById('bookings-tbody');
@@ -529,8 +560,11 @@ function renderBookings() {
           ? 'bg-[var(--eg-ochre-soft)] text-[var(--eg-ochre)]'
           : 'bg-[var(--eg-olive-soft)] text-[var(--eg-olive)]';
 
+      const tags = preparationTagsHTML(b, customerNotes(b));
+      const rowClass = `transition ${isCancelled ? 'bg-rose-50/40 opacity-70' : isPending ? 'bg-amber-50/60' : 'hover:bg-[var(--eg-surface-muted)]/70'}`;
+
       return `
-        <tr class="transition ${isCancelled ? 'bg-rose-50/40 opacity-70' : isPending ? 'bg-amber-50/60' : 'hover:bg-[var(--eg-surface-muted)]/70'}">
+        <tr class="${rowClass} ${tags ? 'border-b-0!' : ''}">
           <td class="py-2.5 px-3 font-mono font-semibold text-xs text-[var(--eg-ink)] tabular-nums">${escapeHTML(b.time)}</td>
           <td class="py-2.5 px-3">
             <div class="font-semibold text-[var(--eg-ink)] text-sm ${isCancelled ? 'line-through' : ''}">${escapeHTML(b.name)}${printTag}</div>
@@ -561,6 +595,7 @@ function renderBookings() {
                  <button type="button" data-action="cancel" data-id="${Number(b.id)}" title="Cancelar reserva" class="text-[var(--eg-ink-muted)] hover:text-rose-700 text-xs font-bold px-1.5 py-1">&times;</button>`}
           </td>
         </tr>
+        ${tags ? `<tr class="${rowClass}"><td></td><td colspan="5" class="pb-2.5 px-3">${tags}</td></tr>` : ''}
       `;
     }).join('');
   }
@@ -598,6 +633,7 @@ function renderBookings() {
           </div>
 
           ${b.notes ? `<p class="text-xs text-[var(--eg-ink-soft)] bg-[var(--eg-surface-muted)] px-2.5 py-1.5 rounded-lg border border-[var(--eg-border)]">${escapeHTML(b.notes)}</p>` : ''}
+          ${preparationTagsHTML(b, customerNotes(b))}
 
           <div class="flex items-center justify-between gap-2">
             <select ${isCancelled ? 'disabled' : ''} data-action="move-zone" data-id="${Number(b.id)}" class="eg-input flex-1 px-2.5 py-1.5 text-xs font-medium">
@@ -715,7 +751,8 @@ function openEditModal(id) {
   if (!b) return;
   document.getElementById('edit-id').value = b.id;
   document.getElementById('edit-name').value = b.name;
-  fillTimeSelect(document.getElementById('edit-time'), BOOKING_WINDOWS[b.turno] ? b.turno : 'Mediodía', b.time);
+  fillTimeSelect(document.getElementById('edit-time'), getServiceDate(), TURNOS.includes(b.turno) ? b.turno : 'Mediodía', b.time, { keep: true });
+  writePrepFields('edit', b);
   document.getElementById('edit-pax').value = b.pax;
   document.getElementById('edit-zone').value = b.zone;
   document.getElementById('edit-notes').value = b.notes || '';
@@ -746,7 +783,10 @@ async function saveEditedBooking(e) {
     return;
   }
 
-  const newData = { nombre, hora, personas, zona, notas };
+  const prep = readPrepFields('edit');
+  if (prep.error) { showToast(prep.error, true); return; }
+
+  const newData = { nombre, hora, personas, zona, notas, ...(preparationReady() ? prepToRow(prep) : {}) };
   const oldData = { ...booking };
 
   if (saveBtn) {
@@ -759,20 +799,15 @@ async function saveEditedBooking(e) {
     time: normalizeTime(hora),
     pax: personas,
     zone: zona,
-    notes: notas
+    notes: notas,
+    ...(preparationReady() ? rowToPrep(newData) : {})
   });
 
   try {
     const db = getDB();
     const { error } = await db.from('reservas').update(newData).eq('id', id);
     if (error) {
-      bookingStore.updateBooking(id, {
-        name: oldData.name,
-        time: oldData.time,
-        pax: oldData.pax,
-        zone: oldData.zone,
-        notes: oldData.notes
-      });
+      bookingStore.updateBooking(id, oldData);
       showError('Error actualizando reserva', error, 'bookings');
       return;
     }

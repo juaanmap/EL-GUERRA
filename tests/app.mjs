@@ -23,6 +23,8 @@ function makeDB(rol) {
       { ...base, id: 1, hora: '14:30', nombre: NAME, estado: 'Confirmada', personas: 4, origen: 'WhatsApp', confirmada_wa: true },
       { ...base, id: 2, hora: '15:00', nombre: 'Peña con un nombre larguísimo de verdad', estado: 'Pendiente grupo', personas: 16, origen: 'Teléfono' },
     ],
+    temporadas: [],
+    dias_especiales: [{ id: 1, fecha: day(3), nombre: 'Fiesta <b>local</b>', mediodia: false, noche: true, mediodia_desde: '13:30:00', mediodia_hasta: '16:00:00', noche_desde: '19:30:00', noche_hasta: '22:00:00' }],
     lista_espera: [{ ...base, id: 1, hora: '14:00', nombre: 'Lola', personas: 2 }],
     bebidas_productos: [{ id: 1, nombre: 'Alhambra Especial', familia: 'Cervezas', unidad: 'cajas', activo: true, stock_minimo_camara: 4, ratio_por_100_pax: 3, proveedor_id: 1 }],
     bebidas_ubicaciones: [['Cámara', 'camara'], ['Patio', 'patio'], ['Frigo Barra', 'frigo']].map(([nombre, tipo], i) => ({ id: i + 1, nombre, tipo, activa: true, orden: i })),
@@ -59,8 +61,10 @@ async function openApp(browser, { rol, width }) {
     if (!name) return route.abort();
     if (req.method() !== 'GET' && req.method() !== 'HEAD') calls.push({ name, method: req.method(), body: req.postDataJSON() });
     if (name === 'get_prevision_semanal') return json({ total_pax: 100, dias: [], grupos_destacados: [] });
+    if (name === 'crear_reserva_con_cliente') return json(77);
     if (rpc) return json({ ok: true });
-    return req.method() === 'GET' ? json(db[name] || []) : json([]);
+    const phone = url.searchParams.get('telefono')?.replace('eq.', '');
+    return req.method() === 'GET' ? json((db[name] || []).filter((r) => !phone || r.telefono === phone)) : json([{ id: 77 }]);
   });
 
   await page.goto(`http://localhost:${PORT}/EL-GUERRA/`, { waitUntil: 'domcontentloaded' });
@@ -96,9 +100,25 @@ async function boss(browser, width) {
   await page.fill('#f-name', 'Eva');
   await page.selectOption('#f-time', '15:30');
   await page.fill('#f-pax', '3');
+  await page.click('#f-prep summary');
+  await page.fill('#f-allergies', '1 celíaco');
+  await page.fill('#f-menu', 'Navidad');
+  await page.fill('#f-menu-count', '3');
   await page.click('#btn-submit-booking');
   const booking = await call('crear_reserva_con_cliente');
   assert.deepEqual([booking.p_nombre, booking.p_hora, booking.p_personas, booking.p_turno], ['Eva', '15:30', 3, 'Mediodía']);
+  const prep = await call('reservas');
+  assert.deepEqual([prep.alergias, prep.menu, prep.num_menus, prep.senal_eur], ['1 celíaco', 'Navidad', 3, null]);
+  // La alergia de la ficha del cliente avisa aunque nadie la haya escrito en la reserva
+  await page.locator('#prep-card').getByText('Ficha del cliente: Celíaco').first().waitFor();
+
+  // Día especial: sin comidas y con cenas a otras horas
+  await page.fill('#service-date', day(3));
+  await page.locator('#shift-summary-bar').getByText('Fiesta <b>local</b> · Sin comidas · Cenas de 19:30 a 22:00').waitFor();
+  assert.equal(await page.locator('#f-time option').first().textContent(), '19:30');
+  assert.equal(await page.locator('#list-turno-label').textContent(), 'Noche');
+  await page.fill('#service-date', day());
+  await page.click('#btn-mediodia');
 
   for (const mode of ['día', 'noche']) {
     for (const [name, text] of [['servicio', 'Lola'], ['stock', 'Alhambra Especial'], ['crm', 'Ángel'], ['admin', 'Copia de seguridad al día']]) {
@@ -108,6 +128,15 @@ async function boss(browser, width) {
     }
     await page.click('#btn-header-theme');
   }
+
+  await tab('admin');
+  await page.click('[data-schedule-action="new"][data-kind="dia"]:not([data-date])');
+  await page.fill('#sch-fecha', day(40));
+  await page.check('#sch-noche');
+  await checkFits(page, `día especial, ${width}px`);
+  await page.click('#sch-save');
+  const special = await call('dias_especiales');
+  assert.deepEqual([special.fecha, special.noche, special.tenant_id], [day(40), true, TENANT]);
 
   await tab('stock');
   await page.click('[data-stock-action="quick-out"][data-id="1"]');
