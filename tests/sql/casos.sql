@@ -156,10 +156,31 @@ select prueba.igual('se acuerda', bot_tomar('el-guerra-granada', '34655000111', 
 select prueba.igual('tope del mes', bot_recibir('el-guerra-granada', '34655000111', 'm4', 'x', 3), 'tope');
 select prueba.igual('freno por teléfono', (select max(bot_recibir('el-guerra-granada', '34655000999', 'f' || n, 'x', 1000)) from generate_series(1, 41) n), 'nuevo');
 select prueba.igual('freno: el siguiente no pasa', bot_recibir('el-guerra-granada', '34655000999', 'f42', 'x', 1000), 'freno');
+-- Cambiar una reserva: la suya, con sitio y horario, y sin perder lo apuntado por el equipo
+insert into bot select 'cambio', pg_temp.reserva(4, '34655000123', '', 12);
+create function pg_temp.cambia(tel text, dia int, personas int, ambiente text default '', hora text default '15:00') returns jsonb language sql as
+  $$ select bot_cambiar('el-guerra-granada', tel, (select (r ->> 'id')::bigint from bot where que = 'cambio'), current_date + dia, 'Mediodía', hora, '', personas, ambiente, 'trona', '', '') $$;
+update reservas set notas = 'mesa junto a la ventana' where id = (select (r ->> 'id')::bigint from bot where que = 'cambio');
+select prueba.igual('cambia de día y personas', pg_temp.cambia('34655000123', 13, 6) ->> 'ok', 'true');
+select prueba.igual('queda bien apuntada', (select (fecha - current_date) || '/' || hora || '/' || personas || '/' || zona || '/' || notas || '/' || alergias || '/' || nombre from reservas where id = (select (r ->> 'id')::bigint from bot where que = 'cambio')),
+  '13/15:00/6/La Casona/mesa junto a la ventana · trona/gluten/Bot');
+select prueba.igual('pasa fuera si lo pide', pg_temp.cambia('34655000123', 13, 6, 'Exterior') ->> 'zona', 'Terraza');
+select prueba.igual('y sigue en su salón si no dice nada', pg_temp.cambia('34655000123', 13, 7) ->> 'zona', 'Terraza');
+select prueba.igual('su propio sitio no le estorba', pg_temp.cambia('34655000123', 13, 60, 'Exterior') ->> 'zona', 'Terraza');
+select prueba.igual('un grupo vuelve a revisarse', (select estado from reservas where id = (select (r ->> 'id')::bigint from bot where que = 'cambio')), 'Pendiente grupo');
+select prueba.igual('nadie cambia la de otro', pg_temp.cambia('34655000222', 13, 2) ->> 'motivo', 'no_esta');
+select prueba.falla('fuera de horario no', $$select pg_temp.cambia('34655000123', 13, 6, '', '18:00')$$);
+select prueba.igual('en "mis reservas" sale el salón', bot_mis_reservas('el-guerra-granada', '34655000123') -> 0 ->> 'zona', 'Terraza');
 select bot_avisar('el-guerra-granada', 'WhatsApp', 'Llamar a Bot');
 select prueba.igual('el aviso llega al equipo', (select autor from notas_relevo where texto = 'Llamar a Bot'), 'WhatsApp');
 reset role;
 set role authenticated;
+
+select prueba.entrar(2);
+select prueba.funciona('dirección escribe respuestas', $$insert into asistente_respuestas (tenant_id, tema, respuesta) values ('el-guerra-granada', 'Aparcamiento', 'Sí')$$);
+select prueba.falla('pero no las de otro restaurante', $$insert into asistente_respuestas (tenant_id, tema, respuesta) values ('otro', 'Aparcamiento', 'Sí')$$);
+select prueba.entrar(1);
+select prueba.falla('sala no las escribe', $$insert into asistente_respuestas (tenant_id, tema, respuesta) values ('el-guerra-granada', 'Mascotas', 'No')$$);
 
 -- ========== OTRO RESTAURANTE Y SIN SESIÓN ==========
 select prueba.entrar(3);
@@ -172,7 +193,7 @@ reset role;
 select set_config('request.jwt.claims', '', false);
 set role anon;
 do $$ declare t text; begin
-  foreach t in array array['reservas', 'clientes', 'perfiles', 'bebidas_camara_lotes', 'notas_relevo', 'daily_reports', 'dias_especiales', 'temporadas'] loop
+  foreach t in array array['reservas', 'clientes', 'perfiles', 'bebidas_camara_lotes', 'notas_relevo', 'daily_reports', 'dias_especiales', 'temporadas', 'asistente_respuestas'] loop
     perform prueba.falla('leer ' || t || ' sin sesión', 'select * from ' || t);
   end loop;
 end $$;

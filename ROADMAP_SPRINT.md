@@ -4,7 +4,7 @@ Tareas sacadas de la revisión del código. Se hacen en orden, salvo que Direcci
 
 - `[ ]` pendiente · `[x]` terminada · **[SQL]** hay que pegar un bloque en Supabase.
 - Una tarea está terminada con el build y las pruebas en verde, revisada a 390px y en modo día y noche, y publicada en `main`.
-- **SQL al día:** `sql/PONER_AL_DIA.sql` ejecutado el 28/12/2026 (incluía del 02c al 06; después, el 07, el 08 y el 09). Las notas de "hay que ejecutar" hasta la tarea 27 ya están cumplidas.
+- **SQL al día:** `sql/PONER_AL_DIA.sql` ejecutado el 28/12/2026 (incluía del 02c al 06; después, el 07, el 08, el 09 y el 10). Las notas de "hay que ejecutar" hasta la tarea 27 ya están cumplidas.
 
 ## Bloque A · Blindaje y Quick Wins
 
@@ -70,7 +70,7 @@ El 28/12/2026 hay 1 cuenta, 20 reservas, 14 clientes y ningún frigo contado: la
 
 ## Bloque I · WhatsApp y llamadas
 
-- [ ] **36. WhatsApp que toma reservas. [SQL] [función]** Conectado al número de pruebas: el 28 de diciembre hizo su primera reserva de verdad. Ahora se afina: si la IA falla prueba otro modelo y, si no, lee con reglas sencillas; y "Simulador WA" habla con el asistente de verdad sin guardar nada. La IA solo entiende el mensaje: horario, sitio libre y reserva los decide la base de datos. Pide confirmar siempre, cancela solo reservas de ese teléfono, y lo que no sabe lo deja en "Notas para el siguiente turno". Tope de mensajes al mes. **`sql/08_asistente_reservas.sql`, función `whatsapp` y después `sql/09_asistente_turnos.sql`.** Al aprobar un grupo en la app, el cliente recibe el aviso si ha escrito en las últimas 24 horas. De momento se sigue con el número de pruebas. Antes de pasar al número real: token permanente, y retirar `hyper-action`, la versión anterior. *(`supabase/functions/whatsapp`)*
+- [ ] **36. WhatsApp que toma reservas. [SQL] [función]** Conectado al número de pruebas: el 28 de diciembre hizo su primera reserva de verdad. Ahora se afina: si la IA falla prueba otro modelo y, si no, lee con reglas sencillas; y "Simulador WA" habla con el asistente de verdad sin guardar nada. La IA solo entiende el mensaje: horario, sitio libre y reserva los decide la base de datos. Pide confirmar siempre, cancela solo reservas de ese teléfono, y lo que no sabe lo deja en "Notas para el siguiente turno". Tope de mensajes al mes. **`sql/08_asistente_reservas.sql`, función `whatsapp` y después `sql/09_asistente_turnos.sql`.** Al aprobar un grupo en la app, el cliente recibe el aviso si ha escrito en las últimas 24 horas. De momento se sigue con el número de pruebas. Trato de usted; enseña, cambia y cancela las reservas del cliente con confirmación, recuerda la charla y contesta con lo que Dirección escribe en "Lo que sabe el asistente". **`sql/10_asistente_respuestas.sql`.** Antes de pasar al número real: token permanente, y retirar `hyper-action`, la versión anterior. *(`supabase/functions/whatsapp`)*
 - [ ] **36b. Teléfono con voz que toma reservas.** Las mismas reglas y la misma función de reservas que WhatsApp. Empezar solo por las llamadas que nadie coge, con un número de pruebas.
 - [ ] **37. Recordatorio automático el día antes.** "¿Seguís viniendo?", y la reserva se reconfirma o se cancela sola. Cálculo de diciembre de 2026 con 400 reservas al mes: 7-11 € de recordatorios. Las respuestas del WhatsApp son gratis hasta 1.000 al mes. Voz: unos 0,08-0,15 $ por minuto más 5,50 $ al mes del número; 200 llamadas de 2,5 minutos, 45-80 $. Poner tope de gasto y comprobar las tarifas oficiales antes de contratar.
 

@@ -25,8 +25,10 @@ let sendSubcode;
 let unseen;
 let graphCalls;
 let graphFails;
+let topics;
+let asked2AI;
 
-const EMPTY = { intencion: 'reservar', fecha: '', turno: '', hora: '', personas: 0, nombre: '', ambiente: '', alergias: '', celebracion: '', notas: '', respuesta: '' };
+const EMPTY = { intencion: 'reservar', fecha: '', turno: '', hora: '', personas: 0, nombre: '', ambiente: '', alergias: '', celebracion: '', notas: '', respuesta: '', reserva_fecha: '', temas: [] };
 const inDays = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
 
@@ -60,6 +62,7 @@ beforeAll(async () => {
     if (url.pathname === '/auth/v1/user') return json({ id: 'u1' });
     if (url.pathname.endsWith('/perfiles')) return json([{ rol: role, tenant_id: 'el-guerra-granada' }]);
     if (url.pathname.endsWith('/reservas')) { calls.push({ name: 'leer', args: url.search }); return json(group); }
+    if (url.pathname.endsWith('/asistente_respuestas')) return json(topics);
     if (url.pathname.endsWith('/notas_relevo')) return json(unseen);
     if (url.pathname.endsWith('/whatsapp_sesiones')) return json(chatRow);
     if (url.hostname === 'graph.facebook.com' && !url.pathname.endsWith('/messages')) {
@@ -74,7 +77,7 @@ beforeAll(async () => {
       sent.push({ text: body.text?.body ?? body.interactive.body.text, buttons: body.interactive?.action.buttons.map((b) => b.reply), to: body.to });
       return json({});
     }
-    if (url.hostname.startsWith('generativelanguage')) asksAI++;
+    if (url.hostname.startsWith('generativelanguage')) { asksAI++; asked2AI = JSON.parse(body.contents[0].parts[0].text); }
     if (url.hostname.startsWith('generativelanguage')) return reading === 'caída' ? json({}, 503) : json({ candidates: [{ content: { parts: [{ text: JSON.stringify(reading) }] } }] });
     const name = url.pathname.split('/').pop();
     calls.push({ name, args: body });
@@ -82,7 +85,8 @@ beforeAll(async () => {
     if (name === 'bot_tomar' && busyTurns-- > 0) return json({ ocupado: true });
     if (name === 'bot_tomar') return json(structuredClone(session));
     if (name === 'bot_guardar') { session = { paso: body.p_paso, memoria: body.p_memoria, textos: [] }; return new Response(null, { status: 204 }); }
-    if (name === 'bot_disponibilidad') return json(slots[body.p_turno]);
+    if (name === 'bot_cambiar') return json(bookResult);
+    if (name === 'bot_disponibilidad' || name === 'bot_disponibilidad_cambio') return json(slots[body.p_turno]);
     if (name === 'bot_crear_reserva') return json(bookResult);
     if (name === 'bot_mis_reservas') return json(mine);
     if (name === 'bot_cancelar') return json(true);
@@ -92,7 +96,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  work = null; sent = []; calls = []; mine = []; sendStatus = 200; sendCode = 190; busyTurns = 0; asksAI = 0; role = 'superadmin'; inbox = 'nuevo'; sendSubcode = undefined; unseen = []; graphCalls = []; graphFails = '';
+  work = null; sent = []; calls = []; mine = []; sendStatus = 200; sendCode = 190; busyTurns = 0; asksAI = 0; role = 'superadmin'; inbox = 'nuevo'; sendSubcode = undefined; unseen = []; graphCalls = []; graphFails = ''; topics = [];
   group = [{ fecha: inDays(5), hora: '14:30:00', personas: 16, zona: 'La Casona', telefono: '655000111' }];
   chatRow = [{ telefono: '34655000111', updated_at: new Date().toISOString(), datos: { memoria: { linea: '99' } } }];
   session = { paso: 'INICIO', memoria: {}, textos: [] };
@@ -130,12 +134,12 @@ describe('entrada', () => {
 describe('reservar', () => {
   it('de una vez: resume, y solo reserva al confirmar', async () => {
     const reply = await says('mesa para 4 el sábado a las 2 y media, Eva', FULL);
-    expect(reply.text).toMatch(/asistente automático/);
+    expect(reply.text).toMatch(/asistente virtual/);
     expect(reply.text).toMatch(/14:30[\s\S]*4 personas, a nombre de Eva/);
     expect(reply.buttons.map((b) => b.id)).toEqual(['confirmar', 'cambiar', 'dejarlo']);
     expect(asked('bot_crear_reserva')).toEqual([]);
 
-    expect((await taps('confirmar')).text).toMatch(/^Reserva confirmada/);
+    expect((await taps('confirmar')).text).toMatch(/^Su reserva está confirmada/);
     expect(asked('bot_crear_reserva')[0]).toMatchObject({ p_origen: 'WhatsApp', p_turno: 'Mediodía', p_hora: '14:30', p_personas: 4, p_telefono: '34655000111' });
     // Tocar otra vez el botón no repite la reserva
     await taps('confirmar');
@@ -167,15 +171,15 @@ describe('reservar', () => {
 
   it('día sin cenas, hora imposible, cerrado y completo', async () => {
     slots.Noche.abierto = false;
-    expect((await says('cenar', { ...FULL, hora: '21:00' })).text).toMatch(/no hay cenas, pero sí comidas de 13:30/);
+    expect((await says('cenar', { ...FULL, hora: '21:00' })).text).toMatch(/no ofrecemos cenas, pero sí comidas de 13:30/);
     session = { paso: 'INICIO', memoria: {}, textos: [] };
     expect((await says('comer', { ...FULL, hora: '17:00' })).text).toMatch(/de 13:30 a 16:00/);
     session = { paso: 'INICIO', memoria: {}, textos: [] };
     slots['Mediodía'].zona = null;
-    expect((await says('comer', FULL)).text).toMatch(/no nos queda sitio/);
+    expect((await says('comer', FULL)).text).toMatch(/no queda sitio/);
     session = { paso: 'INICIO', memoria: {}, textos: [] };
     slots['Mediodía'].abierto = false;
-    expect((await says('comer', FULL)).text).toMatch(/estamos cerrados/);
+    expect((await says('comer', FULL)).text).toMatch(/permanecerá cerrado/);
     expect(asked('bot_crear_reserva')).toEqual([]);
   });
 
@@ -192,33 +196,100 @@ describe('reservar', () => {
 });
 
 describe('lo demás', () => {
-  it('cancelar pide tocar cuál', async () => {
-    mine = [{ id: 5, fecha: inDays(3), hora: '14:30', personas: 2, nombre: 'Eva' }];
+  const eva = (o) => ({ id: 5, fecha: inDays(3), turno: 'Mediodía', hora: '14:30', personas: 2, nombre: 'Eva', zona: 'Terraza', estado: 'Confirmada', alergias: 'gluten', ...o });
+
+  it('cancelar pide confirmarlo', async () => {
+    mine = [eva()];
     const reply = await says('no podemos ir', { intencion: 'cancelar' });
-    expect(reply.buttons[0].id).toBe('cancelar:5');
-    expect(reply.buttons[0].title.length).toBeLessThanOrEqual(20);
+    expect(reply.buttons.map((b) => b.id)).toEqual(['cancelar:5', 'mantener']);
     expect(asked('bot_cancelar')).toEqual([]);
-    expect((await taps('cancelar:5')).text).toMatch(/cancelada/);
+    expect((await says('sí', {})).text).toMatch(/ha quedado cancelada/);
     expect(asked('bot_cancelar')[0]).toMatchObject({ p_id: 5, p_telefono: '34655000111' });
   });
 
-  it('lo que no sabe se lo pasa al equipo, una vez', async () => {
+  it('con un "no" se mantiene', async () => {
+    mine = [eva()];
+    await says('cancela', { intencion: 'cancelar' });
+    expect((await says('no', {})).text).toMatch(/se mantiene/);
+    await says('sí', {});
+    expect(asked('bot_cancelar')).toEqual([]);
+  });
+
+  it('con varias reservas pregunta cuál, y si dice el día va directo', async () => {
+    mine = [eva(), eva({ id: 6, fecha: inDays(4) })];
+    const reply = await says('cancela', { intencion: 'cancelar' });
+    expect(reply.buttons.map((b) => b.id)).toEqual(['anular:5', 'anular:6']);
+    expect(reply.buttons.every((b) => b.title.length <= 20)).toBe(true);
+    expect((await taps('anular:6')).buttons[0].id).toBe('cancelar:6');
+    expect((await says('la del otro día', { intencion: 'cancelar', reserva_fecha: inDays(3) })).buttons[0].id).toBe('cancelar:5');
+  });
+
+  it('enseña en qué salón está cada una', async () => {
+    mine = [eva(), eva({ id: 6, zona: 'La Casona', personas: 16, estado: 'Pendiente grupo' })];
+    expect((await says('en qué salón tengo cada una', { intencion: 'ver' })).text).toMatch(/Terraza[\s\S]*La Casona[\s\S]*pendiente de que la confirme/);
+  });
+
+  it('cambia la hora de una reserva, con su resumen y su sí', async () => {
+    mine = [eva(), eva({ id: 6, fecha: inDays(4) })];
+    expect((await says('quiero modificar la hora de la del viernes', { intencion: 'cambiar', reserva_fecha: inDays(4) })).text).toMatch(/Qué desea cambiar/);
+    const reply = await says('a las 3 y media', { hora: '15:30' });
+    expect(reply.text).toMatch(/quedaría así:[\s\S]*15:30[\s\S]*Alergias: gluten/);
+    expect(asked('bot_cambiar')).toEqual([]);
+    expect((await taps('confirmar')).text).toMatch(/ha quedado modificada/);
+    expect(asked('bot_cambiar')[0]).toMatchObject({ p_id: 6, p_hora: '15:30', p_fecha: inDays(4), p_personas: 2 });
+    expect(asked('bot_crear_reserva')).toEqual([]);
+  });
+
+  it('si llueve, pasa dentro la que elija', async () => {
+    mine = [eva(), eva({ id: 6, fecha: inDays(4) })];
+    expect((await says('llueve, puede cambiarse de salón?', { intencion: 'cambiar', ambiente: 'Interior' })).buttons.map((b) => b.id)).toEqual(['cual:5', 'cual:6']);
+    expect((await taps('cual:6')).text).toMatch(/quedaría así/);
+    expect(asked('bot_disponibilidad_cambio').at(-1)).toMatchObject({ p_id: 6, p_ambiente: 'Interior' });
+  });
+
+  it('dejar el cambio no toca la reserva', async () => {
+    mine = [eva()];
+    await says('mejor 5', { intencion: 'cambiar', personas: 5 });
+    expect((await taps('dejarlo')).text).toMatch(/sigue como estaba/);
+    expect(asked('bot_cambiar')).toEqual([]);
+  });
+
+  it('una alergia nueva se suma a la que había', async () => {
+    mine = [eva()];
+    expect((await says('otro es alérgico al marisco', { intencion: 'cambiar', alergias: 'marisco' })).text).toMatch(/Alergias: gluten, marisco/);
+  });
+
+  it('contesta con lo que ha escrito Dirección, tal cual, y sigue con la reserva', async () => {
+    topics = [{ id: 3, tema: 'Aparcamiento', respuesta: 'Tenemos aparcamiento propio.' }];
+    expect((await says('tenéis parking?', { intencion: 'otro', temas: [3, 99] })).text).toMatch(/Tenemos aparcamiento propio\.\n\n¿Puedo ayudarle/);
+    expect((await says('mesa para 4, hay parking?', { ...FULL, temas: [3] })).text).toMatch(/^Tenemos aparcamiento propio\.[\s\S]*resumen de su reserva/);
+    expect(asked('bot_avisar')).toEqual([]);
+  });
+
+  it('lo que no sabe se lo pasa al equipo cada vez, no solo la primera', async () => {
     await says('¿tenéis parking?', { intencion: 'persona' });
     await says('¿y wifi?', { intencion: 'persona' });
-    expect(asked('bot_avisar')).toHaveLength(1);
-    expect(asked('bot_avisar')[0].p_texto).toMatch(/34655000111.*parking/);
+    expect(asked('bot_avisar').map((a) => a.p_texto)).toEqual([expect.stringMatching(/34655000111.*parking/), expect.stringMatching(/wifi/)]);
+  });
+
+  it('la IA recibe la charla y sus reservas, sin teléfonos', async () => {
+    mine = [eva()];
+    await says('hola, quiero mesa', {});
+    await says('y la otra?', { intencion: 'ver' });
+    expect(asked2AI).toMatchObject({ charla: [{ cliente: 'hola, quiero mesa' }], sus_reservas: [{ hora: '14:30', zona: 'Terraza' }] });
+    expect(JSON.stringify(asked2AI)).not.toMatch(/655000111/);
   });
 
   it('una nota de voz no lo rompe', async () => {
     await post(message({ type: 'audio' }));
-    expect(sent.at(-1).text).toMatch(/solo entiendo mensajes escritos/);
+    expect(sent.at(-1).text).toMatch(/solo puedo leer mensajes de texto/);
   });
 
   it('si la base de datos falla, avisa al equipo y al cliente, y la caja negra no lleva datos', async () => {
     slots = {};
     reading = { ...EMPTY, ...FULL };
     await post(message({ from: '34655000999', type: 'text', text: { body: 'Soy Eva, para el 30 de diciembre' } }));
-    expect(sent.at(-1).text).toMatch(/no puedo atenderte/);
+    expect(sent.at(-1).text).toMatch(/no puedo atenderle/);
     expect(asked('bot_avisar')).toHaveLength(1);
     expect(asked('bot_guardar')).toHaveLength(1); // suelta la conversación para el siguiente mensaje
     expect(JSON.stringify(asked('app_logs'))).not.toMatch(/655000999|Eva/);
@@ -268,7 +339,7 @@ describe('si la IA no responde, el cliente no se queda colgado', () => {
 describe('conversaciones que se quedaban calladas', () => {
   it('saludar y confirmar no gastan IA', async () => {
     reading = 'caída';
-    expect((await says('Hola! como estamos', {})).text).toMatch(/Dime día, hora/);
+    expect((await says('Hola! como estamos', {})).text).toMatch(/indíqueme día, hora/);
     expect(asksAI).toBe(0);
   });
 
@@ -281,19 +352,19 @@ describe('conversaciones que se quedaban calladas', () => {
   it('los botones de un resumen antiguo no engañan', async () => {
     await says('mesa', FULL);
     await taps('confirmar');
-    expect((await taps('cambiar')).text).toMatch(/ya no está a medias/);
-    expect((await taps('dejarlo')).text).not.toMatch(/no reservo nada/);
+    expect((await taps('cambiar')).text).toMatch(/ya no está vigente/);
+    expect((await taps('dejarlo')).text).not.toMatch(/no he hecho ninguna reserva/);
   });
 
   it('si no entiende lo dice, y a la segunda ofrece una persona', async () => {
     await says('para 4', { personas: 4 });
-    expect((await says('asdf', { intencion: 'otro' })).text).toMatch(/no te he entendido/);
-    expect((await says('qwer', { intencion: 'otro' })).text).toMatch(/escribe "persona"/);
+    expect((await says('asdf', { intencion: 'otro' })).text).toMatch(/no le he entendido/);
+    expect((await says('qwer', { intencion: 'otro' })).text).toMatch(/escriba "persona"/);
   });
 
   it('espera a terminar con el mensaje anterior', async () => {
     busyTurns = 3;
-    expect((await says('mesa', FULL)).text).toMatch(/Te resumo/);
+    expect((await says('mesa', FULL)).text).toMatch(/resumen de su reserva/);
   });
 
   it('si pasa del límite por hora se lo dice una vez', async () => {
@@ -339,7 +410,7 @@ describe('simulador de la app', () => {
     const first = await simulate({ texto: 'mesa para 4' });
     expect(first).toMatchObject({ ok: true, paso: 'CONFIRMAR', leido: { personas: 4 } });
     const second = await simulate({ boton: 'confirmar', paso: first.paso, memoria: first.memoria });
-    expect(second.texto).toMatch(/^Reserva confirmada/);
+    expect(second.texto).toMatch(/^Su reserva está confirmada/);
     reading = { ...EMPTY, intencion: 'persona' };
     await simulate({ texto: 'tenéis parking?' });
     expect([...new Set(calls.map((c) => c.name))]).toEqual(['bot_disponibilidad']);
@@ -361,7 +432,7 @@ describe('avisar al aprobar un grupo', () => {
   it('le llega al cliente, y también puede aprobarlo Sala', async () => {
     role = 'sala';
     expect(await tell()).toMatchObject({ ok: true });
-    expect(sent).toEqual([expect.objectContaining({ to: '34655000111', text: expect.stringMatching(/confirmado: .* a las 14:30, 16 personas, La Casona/) })]);
+    expect(sent).toEqual([expect.objectContaining({ to: '34655000111', text: expect.stringMatching(/confirmada:[\s\S]*14:30[\s\S]*16 personas[\s\S]*La Casona/) })]);
     expect(asked('leer')[0]).toMatch(/origen=eq\.WhatsApp&estado=eq\.Confirmada.*tenant_id=eq\.el-guerra-granada/);
   });
 

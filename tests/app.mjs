@@ -24,6 +24,7 @@ function makeDB(rol) {
       { ...base, id: 2, hora: '15:00', nombre: 'Peña con un nombre larguísimo de verdad', estado: 'Pendiente grupo', personas: 16, origen: 'Teléfono' },
     ],
     temporadas: [],
+    asistente_respuestas: [{ id: 1, tema: 'Mascotas <b>', respuesta: 'Sí, en la terraza' }],
     dias_especiales: [{ id: 1, fecha: day(3), nombre: 'Fiesta <b>local</b>', mediodia: false, noche: true, mediodia_desde: '13:30:00', mediodia_hasta: '16:00:00', noche_desde: '19:30:00', noche_hasta: '22:00:00' }],
     lista_espera: [{ ...base, id: 1, hora: '14:00', nombre: 'Lola', personas: 2 }],
     bebidas_productos: [{ id: 1, nombre: 'Alhambra Especial', familia: 'Cervezas', unidad: 'cajas', activo: true, stock_minimo_camara: 4, ratio_por_100_pax: 3, proveedor_id: 1 }],
@@ -160,6 +161,13 @@ async function boss(browser, width) {
   await page.click('#sch-save');
   const special = await call('dias_especiales');
   assert.deepEqual([special.fecha, special.noche, special.tenant_id], [day(40), true, TENANT]);
+
+  await page.click('[data-answer-topic="Aparcamiento"]');
+  await page.fill('#answer-text', 'Hay aparcamiento propio');
+  await checkFits(page, `respuestas del asistente, ${width}px`);
+  await page.click('#answer-save');
+  const known = await call('asistente_respuestas');
+  assert.deepEqual([known.tema, known.respuesta, known.tenant_id], ['Aparcamiento', 'Hay aparcamiento propio', TENANT]);
 
   await tab('stock');
   await page.click('[data-stock-action="quick-out"][data-id="1"]');

@@ -7,7 +7,7 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 const EXAMPLES = ['mesa pa 4 el savado a las 2 y media', 'semos 6 y uno es celiaco', 'kiero anular la reserva'];
 const FIELD_NAMES = {
   intencion: 'quiere', fecha: 'día', turno: 'turno', hora: 'hora', personas: 'personas', nombre: 'nombre',
-  ambiente: 'dónde', alergias: 'alergias', celebracion: 'celebración', notas: 'notas', respuesta: 'responde',
+  ambiente: 'dónde', alergias: 'alergias', celebracion: 'celebración', notas: 'notas', respuesta: 'responde', reserva_fecha: 'reserva del',
 };
 
 let chat = newChat();
