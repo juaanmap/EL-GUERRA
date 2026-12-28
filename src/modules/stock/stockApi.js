@@ -440,7 +440,7 @@ export async function askStockAdvisor() {
       proveedor: provider?.nombre || 'Sin proveedor',
       dias_reparto: provider?.dias_reparto || '',
       stock_camara: stockStore.getCameraTotal(p.id),
-      stock_patio: stockStore.getPatioTotal(p.id),
+      stock_patio: stockStore.getTotalValidStock(p.id) - stockStore.getCameraTotal(p.id), // Patio y Enfermería
       en_camino: stockStore.getPendingQty(p.id),
       minimo_camara: Number(p.stock_minimo_camara || 0),
       gasto_semanal_real: stockStore.getWeeklyUse(p.id),

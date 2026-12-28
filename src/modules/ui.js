@@ -11,7 +11,7 @@ const MODAL_IDS = {
 
 const TAB_META = {
   servicio: { short: 'Servicio', title: 'Servicio y Salas', subtitle: 'Cuadrante diario, salones y lista de espera' },
-  stock: { short: 'Stock', title: 'Stock y Bodega', subtitle: 'Apuntar, lista semanal y proveedores' },
+  stock: { short: 'Stock', title: 'Stock y Bodega', subtitle: 'Almacén, lista semanal y proveedores' },
   crm: { short: 'Clientes', title: 'Clientes CRM', subtitle: 'Fichero de habituales, preferencias y alergias' },
   admin: { short: 'Dirección', title: 'Dirección', subtitle: 'Aforos, equipo, auditoría y copias de seguridad' },
 };

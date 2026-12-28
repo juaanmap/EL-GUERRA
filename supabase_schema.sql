@@ -1729,6 +1729,25 @@ drop trigger if exists trg_avisar_cambio_reserva on public.reservas;
 create trigger trg_avisar_cambio_reserva after update on public.reservas
   for each row execute function public.avisar_cambio_reserva();
 
+-- 2) El dibujo, si Dirección quiere otro distinto del que sale solo ("forma:color:etiqueta")
+alter table public.bebidas_productos add column if not exists dibujo text check (length(dibujo) <= 40);
+
+-- 4) El alcohol no caduca: sin esto, a los seis meses la app lo daría por caducado
+create or replace function public.destilado_sin_caducidad() returns trigger
+language plpgsql security definer set search_path to 'public'
+as $function$
+begin
+  if exists (select 1 from public.bebidas_productos where id = new.producto_id and familia = 'Destilados') then
+    new.caducidad := date '2099-12-31';
+  end if;
+  return new;
+end;
+$function$;
+revoke execute on function public.destilado_sin_caducidad() from public, anon, authenticated;
+drop trigger if exists trg_destilado_sin_caducidad on public.bebidas_camara_lotes;
+create trigger trg_destilado_sin_caducidad before insert or update of caducidad on public.bebidas_camara_lotes
+  for each row execute function public.destilado_sin_caducidad();
+
 -- 5. TIEMPO REAL
 alter publication supabase_realtime add table
   public.reservas, public.lista_espera, public.cierres_zona, public.eventos_semana,

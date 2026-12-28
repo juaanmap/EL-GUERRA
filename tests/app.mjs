@@ -30,9 +30,9 @@ function makeDB(rol) {
     asistente_respuestas: [{ id: 1, tema: 'Mascotas <b>', respuesta: 'Sí, en la terraza' }],
     dias_especiales: [{ id: 1, fecha: day(3), nombre: 'Fiesta <b>local</b>', mediodia: false, noche: true, mediodia_desde: '13:30:00', mediodia_hasta: '16:00:00', noche_desde: '19:30:00', noche_hasta: '22:00:00' }],
     lista_espera: [{ ...base, id: 1, hora: '14:00', nombre: 'Lola', personas: 2 }],
-    bebidas_productos: [{ id: 1, nombre: 'Alhambra Especial', familia: 'Cervezas', unidad: 'cajas', activo: true, stock_minimo_camara: 4, ratio_por_100_pax: 3, proveedor_id: 1 }],
-    bebidas_ubicaciones: [['Cámara', 'camara'], ['Patio', 'patio'], ['Frigo Barra', 'frigo']].map(([nombre, tipo], i) => ({ id: i + 1, nombre, tipo, activa: true, orden: i })),
-    bebidas_camara_lotes: [{ id: 1, producto_id: 1, ubicacion_id: 1, cantidad: 6, caducidad: day(20), prioridad_barra: false }],
+    bebidas_productos: [{ id: 1, nombre: 'Alhambra Especial', familia: 'Cervezas', unidad: 'cajas', activo: true, stock_minimo_camara: 4, ratio_por_100_pax: 3, proveedor_id: 1, dibujo: null }, { id: 2, nombre: 'Ginebra <b>', familia: 'Destilados', unidad: 'botellas', activo: true, stock_minimo_camara: 2, ratio_por_100_pax: 0, proveedor_id: 1, dibujo: null }],
+    bebidas_ubicaciones: [['Cámara', 'camara'], ['Patio', 'patio'], ['Frigo Barra', 'frigo'], ['Enfermería', 'patio']].map(([nombre, tipo], i) => ({ id: i + 1, nombre, tipo, activa: true, orden: i })),
+    bebidas_camara_lotes: [{ id: 1, producto_id: 1, ubicacion_id: 1, cantidad: 6, caducidad: day(20), prioridad_barra: false }, { id: 2, producto_id: 2, ubicacion_id: 4, cantidad: 3, caducidad: '2099-12-31', prioridad_barra: false }],
     bebidas_proveedores: [{ id: 1, nombre: 'Dist. Granada', telefono_wa: '34600111222', dias_reparto: 'Lunes', activo: true }],
     daily_reports: [{ id: 1, fecha: day(), estado_salud: 'ok', resumen: 'Todo bien.', errores_dia: 0, mejoras: [], ajustes_ratios: [], created_at: new Date().toISOString() }],
   };
@@ -208,6 +208,25 @@ async function boss(browser, width) {
   await page.click('[data-stock-action="quick-out"][data-id="1"]');
   const op = await call('stock_sincronizar', (b) => b.p_operacion !== 'comprobar');
   assert.deepEqual([op.p_operacion, op.p_datos.producto_id, op.p_datos.cantidad], ['salida', 1, 1]);
+
+  // Cada sitio enseña lo suyo
+  const almacen = page.locator('#stock-almacen-list');
+  await page.click('[data-stock-action="place"][data-loc="4"]');
+  await almacen.getByText('Ginebra <b>').waitFor();
+  assert.equal(await almacen.getByText('Alhambra Especial').count(), 0);
+  await checkFits(page, `almacén, ${width}px`);
+
+  // Conteo: sitio, bebida por bebida, y al guardar, el pedido
+  await page.click('[data-stock-action="start-counting"]');
+  await page.click('[data-stock-action="count-place"][data-loc="4"]');
+  await page.fill('#count-value', '1');
+  await checkFits(page, `conteo, ${width}px`);
+  await page.keyboard.press('Enter');
+  await page.locator('#stock-dynamic-content').getByText('había 3, hay 1').waitFor();
+  await page.click('#stock-count-save');
+  const count = await call('stock_sincronizar', (b) => b.p_operacion === 'conteo');
+  assert.deepEqual(count.p_datos, { producto_id: 2, ubicacion_id: 4, cantidad: 1 });
+  await page.locator('#stock-dynamic-content').getByText('Imprimir lista').waitFor();
 
   assert.equal(await page.evaluate(() => window.__xss), undefined, 'se ha ejecutado código escrito en un nombre');
   assert.deepEqual(errors, []);

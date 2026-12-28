@@ -25,6 +25,9 @@ import {
   askStockAdvisor,
 } from './stockApi.js';
 import { renderApuntarView, renderApuntarListHTML, renderSheetHTML, countSaveLabel } from './viewApuntar.js';
+import { renderAlmacenView, renderAlmacenListHTML } from './viewAlmacen.js';
+import { renderConteoView, getCountProducts, countKey } from './viewConteo.js';
+import { drinkArt } from '../../utils/drinkArt.js';
 import { renderListaView, buildListText, buildPrintHTML } from './viewLista.js';
 import { renderProveedoresView } from './viewProveedores.js';
 import { renderFrigosView } from './viewFrigos.js';
@@ -41,7 +44,26 @@ const applyAlmacenSearch = debounce((value) => stockStore.setAlmacenSearch(value
 let isBusy = false;
 let lastRenderedTab = null;
 let sheetProductId = null;
+let countStep = null; // { locId, index }: por dónde va el conteo; null = eligiendo sitio
+let classic = localStorageFlag(); // la pantalla de antes, mientras se prueba la nueva
 const countDraft = loadCountDraft(); // "producto:ubicación" -> cantidad escrita
+
+function localStorageFlag() {
+  try { return localStorage.getItem('elguerra_stock_clasico') === '1'; } catch { return false; }
+}
+
+function goToCount(step) {
+  countStep = step;
+  renderStockModule(true);
+  window.scrollTo({ top: 0 });
+  if (step) document.getElementById('count-value')?.focus({ preventScroll: true });
+}
+
+/** La siguiente bebida del sitio; al acabar, otra vez a elegir sitio. */
+function nextCount() {
+  const last = getCountProducts(countStep.locId).length - 1;
+  goToCount(countStep.index < last ? { ...countStep, index: countStep.index + 1 } : null);
+}
 
 /** Un conteo a medias se conserva si se cierra la app, pero solo durante el mismo día. */
 function loadCountDraft() {
@@ -82,7 +104,7 @@ function renderSkeleton(tabsWrap, contentWrap) {
 function renderTabs() {
   const isAdmin = stockStore.isSuperadmin();
   const tabs = [
-    ['apuntar', 'Apuntar'],
+    ['apuntar', 'Almacén'],
     ...(isAdmin ? [['lista', 'Lista'], ['proveedores', 'Proveedores']] : []),
     ['frigos', 'Frigos'],
   ];
@@ -151,7 +173,7 @@ function renderStockModule(force = false) {
 
   const tab = stockStore.activeTab;
   if (!force && tab === lastRenderedTab && document.activeElement?.id === 'stock-almacen-search') {
-    document.getElementById('stock-almacen-list').innerHTML = renderApuntarListHTML(countDraft);
+    document.getElementById('stock-almacen-list').innerHTML = classic ? renderApuntarListHTML(countDraft) : renderAlmacenListHTML();
     return;
   }
   if (!force && tab === lastRenderedTab && isTyping(contentWrap)) return;
@@ -163,7 +185,11 @@ function renderStockModule(force = false) {
   if (tab === 'lista') contentWrap.innerHTML = renderListaView();
   else if (tab === 'proveedores') contentWrap.innerHTML = renderProveedoresView();
   else if (tab === 'frigos') contentWrap.innerHTML = renderFrigosView();
-  else contentWrap.innerHTML = renderApuntarView(countDraft);
+  else if (classic) contentWrap.innerHTML = renderApuntarView(countDraft);
+  else if (stockStore.counting) {
+    if (countStep && !getCountProducts(countStep.locId)[countStep.index]) countStep = null;
+    contentWrap.innerHTML = renderConteoView(countDraft, countStep);
+  } else contentWrap.innerHTML = renderAlmacenView();
 
   // Los desplegables abiertos siguen abiertos si la vista conserva su estructura
   const details = contentWrap.querySelectorAll('details');
@@ -176,6 +202,8 @@ function buildWhatsAppLink(provider, lines) {
   const msg = `Hola ${provider.nombre}, te paso el pedido para Restaurante El Guerra (Granada):\n\n${list}\n\n¡Muchas gracias!`;
   return `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
 }
+
+const readArt = (form) => ['shape', 'color', 'label'].map(n => form.querySelector(`[name="art-${n}"]`).value).join(':');
 
 /** Un 0 escrito es un 0; el valor por defecto solo se usa si el campo está vacío. */
 function readNumber(input, fallback) {
@@ -247,12 +275,20 @@ function record(ops, okMsg) {
 const NEEDS_NETWORK = 'Sin cobertura: guárdalo cuando vuelva la red';
 
 function countOp(productId, locId, cantidad) {
-  const locName = stockStore.getLocationById(locId)?.tipo === 'patio' ? 'Patio' : 'Cámara';
+  const locName = stockStore.getPlaceName(locId);
   return {
     tipo: 'conteo',
     texto: `Conteo de ${stockStore.getProductById(productId)?.nombre || 'bebida'} (${locName}): ${cantidad}`,
     datos: { producto_id: Number(productId), ubicacion_id: Number(locId), cantidad: Number(cantidad) },
   };
+}
+
+/** Tras contar, Dirección pasa a la lista: el pedido ya sale con lo que hay de verdad. */
+function finishCount() {
+  countStep = null;
+  stockStore.setCounting(false);
+  if (!classic && stockStore.isSuperadmin()) stockStore.setActiveTab('lista');
+  window.scrollTo({ top: 0 });
 }
 
 /** Guarda las cantidades una a una; lo que falle se queda escrito para reintentarlo. */
@@ -262,7 +298,7 @@ async function saveCount() {
     if (!record(entries.map(([key, value]) => countOp(...key.split(':'), value)), 'Conteo guardado')) return;
     countDraft.clear();
     persistCountDraft();
-    stockStore.setCounting(false);
+    finishCount();
     renderStockModule(true);
     return;
   }
@@ -278,7 +314,7 @@ async function saveCount() {
       countDraft.delete(key);
       persistCountDraft();
     }
-    stockStore.setCounting(false);
+    finishCount();
     showToast('Conteo guardado');
   } finally {
     await loadStockData(null, null, { force: true });
@@ -337,13 +373,50 @@ function setupDelegation() {
       return;
     }
 
+    if (action === 'place') {
+      stockStore.setPlace(Number(btn.dataset.loc) || null);
+      renderStockModule(true);
+      return;
+    }
+
+    if (action === 'toggle-classic') {
+      classic = !classic;
+      try { localStorage.setItem('elguerra_stock_clasico', classic ? '1' : '0'); } catch { /* solo hasta cerrar la app */ }
+      stockStore.clearAlmacenFilters();
+      renderStockModule(true);
+      window.scrollTo({ top: 0 });
+      return;
+    }
+
+    if (action === 'count-place') {
+      const locId = Number(btn.dataset.loc);
+      const index = getCountProducts(locId).findIndex(p => !countDraft.has(countKey(p.id, locId)));
+      goToCount({ locId, index: Math.max(0, index) });
+      return;
+    }
+    if (action === 'count-home') { goToCount(null); return; }
+    if (action === 'count-back') { goToCount({ ...countStep, index: Math.max(0, countStep.index - 1) }); return; }
+    if (action === 'count-same' || action === 'count-add') {
+      const input = document.getElementById('count-value');
+      const current = Number(input.dataset.current);
+      const typed = parseInt(input.value, 10);
+      const value = action === 'count-same' ? current : Math.max(0, (Number.isFinite(typed) ? typed : current) + Number(btn.dataset.delta));
+      input.value = String(value);
+      countDraft.set(input.dataset.key, value);
+      persistCountDraft();
+      if (action === 'count-same') nextCount();
+      return;
+    }
+
     if (action === 'toggle-counting') {
+      countStep = null;
       stockStore.setCounting(!stockStore.counting);
       renderStockModule(true);
       return;
     }
 
     if (action === 'start-counting') {
+      countStep = null;
       stockStore.clearAlmacenFilters();
       stockStore.setCounting(true);
       stockStore.setActiveTab('apuntar');
@@ -370,10 +443,9 @@ function setupDelegation() {
     if (action === 'quick-out') {
       const id = Number(btn.dataset.id);
       const prod = stockStore.getProductById(id);
-      // Desde la lista sale de Cámara y, si está a cero, del Patio
-      const fromCamera = stockStore.getCameraTotal(id) > 0;
-      const loc = Number(btn.dataset.loc) || (fromCamera ? stockStore.getMainCamera() : stockStore.getPatio())?.id;
-      const locName = stockStore.getLocationById(loc)?.tipo === 'patio' ? 'Patio' : 'Cámara';
+      // Sin decir de dónde, sale de Cámara y, si está a cero, del siguiente sitio que tenga
+      const loc = Number(btn.dataset.loc) || stockStore.getProductStores(prod).find(l => stockStore.getLocationValidTotal(id, l.id) > 0)?.id;
+      const locName = stockStore.getPlaceName(loc);
       record([{
         tipo: 'salida',
         texto: `−1 de ${prod?.nombre || ''} (${locName})`,
@@ -523,6 +595,7 @@ function setupDelegation() {
       else countDraft.delete(e.target.dataset.key);
       persistCountDraft();
       const saveBtn = document.getElementById('stock-count-save');
+      if (!saveBtn) return; // bebida por bebida: se guarda al final
       saveBtn.disabled = countDraft.size === 0;
       saveBtn.textContent = countSaveLabel(countDraft.size);
     }
@@ -532,6 +605,8 @@ function setupDelegation() {
     const receiveForm = e.target.closest('form[data-stock-form="receive-order"]');
     if (receiveForm) delete receiveForm.dataset.idemKey;
     if (e.target.dataset?.stockInput === 'draft-qty') renderStockModule(true);
+    const artForm = e.target.name?.startsWith('art-') && e.target.closest('form');
+    if (artForm) artForm.querySelector('[data-art-preview]').innerHTML = drinkArt({ dibujo: readArt(artForm) }, 'h-16 w-auto');
   });
 
   root.addEventListener('submit', (e) => {
@@ -541,8 +616,11 @@ function setupDelegation() {
     const kind = form.dataset.stockForm;
     const field = (name) => form.querySelector(`[name="${name}"]`);
 
-    if (kind === 'direct-batch') {
-      const caducidad = field('caducidad').value || getLocalDateString(180);
+    if (kind === 'count-step') {
+      nextCount();
+    } else if (kind === 'direct-batch') {
+      const spirit = stockStore.getProductById(field('producto_id').value)?.familia === 'Destilados';
+      const caducidad = spirit ? '2099-12-31' : field('caducidad').value || getLocalDateString(180);
       if (canQueueCounts()) {
         const id = Number(field('producto_id').value);
         const cantidad = Number(field('cantidad').value);
@@ -664,11 +742,13 @@ function setupDelegation() {
       };
       if (kind === 'edit-product') {
         payload.id = Number(form.dataset.id);
+        payload.unidad = field('unidad').value;
+        if (field('art-shape')) payload.dibujo = readArt(form);
         payload.ratio_por_100_pax = Math.max(0, readNumber(field('ratio_por_100_pax'), 0));
       } else {
         payload.nombre = field('nombre').value.trim();
         payload.familia = field('familia').value;
-        payload.unidad = payload.familia === 'Vinos' ? 'botellas' : 'cajas';
+        payload.unidad = ['Vinos', 'Destilados'].includes(payload.familia) ? 'botellas' : 'cajas';
       }
       runSafe(async () => {
         await saveProduct(payload);

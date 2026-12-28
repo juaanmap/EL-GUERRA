@@ -2,6 +2,7 @@
 import { stockStore } from '../../stores/StockStore.js';
 import { escapeHTML } from '../../utils/dom.js';
 import { getLocalDateString } from '../../utils/date.js';
+import { drinkArt, getArt, SHAPES, COLORS } from '../../utils/drinkArt.js';
 import { STATUS_META } from './viewApuntar.js';
 
 const FAMILIAS = ['Cervezas', 'Refrescos', 'Aguas', 'Vinos', 'Destilados', 'Otros'];
@@ -21,6 +22,28 @@ function providerSummary(products, orders) {
   return { text: 'Todo bien', cls: 'bg-[var(--eg-olive-soft)] text-[var(--eg-olive)]' };
 }
 
+const UNITS = ['cajas', 'botellas', 'barriles', 'packs'];
+
+/** Solo si la base de datos ya guarda el dibujo (SQL 13). */
+function artFields(p) {
+  if (!('dibujo' in p)) return '';
+  const art = getArt(p);
+  const select = (name, label, options, value) => `
+    <label class="min-w-0 text-xs text-[var(--eg-ink-soft)]">${label}
+      <select name="${name}" class="eg-input w-full h-11 px-1.5 mt-1">${options.map(([k, text]) => `<option value="${k}" ${k === value ? 'selected' : ''}>${text}</option>`).join('')}</select>
+    </label>`;
+  const colors = Object.entries(COLORS).map(([k, [text]]) => [k, text]);
+  return `
+    <div class="flex items-center gap-3 text-[var(--eg-ink)]">
+      <span data-art-preview class="shrink-0">${drinkArt(p, 'h-16 w-auto')}</span>
+      <div class="flex-1 min-w-0 grid grid-cols-3 gap-2">
+        ${select('art-shape', 'Dibujo', Object.entries(SHAPES), art[0])}
+        ${select('art-color', 'Color', colors, art[1])}
+        ${select('art-label', 'Etiqueta', colors, art[2])}
+      </div>
+    </div>`;
+}
+
 function renderProductRow(p) {
   const status = STATUS_META[stockStore.getStatus(p)];
   return `
@@ -34,6 +57,10 @@ function renderProductRow(p) {
         <label class="block text-xs text-[var(--eg-ink-soft)]">Proveedor
           <select name="proveedor_id" class="eg-input w-full h-11 px-2 mt-1">${providerOptions(p)}</select>
         </label>
+        <label class="block text-xs text-[var(--eg-ink-soft)]">Se cuenta por
+          <select name="unidad" class="eg-input w-full h-11 px-2 mt-1">${[...new Set([...UNITS, p.unidad])].map(u => `<option value="${escapeHTML(u)}" ${u === p.unidad ? 'selected' : ''}>${escapeHTML(u)}</option>`).join('')}</select>
+        </label>
+        ${artFields(p)}
         <div class="grid grid-cols-2 gap-2">
           <label class="text-xs text-[var(--eg-ink-soft)]">Mínimo que quieres tener
             <input type="number" name="stock_minimo_camara" min="0" inputmode="numeric" value="${Number(p.stock_minimo_camara || 0)}" class="eg-input w-full h-11 px-3 mt-1" />
@@ -64,9 +91,9 @@ function renderReceiveForm(order) {
               <label class="text-xs text-[var(--eg-ink-soft)]">Llegan
                 <input type="number" name="qty_rec" min="0" max="9999" inputmode="numeric" value="${left}" class="eg-input w-full h-11 px-2 mt-1 text-center font-bold" />
               </label>
-              <label class="text-xs text-[var(--eg-ink-soft)]">Caduca
+              ${stockStore.getProductById(l.producto_id)?.familia === 'Destilados' ? '<input type="hidden" name="cad_rec" value="2099-12-31" />' : `<label class="text-xs text-[var(--eg-ink-soft)]">Caduca
                 <input type="date" name="cad_rec" value="${getLocalDateString(180)}" class="eg-input min-w-0 w-full h-11 px-2 mt-1" />
-              </label>
+              </label>`}
             </div>
           </div>
         `;

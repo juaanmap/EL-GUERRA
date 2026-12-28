@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { stockStore } from '../src/stores/StockStore.js';
 import { getListGroups } from '../src/modules/stock/viewLista.js';
+import { countDue, getCountProducts, getCountChanges } from '../src/modules/stock/viewConteo.js';
+import { getArt } from '../src/utils/drinkArt.js';
 import { getLocalDateString as day } from '../src/utils/date.js';
 
 const CAMARA = 1;
@@ -120,5 +122,41 @@ describe('pedido y lista', () => {
     expect(stockStore.providers).toEqual([]);
     stockStore.setActiveTab('lista');
     expect(stockStore.activeTab).toBe('apuntar');
+  });
+});
+
+describe('Enfermería y conteo del domingo', () => {
+  const ENF = 3;
+  const ginebra = { id: 9, nombre: 'Ginebra', familia: 'Destilados', unidad: 'botellas', stock_minimo_camara: 1 };
+  const locations = [{ id: CAMARA, tipo: 'camara', activa: true }, { id: PATIO, tipo: 'patio', activa: true }, { id: ENF, tipo: 'patio', activa: true, nombre: 'Enfermería' }];
+  const sunday = new Date('2027-01-03T18:00:00');
+
+  it('el alcohol cuenta en el total y se cuenta solo en Enfermería', () => {
+    load({ products: [cerveza, ginebra], locations, batches: [lote(1, 4, 999, { producto_id: 9, ubicacion_id: ENF }), lote(2, 5, 90), lote(3, 9, 90, { ubicacion_id: PATIO })] });
+    expect(stockStore.getTotalValidStock(9)).toBe(4);
+    expect(stockStore.getTotalValidStock(1)).toBe(14);
+    expect([CAMARA, PATIO, ENF].map(id => getCountProducts(id).map(p => p.id))).toEqual([[1], [1], [9]]);
+    expect([CAMARA, PATIO, ENF].map(id => stockStore.getPlaceName(id))).toEqual(['Cámara', 'Patio', 'Enfermería']);
+  });
+  it('sin Enfermería dada de alta, el alcohol sigue en Cámara y Patio', () => {
+    load({ products: [ginebra] });
+    expect(stockStore.getProductStores(ginebra).map(l => l.id)).toEqual([CAMARA, PATIO]);
+  });
+  it('el alcohol toca un domingo sí y otro no', () => {
+    const counted = (id, days) => ({ producto_id: id, motivo: 'cuadre_semanal', cantidad: 1, created_at: ago(days) });
+    const due = (days) => { load({ products: [cerveza, ginebra], locations, usage: [counted(1, 7), counted(9, days)] }); return countDue(sunday); };
+    expect([due(7).spiritsDue, due(14).spiritsDue]).toEqual([false, true]);
+    expect(due(7).today).toBe(true);
+    expect(countDue(new Date('2027-01-04T18:00:00')).today).toBe(false);
+  });
+  it('antes de guardar enseña solo lo que cambia', () => {
+    load({ batches: [lote(1, 5, 90)] });
+    expect(getCountChanges(new Map([['1:1', 5], ['1:2', 3]])).map(c => [c.locId, c.before, c.after])).toEqual([[PATIO, 0, 3]]);
+  });
+  it('cada bebida tiene su dibujo, y manda el que elija Dirección', () => {
+    expect(getArt({ nombre: 'Alhambra 1925', familia: 'Cervezas' })).toEqual(['botella', 'verde', 'verde']);
+    expect(getArt({ nombre: 'Barril Alhambra', familia: 'Cervezas' })[0]).toBe('barril');
+    expect(getArt({ nombre: 'Alhambra 1925', familia: 'Cervezas', dibujo: 'lata:rojo:crema' })).toEqual(['lata', 'rojo', 'crema']);
+    expect(getArt({ nombre: 'X', familia: 'Rara', dibujo: '"><script>' })).toEqual(['botella', 'transparente', 'crema']);
   });
 });

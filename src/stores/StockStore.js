@@ -20,6 +20,7 @@ const INITIAL_STATE = {
   aiAdvice: null,
   aiLoading: false,
   counting: false,
+  place: null, // sitio que se mira en el almacén; null = todo
   stockFilter: 'TODOS', // 'TODOS' | 'FALTAN' | 'CADUCAN'
   almacenSearch: '',
   expandedReceiveOrderId: null,
@@ -38,6 +39,8 @@ class StockStore extends BaseStore {
   get batches() { return this.state.batches; }
   get fridgeStock() { return this.state.fridgeStock; }
   get providers() { return this.state.providers; }
+  get usage() { return this.state.usage; }
+  get place() { return this.state.place; }
   get orders() { return this.state.orders; }
   get movements() { return this.state.movements; }
   get events() { return this.state.events; }
@@ -248,9 +251,10 @@ class StockStore extends BaseStore {
   }
 
   clearAlmacenFilters() {
-    this.setState({ stockFilter: 'TODOS', almacenSearch: '' });
+    this.setState({ stockFilter: 'TODOS', almacenSearch: '', place: null });
   }
 
+  setPlace(place) { this.setState({ place }); }
   setStockFilter(stockFilter) { this.setState({ stockFilter }); }
   setCounting(counting) { this.setState({ counting: Boolean(counting) }); }
   setAlmacenSearch(almacenSearch) { this.setState({ almacenSearch }); }
@@ -297,6 +301,22 @@ class StockStore extends BaseStore {
     return this.state.locations.filter(l => (l.tipo === 'camara' || l.tipo === 'patio') && l.activa);
   }
 
+  /** Nombre corto: Cámara, Patio, o el suyo si hay más sitios (Enfermería). */
+  getPlaceName(id) {
+    const loc = this.getLocationById(id);
+    if (!loc) return '';
+    if (loc.id === this.getMainCamera()?.id) return 'Cámara';
+    return loc.id === this.getPatio()?.id ? 'Patio' : loc.nombre;
+  }
+
+  /** Dónde se guarda una bebida: el alcohol, en Enfermería; lo demás, en Cámara y Patio. Y donde quede algo apuntado. */
+  getProductStores(product) {
+    const main = [this.getMainCamera(), this.getPatio()].filter(Boolean);
+    const extra = this.getStorageLocations().filter(l => !main.includes(l));
+    const home = product.familia === 'Destilados' && extra.length > 0 ? extra : main;
+    return [...main, ...extra].filter(l => home.includes(l) || this.getBatchesForProduct(product.id, l.id).length > 0);
+  }
+
   getFridges() {
     return this.state.locations.filter(l => l.tipo === 'frigo' && l.activa);
   }
@@ -339,7 +359,7 @@ class StockStore extends BaseStore {
   }
 
   getTotalValidStock(productId) {
-    return this.getCameraTotal(productId) + this.getPatioTotal(productId);
+    return this.getStorageLocations().reduce((acc, l) => acc + this.getLocationValidTotal(productId, l.id), 0);
   }
 
   getWeeklyPax() {

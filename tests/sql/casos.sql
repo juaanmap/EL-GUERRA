@@ -220,3 +220,13 @@ end $$;
 select prueba.falla('reservar sin sesión',
   $$select crear_reserva_con_cliente(current_date + 1, 'Mediodía', '14:30', 'X', '611222333', 4, 'La Casona', '', '')$$);
 reset role;
+
+-- ========== ENFERMERÍA Y ALCOHOL ==========
+reset role;
+select set_config('request.jwt.claims', '', false);
+insert into bebidas_productos (tenant_id, nombre, familia, unidad) values ('el-guerra-granada', 'Ginebra', 'Destilados', 'botellas');
+insert into bebidas_ubicaciones (tenant_id, nombre, tipo, orden) values ('el-guerra-granada', 'Enfermería', 'patio', 90) on conflict do nothing;
+set role authenticated;
+select prueba.entrar(1);
+select stock_fijar_conteo((select id from bebidas_productos where nombre = 'Ginebra'), (select id from bebidas_ubicaciones where nombre = 'Enfermería'), 5);
+select prueba.igual('el alcohol contado no caduca', (select cantidad || '/' || caducidad from bebidas_camara_lotes l join bebidas_productos p on p.id = l.producto_id where p.nombre = 'Ginebra'), '5/2099-12-31');

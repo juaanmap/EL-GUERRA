@@ -57,12 +57,12 @@ export function buildPrintHTML() {
       <div style="margin-bottom:12pt">
         <h2 style="font-size:13pt;font-weight:700;margin:0 0 3pt;break-after:avoid">${escapeHTML(provider?.nombre || 'Sin proveedor')}${provider?.dias_reparto ? ` <span style="font-weight:400;font-size:10pt">(reparte: ${escapeHTML(provider.dias_reparto)})</span>` : ''}</h2>
         <table style="width:100%;border-collapse:collapse;font-size:11pt">
-          <thead><tr>${['Bebida', 'Cámara', 'Patio', 'En camino', 'Pedir', 'Recibido'].map((h, i) => `<th style="border-bottom:1.5pt solid #000;padding:3pt;text-align:${i === 0 ? 'left' : 'center'}">${h}</th>`).join('')}</tr></thead>
+          <thead><tr>${['Bebida', 'Cámara', stockStore.getStorageLocations().length > 2 ? 'Patio y Enf.' : 'Patio', 'En camino', 'Pedir', 'Recibido'].map((h, i) => `<th style="border-bottom:1.5pt solid #000;padding:3pt;text-align:${i === 0 ? 'left' : 'center'}">${h}</th>`).join('')}</tr></thead>
           <tbody>
             ${products.map(p => `
               <tr style="break-inside:avoid">
                 <td style="border-bottom:.5pt solid #777;padding:4pt 3pt">${escapeHTML(p.nombre)}</td>
-                ${[stockStore.getCameraTotal(p.id), stockStore.getPatioTotal(p.id), stockStore.getPendingQty(p.id) || '', stockStore.getDraftQty(p) || '', '']
+                ${[stockStore.getCameraTotal(p.id), stockStore.getTotalValidStock(p.id) - stockStore.getCameraTotal(p.id), stockStore.getPendingQty(p.id) || '', stockStore.getDraftQty(p) || '', '']
                   .map((v, i) => `<td style="border-bottom:.5pt solid #777;padding:4pt 3pt;text-align:center;width:13%;${i === 3 ? 'font-weight:700;font-size:13pt' : ''}">${v}</td>`).join('')}
               </tr>
             `).join('')}

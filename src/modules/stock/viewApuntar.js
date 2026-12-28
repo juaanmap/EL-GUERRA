@@ -5,6 +5,7 @@ import { emptyStateHTML } from '../../utils/emptyState.js';
 import { formatLocalDateTime } from '../../utils/date.js';
 import { matchesSearch } from '../../utils/text.js';
 import { icon } from '../../utils/icons.js';
+import { drinkArt } from '../../utils/drinkArt.js';
 
 const FAMILY_ORDER = ['Cervezas', 'Refrescos', 'Aguas', 'Vinos', 'Destilados', 'Otros'];
 
@@ -23,7 +24,7 @@ const MOVE_LABELS = {
   entrada_manual: 'Ha llegado',
 };
 
-function groupByFamily(products) {
+export function groupByFamily(products) {
   const groups = new Map();
   products.forEach(p => {
     const family = FAMILY_ORDER.includes(p.familia) ? p.familia : 'Otros';
@@ -33,7 +34,7 @@ function groupByFamily(products) {
   return FAMILY_ORDER.filter(f => groups.has(f)).map(f => [f, groups.get(f)]);
 }
 
-function hasExpiryAlert(product) {
+export function hasExpiryAlert(product) {
   return stockStore.getBatchesForProduct(product.id).some(b => b.daysLeft <= 45);
 }
 
@@ -82,7 +83,8 @@ export function renderApuntarView(countDraft) {
         <button type="button" id="stock-count-save" data-stock-action="save-count" ${countDraft.size === 0 ? 'disabled' : ''}
           class="eg-btn-primary w-full min-h-[52px] text-base shadow-lg disabled:opacity-60">${countSaveLabel(countDraft.size)}</button>
       </div>
-    ` : renderMovements()}
+    ` : `${renderMovements()}
+    <button type="button" data-stock-action="toggle-classic" class="block mx-auto min-h-[44px] px-3 text-sm underline text-[var(--eg-ink-soft)]">Usar la pantalla nueva, con dibujos</button>`}
   `;
 }
 
@@ -123,7 +125,7 @@ export function renderApuntarListHTML(countDraft) {
   `).join('');
 }
 
-function expiryNote(product) {
+export function expiryNote(product) {
   const batches = stockStore.getBatchesForProduct(product.id);
   const expired = stockStore.getExpiredTotal(product.id);
   if (expired > 0) return `${expired} caducada${expired === 1 ? '' : 's'}: retirar`;
@@ -133,9 +135,8 @@ function expiryNote(product) {
 }
 
 function renderQuickRow(p) {
-  const cam = stockStore.getCameraTotal(p.id);
-  const patio = stockStore.getPatioTotal(p.id);
-  const total = cam + patio;
+  const total = stockStore.getTotalValidStock(p.id);
+  const detail = stockStore.getProductStores(p).map(l => `${stockStore.getPlaceName(l.id)} ${stockStore.getLocationValidTotal(p.id, l.id)}`).join(' · ');
   const status = STATUS_META[stockStore.getStatus(p)];
   const expiry = expiryNote(p);
 
@@ -145,7 +146,7 @@ function renderQuickRow(p) {
         class="flex-1 min-w-0 flex items-center gap-3 text-left px-3.5 py-3 hover:bg-[var(--eg-surface-hover)]">
         <span class="flex-1 min-w-0">
           <span class="block font-semibold text-[15px] leading-snug text-[var(--eg-ink)]">${escapeHTML(p.nombre)}</span>
-          <span class="block text-xs text-[var(--eg-ink-soft)] mt-0.5 tabular-nums">Cámara ${cam} · Patio ${patio}</span>
+          <span class="block text-xs text-[var(--eg-ink-soft)] mt-0.5 tabular-nums">${escapeHTML(detail)}</span>
           ${expiry ? `<span class="block text-xs font-semibold text-rose-700 mt-0.5">${escapeHTML(expiry)}</span>` : ''}
         </span>
         <span class="shrink-0 text-right tabular-nums">
@@ -164,7 +165,6 @@ function renderQuickRow(p) {
 
 function renderCountRow(p, countDraft) {
   const field = (loc, label, current) => {
-    if (!loc) return '';
     const key = `${Number(p.id)}:${Number(loc.id)}`;
     return `
       <label class="block">
@@ -180,14 +180,13 @@ function renderCountRow(p, countDraft) {
     <div class="flex items-end justify-between gap-3 px-3.5 py-3">
       <p class="flex-1 min-w-0 self-center font-semibold text-[15px] leading-snug text-[var(--eg-ink)]">${escapeHTML(p.nombre)}</p>
       <div class="flex gap-2 shrink-0">
-        ${field(stockStore.getMainCamera(), 'Cámara', stockStore.getCameraTotal(p.id))}
-        ${field(stockStore.getPatio(), 'Patio', stockStore.getPatioTotal(p.id))}
+        ${stockStore.getProductStores(p).map(l => field(l, escapeHTML(stockStore.getPlaceName(l.id)), stockStore.getLocationValidTotal(p.id, l.id))).join('')}
       </div>
     </div>
   `;
 }
 
-function renderMovements() {
+export function renderMovements() {
   const moves = stockStore.movements;
   if (!stockStore.isSuperadmin() || moves.length === 0) return '';
   return `
@@ -210,24 +209,26 @@ function renderMovements() {
 
 /** Ficha de una bebida: todo lo que no es un simple −1. */
 export function renderSheetHTML(p) {
-  const cam = stockStore.getMainCamera();
-  const patio = stockStore.getPatio();
-  const camQty = stockStore.getCameraTotal(p.id);
   const patioQty = stockStore.getPatioTotal(p.id);
+  const expires = p.familia !== 'Destilados';
   const status = STATUS_META[stockStore.getStatus(p)];
   const batches = stockStore.getBatchesForProduct(p.id);
-  const locQty = [[cam, 'Cámara', camQty], [patio, 'Patio', patioQty]].filter(([loc]) => loc);
+  const locQty = stockStore.getProductStores(p)
+    .map(l => [l, escapeHTML(stockStore.getPlaceName(l.id)), stockStore.getLocationValidTotal(p.id, l.id)]);
+  const canChill = Boolean(stockStore.getMainCamera()) && locQty.some(([l]) => l.id === stockStore.getPatio()?.id);
+  const cols = locQty.length === 1 ? 'grid-cols-1' : 'grid-cols-2';
 
   return `
-    <div class="flex items-start justify-between gap-3">
-      <div>
+    <div class="flex items-start justify-between gap-3 text-[var(--eg-ink)]">
+      ${drinkArt(p, 'h-16 w-auto shrink-0')}
+      <div class="flex-1 min-w-0">
         <h3 id="stock-sheet-title" class="font-display text-xl font-semibold text-[var(--eg-ink)]">${escapeHTML(p.nombre)}</h3>
-        <p class="text-sm font-semibold ${status.text}">${status.label}: ${camQty + patioQty} ${escapeHTML(p.unidad)}</p>
+        <p class="text-sm font-semibold ${status.text}">${status.label}: ${stockStore.getTotalValidStock(p.id)} ${escapeHTML(p.unidad)}</p>
       </div>
       <button type="button" data-close-modal="stock-sheet" aria-label="Cerrar" class="eg-icon-btn w-11 h-11 text-xl">&times;</button>
     </div>
 
-    <div class="grid grid-cols-2 gap-2">
+    <div class="grid ${cols} gap-2">
       ${locQty.map(([loc, label, qty]) => `
         <div class="eg-card-muted p-3 text-center">
           <p class="text-sm text-[var(--eg-ink-soft)]">${label}</p>
@@ -237,7 +238,7 @@ export function renderSheetHTML(p) {
         </div>
       `).join('')}
     </div>
-    ${cam && patio ? `
+    ${canChill ? `
       <button type="button" data-stock-action="move-patio-cam" data-id="${Number(p.id)}" ${patioQty === 0 ? 'disabled' : ''}
         class="eg-btn-secondary w-full min-h-[48px] text-sm inline-flex items-center justify-center gap-2 disabled:opacity-40">
         Pasar 1 de Patio a Cámara ${icon('arrowRight', 'w-4 h-4')}
@@ -258,9 +259,9 @@ export function renderSheetHTML(p) {
             </select>
           </label>
         </div>
-        <label class="block text-xs text-[var(--eg-ink-soft)]">Caduca (si lo dejas vacío, en 6 meses)
+        ${expires ? `<label class="block text-xs text-[var(--eg-ink-soft)]">Caduca (si lo dejas vacío, en 6 meses)
           <input type="date" name="caducidad" class="eg-input w-full h-12 px-3 mt-1" />
-        </label>
+        </label>` : ''}
         <button type="submit" class="eg-btn-primary w-full min-h-[48px] text-sm">Guardar entrada</button>
       </form>
     </details>
@@ -268,7 +269,7 @@ export function renderSheetHTML(p) {
     <details class="eg-card">
       <summary class="p-3.5 text-sm font-semibold text-[var(--eg-ink)] cursor-pointer select-none">Corregir la cantidad</summary>
       <form data-stock-form="fix-count" data-id="${Number(p.id)}" class="p-3.5 pt-0 space-y-3">
-        <div class="grid grid-cols-2 gap-2">
+        <div class="grid ${cols} gap-2">
           ${locQty.map(([loc, label, qty]) => `
             <label class="text-xs text-[var(--eg-ink-soft)]">${label}
               <input type="number" data-loc="${Number(loc.id)}" data-current="${qty}" value="${qty}" min="0" max="9999" inputmode="numeric" required
@@ -281,10 +282,10 @@ export function renderSheetHTML(p) {
     </details>
 
     <details class="eg-card">
-      <summary class="p-3.5 text-sm font-semibold text-[var(--eg-ink)] cursor-pointer select-none">Rota o caducada</summary>
+      <summary class="p-3.5 text-sm font-semibold text-[var(--eg-ink)] cursor-pointer select-none">${expires ? 'Rota o caducada' : 'Rota'}</summary>
       <div class="p-3.5 pt-0 space-y-2">
-        <p class="text-xs text-[var(--eg-ink-soft)]">Se retira primero lo caducado y no cuenta como gasto.</p>
-        <div class="grid grid-cols-2 gap-2">
+        <p class="text-xs text-[var(--eg-ink-soft)]">${expires ? 'Se retira primero lo caducado y no cuenta como gasto.' : 'No cuenta como gasto.'}</p>
+        <div class="grid ${cols} gap-2">
           ${locQty.map(([loc, label, qty]) => `
             <button type="button" data-stock-action="lote-merma" data-id="${Number(p.id)}" data-loc="${Number(loc.id)}"
               ${qty + stockStore.getExpiredTotal(p.id, loc.id) === 0 ? 'disabled' : ''}
@@ -294,14 +295,14 @@ export function renderSheetHTML(p) {
       </div>
     </details>
 
-    ${batches.length > 0 ? `
+    ${expires && batches.length > 0 ? `
       <div>
         <p class="text-sm font-semibold text-[var(--eg-ink-soft)] mb-1.5">Caducidades</p>
         <ul class="eg-card divide-y divide-[var(--eg-border)] text-sm">
           ${batches.map(b => `
             <li class="flex items-center justify-between gap-2 px-3.5 py-2">
               <span class="tabular-nums ${b.daysLeft < 0 ? 'text-rose-700 font-semibold' : 'text-[var(--eg-ink)]'}">
-                ${Number(b.cantidad)} en ${stockStore.getLocationById(b.ubicacion_id)?.tipo === 'patio' ? 'Patio' : 'Cámara'} · ${b.daysLeft < 0 ? 'caducó' : 'caduca'} ${escapeHTML(String(b.caducidad).split('-').reverse().join('/'))}
+                ${Number(b.cantidad)} en ${escapeHTML(stockStore.getPlaceName(b.ubicacion_id))} · ${b.daysLeft < 0 ? 'caducó' : 'caduca'} ${escapeHTML(String(b.caducidad).split('-').reverse().join('/'))}
               </span>
               ${b.daysLeft >= 0 ? `
                 <button type="button" data-stock-action="lote-priority" data-id="${Number(b.id)}" data-current="${b.prioridad_barra ? '1' : '0'}"
