@@ -6,7 +6,7 @@ import { customerStore } from '../stores/CustomerStore.js';
 import { stockStore } from '../stores/StockStore.js';
 import { waitlistStore } from '../stores/WaitlistStore.js';
 import { loadStockData } from './stock/stockApi.js';
-import { showToast, syncZoneSelects, createRateLimiter } from '../utils/dom.js';
+import { showToast, showError, syncZoneSelects, createRateLimiter } from '../utils/dom.js';
 import { getLocalDateString, normalizeTime } from '../utils/date.js';
 import { icon } from '../utils/icons.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, TENANT_ID } from '../config.js';
@@ -160,8 +160,15 @@ export async function handleLogin(e) {
   btn.textContent = 'Entrar al Panel';
 
   if (error) {
-    rateLimiter.recordFailedAttempt(email);
-    errEl.textContent = 'Credenciales incorrectas o usuario no autorizado.';
+    const isNetworkOrServer = !error.status || error.status >= 500;
+    if (isNetworkOrServer) {
+      errEl.textContent = 'No hay conexión con el servidor. Revisa la cobertura y vuelve a intentarlo.';
+    } else if (error.status === 429) {
+      errEl.textContent = 'Demasiados intentos seguidos. Espera un minuto y vuelve a probar.';
+    } else {
+      rateLimiter.recordFailedAttempt(email);
+      errEl.textContent = 'Credenciales incorrectas o usuario no autorizado.';
+    }
     errEl.classList.remove('hidden');
     return;
   }
@@ -188,7 +195,7 @@ async function unlockApp() {
     .eq('id', user.id)
     .maybeSingle();
 
-  if (error) showToast('Error cargando perfil: ' + error.message, true);
+  if (error) showError('Error cargando perfil', error, 'auth');
 
   currentUserRole = perfil?.rol || 'sala';
   document.getElementById('auth-screen')?.classList.add('hidden');
@@ -356,7 +363,7 @@ async function reloadBookingsOnly() {
     .eq('fecha', selectedDate);
 
   if (error) {
-    showToast('Error actualizando reservas: ' + error.message, true);
+    showError('Error actualizando reservas', error, 'auth');
     return;
   }
   bookingStore.setBookings(mapBookings(data));
@@ -371,7 +378,7 @@ async function reloadWaitlistOnly() {
     .eq('fecha', selectedDate);
 
   if (error) {
-    showToast('Error actualizando lista de espera: ' + error.message, true);
+    showError('Error actualizando lista de espera', error, 'auth');
     return;
   }
   waitlistStore.setItems(mapWaitlist(data));
@@ -407,7 +414,7 @@ export async function reloadBookingsAndCustomers() {
   ]);
 
   if (resReservas.error || resClientes.error) {
-    showToast('Error actualizando reservas: ' + (resReservas.error || resClientes.error).message, true);
+    showError('Error actualizando reservas', (resReservas.error || resClientes.error), 'auth');
     return;
   }
 
@@ -428,7 +435,7 @@ export async function loadInitialData() {
 
   const firstError = resZonas.error || resCierres.error || resClientes.error || resReservas.error || resEspera.error;
   if (firstError) {
-    showToast('Error cargando datos: ' + firstError.message, true);
+    showError('Error cargando datos', firstError, 'auth');
     return;
   }
 

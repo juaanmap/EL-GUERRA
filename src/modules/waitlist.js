@@ -3,7 +3,8 @@ import { waitlistStore } from '../stores/WaitlistStore.js';
 import { zoneStore } from '../stores/ZoneStore.js';
 import { getDB, reloadBookingsAndCustomers } from './auth.js';
 import { clearBookingForm } from './bookings.js';
-import { showToast, escapeHTML } from '../utils/dom.js';
+import { showToast, showError, escapeHTML } from '../utils/dom.js';
+import { emptyStateHTML, focusBookingForm } from '../utils/emptyState.js';
 import { normalizeTime } from '../utils/date.js';
 import { cleanPhone, validateBookingForm } from '../utils/validation.js';
 import { TENANT_ID } from '../config.js';
@@ -15,6 +16,11 @@ export function initWaitlist() {
   document.getElementById('btn-add-waitlist')?.addEventListener('click', addFormToWaitlist);
 
   document.getElementById('waitlist-container')?.addEventListener('click', (e) => {
+    if (e.target.closest('[data-empty-action]')) {
+      focusBookingForm();
+      showToast('Rellena los datos y pulsa "A Lista de Espera"');
+      return;
+    }
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
     const id = Number(btn.dataset.id);
@@ -75,7 +81,7 @@ export async function addFormToWaitlist() {
 
     if (error) {
       waitlistStore.removeItem(tempId);
-      showToast('Error lista de espera: ' + error.message, true);
+      showError('Error lista de espera', error, 'waitlist');
       return;
     }
 
@@ -111,13 +117,13 @@ export async function promoteWaitlist(id) {
 
   if (rpcError) {
     waitlistStore.addItem(item);
-    showToast('Error pasando a reservas: ' + rpcError.message, true);
+    showError('Error pasando a reservas', rpcError, 'waitlist');
     return;
   }
 
   const { error: deleteError } = await db.from('lista_espera').delete().eq('id', id);
   if (deleteError) {
-    showToast('Reserva creada, pero no se quitó de espera: ' + deleteError.message, true);
+    showError('Reserva creada, pero no se quitó de espera', deleteError, 'waitlist');
   }
 
   await reloadBookingsAndCustomers();
@@ -133,7 +139,7 @@ export async function removeWaitlist(id) {
   const { error } = await db.from('lista_espera').delete().eq('id', id);
   if (error) {
     waitlistStore.addItem(removedItem);
-    showToast('Error quitando de lista de espera: ' + error.message, true);
+    showError('Error quitando de lista de espera', error, 'waitlist');
   }
 }
 
@@ -146,7 +152,12 @@ function renderWaitlist() {
   if (!container) return;
 
   if (turnoWaitlist.length === 0) {
-    container.innerHTML = '<p class="p-5 text-xs text-[var(--eg-ink-muted)] text-center">No hay clientes en lista de espera para este turno.</p>';
+    container.innerHTML = emptyStateHTML({
+      text: 'Nadie en lista de espera para este turno.',
+      action: 'new-waitlist',
+      label: 'Añadir a espera',
+      iconName: 'users',
+    });
     return;
   }
 

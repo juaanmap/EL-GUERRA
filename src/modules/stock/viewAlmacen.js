@@ -2,6 +2,7 @@
 import { stockStore } from '../../stores/StockStore.js';
 import { escapeHTML } from '../../utils/dom.js';
 import { getLocalDateString } from '../../utils/date.js';
+import { emptyStateHTML } from '../../utils/emptyState.js';
 import { normalizeText } from '../../utils/text.js';
 import { icon } from '../../utils/icons.js';
 
@@ -48,7 +49,7 @@ export function renderAlmacenShell() {
     </div>
 
     <!-- 2. ENTRADA MANUAL DE LOTE -->
-    <details class="eg-card">
+    <details id="stock-new-batch" class="eg-card">
       <summary class="p-3.5 font-semibold text-[var(--eg-ink)] text-sm cursor-pointer select-none">
         + Registrar entrada manual de lote (Cámara o Patio)
       </summary>
@@ -143,7 +144,17 @@ export function renderAlmacenListHTML() {
   });
 
   if (products.length === 0) {
-    return '<p class="col-span-full py-10 text-center text-[var(--eg-ink-muted)] text-xs">No hay bebidas con este filtro.</p>';
+    const isFiltered = Boolean(search) || family !== 'TODAS' || filter !== 'TODOS';
+    const isAdmin = stockStore.isSuperadmin();
+    const empty = isFiltered
+      ? emptyStateHTML({ text: 'Ninguna bebida coincide con los filtros.', action: 'clear-stock-filters', label: 'Quitar filtros' })
+      : emptyStateHTML({
+          text: isAdmin ? 'Todavía no hay bebidas en el catálogo.' : 'Todavía no hay bebidas. Pide a Dirección que las dé de alta.',
+          action: isAdmin ? 'go-catalog' : '',
+          label: 'Añadir bebida',
+          iconName: 'wine',
+        });
+    return `<div class="col-span-full">${empty}</div>`;
   }
 
   return products.map(p => {
@@ -265,7 +276,12 @@ export function renderAlmacenListHTML() {
               `;
             }).join('')}
           </div>
-        ` : ''}
+        ` : `
+          <div class="border-t border-[var(--eg-border)] pt-2.5 flex items-center justify-between gap-2">
+            <span class="text-[11px] text-[var(--eg-ink-muted)]">Sin lotes registrados.</span>
+            <button type="button" data-stock-action="new-batch" data-id="${Number(p.id)}" class="eg-btn-secondary min-h-[40px] sm:min-h-0 text-[11px] px-3 py-1.5">+ Meter lote</button>
+          </div>
+        `}
       </div>
     `;
   }).join('');

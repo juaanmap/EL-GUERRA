@@ -225,6 +225,10 @@ class StockStore extends BaseStore {
     this.setState({ activeTab: tab });
   }
 
+  clearAlmacenFilters() {
+    this.setState({ almacenFamily: 'TODAS', almacenFilter: 'TODOS', almacenSearch: '' });
+  }
+
   setAlmacenFamily(almacenFamily) { this.setState({ almacenFamily }); }
   setAlmacenFilter(almacenFilter) { this.setState({ almacenFilter }); }
   setAlmacenSearch(almacenSearch) { this.setState({ almacenSearch }); }

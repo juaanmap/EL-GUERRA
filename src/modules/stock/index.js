@@ -26,7 +26,7 @@ import { renderCuadranteView } from './viewCuadrante.js';
 import { renderAlmacenShell, renderAlmacenListHTML } from './viewAlmacen.js';
 import { renderFrigosView } from './viewFrigos.js';
 import { renderFinanzasView } from './viewFinanzas.js';
-import { showToast, escapeHTML } from '../../utils/dom.js';
+import { showToast, showError, escapeHTML } from '../../utils/dom.js';
 import { getLocalDateString } from '../../utils/date.js';
 import { debounce } from '../../utils/text.js';
 import { icon } from '../../utils/icons.js';
@@ -246,6 +246,11 @@ function buildWhatsAppLink(provider, lines, totalEur) {
   return `${base}?text=${encodeURIComponent(msg)}`;
 }
 
+function reportStockError(err) {
+  if (err?.isBusiness) showToast(err.message, true);
+  else showError('No se pudo guardar', err, 'stock');
+}
+
 async function runSafe(fn, okMsg = '') {
   if (isBusy) return;
   isBusy = true;
@@ -253,7 +258,7 @@ async function runSafe(fn, okMsg = '') {
     await fn();
     if (okMsg) showToast(okMsg);
   } catch (err) {
-    showToast(err?.message || 'Error en la operación', true);
+    reportStockError(err);
   } finally {
     isBusy = false;
   }
@@ -277,7 +282,7 @@ async function runOptimistic({ applyLocal, remoteCall, okMsg }) {
     if (wasOnlyPending && local.prevBatches) {
       stockStore.restoreBatches(local.prevBatches);
     }
-    showToast('No se pudo guardar: ' + (err?.message || 'error de red'), true);
+    reportStockError(err);
     endOptimisticOp({ forceReload: true });
   }
 }
@@ -287,6 +292,19 @@ function setupDelegation() {
   if (!root) return;
 
   root.addEventListener('click', (e) => {
+    const emptyAction = e.target.closest('[data-empty-action]')?.dataset.emptyAction;
+    if (emptyAction === 'clear-stock-filters') {
+      applyAlmacenSearch.cancel();
+      stockStore.clearAlmacenFilters();
+      renderStockModule(true);
+      return;
+    }
+    if (emptyAction === 'go-catalog') {
+      stockStore.setActiveTab('finanzas');
+      root.querySelector('form[data-stock-form="new-product"] [name="nombre"]')?.focus();
+      return;
+    }
+
     const btn = e.target.closest('[data-stock-action]');
     if (!btn) return;
     const action = btn.dataset.stockAction;
@@ -307,6 +325,16 @@ function setupDelegation() {
     if (action === 'almacen-filter') {
       stockStore.setAlmacenFilter(btn.dataset.filter);
       renderStockModule(true);
+      return;
+    }
+
+    if (action === 'new-batch') {
+      const panel = document.getElementById('stock-new-batch');
+      if (!panel) return;
+      panel.open = true;
+      panel.querySelector('[name="producto_id"]').value = btn.dataset.id;
+      panel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      panel.querySelector('[name="cantidad"]').focus({ preventScroll: true });
       return;
     }
 
@@ -401,7 +429,7 @@ function setupDelegation() {
         .catch(err => {
           stockStore.setAiLoading(false);
           renderStockModule(true);
-          showToast(err.message, true);
+          showError('Asesor IA', err, 'asesor_ia');
         });
       return;
     }

@@ -3,7 +3,7 @@ import { zoneStore } from '../stores/ZoneStore.js';
 import { bookingStore } from '../stores/BookingStore.js';
 import { getDB, reloadBookingsAndCustomers } from './auth.js';
 import { closeRainModal } from './ui.js';
-import { showToast, escapeHTML, syncZoneSelects } from '../utils/dom.js';
+import { showToast, showError, escapeHTML, syncZoneSelects } from '../utils/dom.js';
 import { TENANT_ID } from '../config.js';
 
 export function initRain() {
@@ -60,7 +60,7 @@ async function handleRainToggle() {
     const db = getDB();
     const { error } = await db.from('cierres_zona').upsert(rows, { onConflict: 'tenant_id,fecha,zona_nombre' });
     if (error) {
-      showToast('Error actualizando estado de exterior: ' + error.message, true);
+      showError('Error actualizando estado de exterior', error, 'rain');
       return;
     }
 
@@ -114,7 +114,7 @@ async function relocateAllTo(targetZone) {
     await reloadBookingsAndCustomers();
 
     if (firstError) {
-      showToast('Algunas reservas no pudieron reubicarse: ' + firstError.message, true);
+      showError('Algunas reservas no pudieron reubicarse', firstError, 'rain');
       return;
     }
 

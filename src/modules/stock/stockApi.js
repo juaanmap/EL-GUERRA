@@ -1,8 +1,13 @@
 // src/modules/stock/stockApi.js
 import { stockStore } from '../../stores/StockStore.js';
-import { showToast } from '../../utils/dom.js';
+import { showToast, showError } from '../../utils/dom.js';
 import { getLocalDateString } from '../../utils/date.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, TENANT_ID } from '../../config.js';
+
+/** Respuesta esperable del almacén (sin stock, caducado...): se avisa, pero no es un fallo técnico */
+function businessError(msg) {
+  return Object.assign(new Error(msg), { isBusiness: true });
+}
 
 const RPC_TIMEOUT_MS = 10_000;
 const AI_TIMEOUT_MS = 14_000;
@@ -94,7 +99,7 @@ export async function loadStockData(client, role, { force = false } = {}) {
   } catch (err) {
     if (reqId === loadSeq) {
       stockStore.setLoading(false);
-      showToast(err.message, true);
+      showError('No se pudo cargar el stock', err, 'stock');
     }
     return;
   }
@@ -112,7 +117,7 @@ export async function loadStockData(client, role, { force = false } = {}) {
 
   if (firstErr) {
     stockStore.setLoading(false);
-    showToast('Error cargando stock: ' + firstErr.message, true);
+    showError('Error cargando stock', firstErr, 'stock');
     return;
   }
 
@@ -160,7 +165,7 @@ export async function rpcSalidaRapida({
     })
   );
   if (error) throw new Error(error.message);
-  if (data && data.ok === false) throw new Error(data.mensaje || 'Sin stock válido');
+  if (data && data.ok === false) throw businessError(data.mensaje || 'Sin stock válido');
   if (!skipReload) await loadStockData(null, null, { force: true });
   return data;
 }
@@ -177,7 +182,7 @@ export async function rpcMoverPatioCamara({
     })
   );
   if (error) throw new Error(error.message);
-  if (data && data.ok === false) throw new Error(data.mensaje || 'Sin stock en Patio');
+  if (data && data.ok === false) throw businessError(data.mensaje || 'Sin stock en Patio');
   if (!skipReload) await loadStockData(null, null, { force: true });
   return data;
 }

@@ -3,6 +3,7 @@ import { customerStore } from '../stores/CustomerStore.js';
 import { showToast, escapeHTML } from '../utils/dom.js';
 import { switchTab } from './ui.js';
 import { lookupCustomer } from './bookings.js';
+import { emptyStateHTML, focusBookingForm } from '../utils/emptyState.js';
 import { icon } from '../utils/icons.js';
 import { debounce } from '../utils/text.js';
 
@@ -19,6 +20,18 @@ export function initCRM() {
   }));
 
   const handleQuickBook = (e) => {
+    const emptyBtn = e.target.closest('[data-empty-action]');
+    if (emptyBtn?.dataset.emptyAction === 'clear-crm-search') {
+      if (search) search.value = '';
+      customerStore.setSearchQuery('');
+      return;
+    }
+    if (emptyBtn) {
+      switchTab('servicio');
+      focusBookingForm();
+      return;
+    }
+
     const btn = e.target.closest('[data-quick-book]');
     if (!btn) return;
     quickBookFromCrm(btn.dataset.quickBook);
@@ -55,11 +68,11 @@ function renderCrmTable() {
   renderLoadMore(filtered.length, matches.length);
 
   if (filtered.length === 0) {
-    const msg = customerStore.searchQuery
-      ? 'Ningún cliente coincide con la búsqueda.'
-      : 'Aún no hay clientes guardados en el fichero.';
-    if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-[var(--eg-ink-muted)] text-xs">${msg}</td></tr>`;
-    if (mobileList) mobileList.innerHTML = `<p class="py-10 px-4 text-center text-[var(--eg-ink-muted)] text-xs">${msg}</p>`;
+    const empty = customerStore.searchQuery
+      ? emptyStateHTML({ text: 'Ningún cliente coincide con la búsqueda.', action: 'clear-crm-search', label: 'Limpiar búsqueda' })
+      : emptyStateHTML({ text: 'Aún no hay clientes. Se guardan solos al apuntar una reserva.', action: 'new-booking', label: 'Nueva reserva', iconName: 'users' });
+    if (tbody) tbody.innerHTML = `<tr><td colspan="6">${empty}</td></tr>`;
+    if (mobileList) mobileList.innerHTML = empty;
     return;
   }
 

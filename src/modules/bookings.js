@@ -6,10 +6,11 @@ import { customerStore } from '../stores/CustomerStore.js';
 import { waitlistStore } from '../stores/WaitlistStore.js';
 import { getDB, reloadBookingsAndCustomers } from './auth.js';
 import { closeEditModal } from './ui.js';
-import { showToast, escapeHTML, syncZoneSelects } from '../utils/dom.js';
+import { showToast, showError, escapeHTML, syncZoneSelects } from '../utils/dom.js';
 import { normalizeTime } from '../utils/date.js';
 import { isValidPhone, cleanPhone, validateBookingForm } from '../utils/validation.js';
 import { matchesSearch, debounce } from '../utils/text.js';
+import { emptyStateHTML, focusBookingForm } from '../utils/emptyState.js';
 import { icon } from '../utils/icons.js';
 import { TENANT_ID } from '../config.js';
 
@@ -111,6 +112,13 @@ function setupDelegatedActions() {
   });
 
   const handleListClick = (e) => {
+    const emptyBtn = e.target.closest('[data-empty-action]');
+    if (emptyBtn) {
+      if (emptyBtn.dataset.emptyAction === 'clear-booking-filters') clearBookingFilters();
+      else focusBookingForm();
+      return;
+    }
+
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
     const id = Number(btn.dataset.id);
@@ -134,6 +142,14 @@ function setupDelegatedActions() {
     el?.addEventListener('click', handleListClick);
     el?.addEventListener('change', handleListChange);
   });
+}
+
+function clearBookingFilters() {
+  const search = document.getElementById('booking-search');
+  const status = document.getElementById('status-filter');
+  if (search) search.value = '';
+  if (status) status.value = 'TODOS';
+  zoneStore.setZoneFilter('TODAS'); // repinta la lista
 }
 
 function setupEditModalForm() {
@@ -215,7 +231,7 @@ async function addManualBooking(e) {
     });
 
     if (error) {
-      showToast('Error al guardar reserva: ' + error.message, true);
+      showError('Error al guardar reserva', error, 'bookings');
       return;
     }
 
@@ -299,7 +315,7 @@ async function toggleZoneActive(zoneName) {
   if (error) {
     zoneStore.setZoneActive(zoneName, !newActive);
     syncZoneSelects(zoneStore.zones);
-    showToast('Error actualizando estado del salón: ' + error.message, true);
+    showError('Error actualizando estado del salón', error, 'bookings');
     return;
   }
 
@@ -484,12 +500,12 @@ function renderBookings() {
   list.sort((a, b) => a.time.localeCompare(b.time));
 
   if (list.length === 0) {
-    if (tbody) {
-      tbody.innerHTML = '<tr><td colspan="6" class="py-10 text-center text-[var(--eg-ink-muted)] text-xs">No hay reservas registradas con este filtro.</td></tr>';
-    }
-    if (mobileList) {
-      mobileList.innerHTML = '<p class="py-10 px-4 text-center text-[var(--eg-ink-muted)] text-xs">No hay reservas registradas con este filtro.</p>';
-    }
+    const isFiltered = Boolean(query) || statusFilter !== 'TODOS' || currentZoneFilter !== 'TODAS';
+    const empty = isFiltered
+      ? emptyStateHTML({ text: 'Ninguna reserva coincide con los filtros.', action: 'clear-booking-filters', label: 'Quitar filtros' })
+      : emptyStateHTML({ text: `Todavía no hay reservas para ${currentTurno}.`, action: 'new-booking', label: 'Nueva reserva', iconName: 'calendar' });
+    if (tbody) tbody.innerHTML = `<tr><td colspan="6">${empty}</td></tr>`;
+    if (mobileList) mobileList.innerHTML = empty;
     return;
   }
 
@@ -622,7 +638,7 @@ async function markReconfirmed(id) {
   const { error } = await db.from('reservas').update({ confirmada_wa: true }).eq('id', id);
   if (error) {
     bookingStore.updateBooking(id, { waConfirmed: oldWaConfirmed });
-    showToast('Error al reconfirmar: ' + error.message, true);
+    showError('Error al reconfirmar', error, 'bookings');
     return;
   }
   showToast('Reserva marcada como reconfirmada');
@@ -638,7 +654,7 @@ async function moveBookingZone(id, newZone) {
   const { error } = await db.from('reservas').update({ zona: newZone }).eq('id', id);
   if (error) {
     bookingStore.updateBooking(id, { zone: oldZone });
-    showToast('Error moviendo reserva: ' + error.message, true);
+    showError('Error moviendo reserva', error, 'bookings');
     return;
   }
   showToast(`Reserva movida a ${newZone}`);
@@ -654,7 +670,7 @@ async function confirmGroup(id) {
   const { error } = await db.from('reservas').update({ estado: 'Confirmada' }).eq('id', id);
   if (error) {
     bookingStore.updateBooking(id, { status: oldStatus });
-    showToast('Error confirmando grupo: ' + error.message, true);
+    showError('Error confirmando grupo', error, 'bookings');
     return;
   }
   showToast('Grupo confirmado');
@@ -670,7 +686,7 @@ async function deleteBooking(id) {
   const { error } = await db.from('reservas').update({ estado: 'Cancelada' }).eq('id', id);
   if (error) {
     bookingStore.updateBooking(id, { status: oldStatus });
-    showToast('Error al cancelar reserva: ' + error.message, true);
+    showError('Error al cancelar reserva', error, 'bookings');
     return;
   }
 
@@ -692,7 +708,7 @@ async function restoreBooking(id) {
   const { error } = await db.from('reservas').update({ estado: 'Confirmada' }).eq('id', id);
   if (error) {
     bookingStore.updateBooking(id, { status: oldStatus });
-    showToast('Error al reactivar reserva: ' + error.message, true);
+    showError('Error al reactivar reserva', error, 'bookings');
     return;
   }
   showToast('Reserva reactivada');
@@ -759,7 +775,7 @@ async function saveEditedBooking(e) {
         zone: oldData.zone,
         notes: oldData.notes
       });
-      showToast('Error actualizando reserva: ' + error.message, true);
+      showError('Error actualizando reserva', error, 'bookings');
       return;
     }
 

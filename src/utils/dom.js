@@ -23,7 +23,17 @@ export function showToast(msg, isError = false) {
   toastTimer = setTimeout(() => {
     t.classList.add('opacity-0');
     toastTimer = null;
-  }, 3500);
+  }, isError ? 6000 : 3500);
+}
+
+/**
+ * Fallo técnico (red, base de datos): avisa en pantalla y lo manda a la caja negra.
+ * Para avisos de validación o de negocio, usar showToast(msg, true).
+ */
+export function showError(context, error, origen = 'operacion') {
+  const reason = error?.message || String(error || 'error desconocido');
+  showToast(`${context}: ${reason}`, true);
+  document.dispatchEvent(new CustomEvent('app:error', { detail: { context, reason, origen, code: error?.code || '' } }));
 }
 
 export function applySavedTheme() {

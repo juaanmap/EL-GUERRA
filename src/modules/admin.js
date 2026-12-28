@@ -5,7 +5,7 @@ import { customerStore } from '../stores/CustomerStore.js';
 import { getDB, getCurrentUserRole } from './auth.js';
 import { loadStockData } from './stock/stockApi.js';
 import { logAppEvent } from '../utils/logger.js';
-import { showToast, escapeHTML, toggleDarkMode } from '../utils/dom.js';
+import { showToast, showError, escapeHTML, toggleDarkMode } from '../utils/dom.js';
 import { getLocalDateString, normalizeTime } from '../utils/date.js';
 import { exportClientsCSV, exportReservasCSV } from '../utils/export.js';
 import { icon } from '../utils/icons.js';
@@ -258,7 +258,7 @@ async function applySuggestedRatio(productId, nextRatio, productName, btnEl) {
   if (error) {
     btnEl.disabled = false;
     btnEl.textContent = 'Aplicar ratio';
-    showToast('Error actualizando ratio: ' + error.message, true);
+    showError('Error actualizando ratio', error, 'admin');
     return;
   }
 
@@ -366,7 +366,7 @@ async function resolveAppLog(id) {
     .eq('tenant_id', TENANT_ID);
 
   if (error) {
-    showToast('Error al marcar como resuelto: ' + error.message, true);
+    showError('Error al marcar como resuelto', error, 'admin');
     return;
   }
   showToast('Incidencia marcada como resuelta');
@@ -382,7 +382,7 @@ async function resolveAllAppLogs() {
     .eq('resuelto', false);
 
   if (error) {
-    showToast('Error limpiando registros: ' + error.message, true);
+    showError('Error limpiando registros', error, 'admin');
     return;
   }
   showToast('Todos los registros pendientes marcados como resueltos');
@@ -592,7 +592,7 @@ async function saveZoneCapacity(zoneId, zoneName) {
   const { error } = await db.from('zonas').update({ aforo_orientativo: newCap }).eq('id', zoneId);
   if (error) {
     zoneStore.updateZoneCapacity(zoneId, oldCap);
-    showToast('Error guardando aforo: ' + error.message, true);
+    showError('Error guardando aforo', error, 'admin');
     return;
   }
   showToast(`Aforo de ${zoneName} actualizado a ${newCap} pax`);
@@ -611,7 +611,7 @@ async function handleAdminPasswordUpdate(e) {
   const db = getDB();
   const { error } = await db.auth.updateUser({ password: newPassword });
   if (error) {
-    showToast('Error al cambiar contraseña: ' + error.message, true);
+    showError('Error al cambiar contraseña', error, 'admin');
     return;
   }
   input.value = '';
