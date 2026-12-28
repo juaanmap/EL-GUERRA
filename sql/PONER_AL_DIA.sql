@@ -1,0 +1,290 @@
+-- El Guerra · PONER AL DÍA. Junta los archivos 02c, 03, 04 y 05: con este no hace falta ninguno de los otros.
+-- Se puede ejecutar varias veces. No borra datos. Si algo falla, no se aplica nada.
+begin;
+
+-- ==================== 02c_permisos_finos ====================
+-- Sobra: trg_protect_perfil_fields ya impedía cambiarse el rol
+drop trigger if exists proteger_rol_perfil on public.perfiles;
+drop function if exists public.proteger_rol_perfil();
+
+-- Solo el historial y las cantidades quedan cerrados: se cambian mediante las funciones stock_*.
+-- Las políticas nuevas son: leer, cualquiera del restaurante; escribir el catálogo, solo superadmin.
+drop policy if exists tenant_all_bebidas_movimientos on public.bebidas_movimientos;
+drop policy if exists tenant_read_bebidas_movimientos on public.bebidas_movimientos;
+create policy tenant_read_bebidas_movimientos on public.bebidas_movimientos
+  for select to authenticated using (tenant_id = public.current_tenant_id());
+
+do $$
+declare t text;
+begin
+  foreach t in array array['bebidas_productos', 'bebidas_ubicaciones', 'bebidas_frigo_stock', 'eventos_semana'] loop
+    execute format('drop policy if exists %I on public.%I', 'tenant_all_' || t, t);
+    execute format('drop policy if exists %I on public.%I', 'tenant_read_' || t, t);
+    execute format('drop policy if exists %I on public.%I', 'superadmin_write_' || t, t);
+    execute format('create policy %I on public.%I for select to authenticated using (tenant_id = public.current_tenant_id())', 'tenant_read_' || t, t);
+    execute format('create policy %I on public.%I for all to authenticated
+      using (tenant_id = public.current_tenant_id() and public.current_user_role() = ''superadmin'')
+      with check (tenant_id = public.current_tenant_id() and public.current_user_role() = ''superadmin'')', 'superadmin_write_' || t, t);
+  end loop;
+end $$;
+
+-- Lotes: desde la app solo se puede tocar directamente la marca "Prioridad barra"
+drop policy if exists tenant_all_bebidas_camara_lotes on public.bebidas_camara_lotes;
+drop policy if exists tenant_read_bebidas_camara_lotes on public.bebidas_camara_lotes;
+drop policy if exists tenant_prioridad_bebidas_camara_lotes on public.bebidas_camara_lotes;
+create policy tenant_read_bebidas_camara_lotes on public.bebidas_camara_lotes
+  for select to authenticated using (tenant_id = public.current_tenant_id());
+create policy tenant_prioridad_bebidas_camara_lotes on public.bebidas_camara_lotes
+  for update to authenticated using (tenant_id = public.current_tenant_id())
+  with check (tenant_id = public.current_tenant_id());
+revoke insert, update, delete, truncate on public.bebidas_camara_lotes from authenticated;
+grant update (prioridad_barra) on public.bebidas_camara_lotes to authenticated;
+
+-- Sin sesión no se toca nada (RLS ya lo impedía; esto es un segundo cerrojo)
+revoke all on all tables in schema public from anon;
+revoke execute on function public.crear_reserva_con_cliente(date, text, time, text, text, integer, text, text, text) from public, anon;
+grant execute on function public.crear_reserva_con_cliente(date, text, time, text, text, integer, text, text, text) to authenticated, service_role;
+
+-- ==================== 03_apuntar_sin_cobertura ====================
+-- Apuntes hechos en el móvil, con o sin cobertura. Cada uno trae una clave única (si llega dos
+-- veces solo cuenta una) y los segundos que lleva esperando, para saber cuándo se hizo de verdad
+-- aunque el reloj del móvil vaya mal. Un mismo móvil los envía en orden, así que solo hay que
+-- corregir por lo que hayan apuntado otros móviles mientras tanto.
+create or replace function public.stock_sincronizar(
+  p_clave uuid, p_dispositivo text, p_operacion text, p_datos jsonb, p_hace_segundos numeric default 0
+) returns jsonb
+language plpgsql security definer set search_path to 'public'
+as $function$
+declare
+  v_tenant text;
+  v_hecho timestamptz := now() - make_interval(secs => least(greatest(coalesce(p_hace_segundos, 0), 0), 2592000)::double precision);
+  v_prod bigint := (p_datos ->> 'producto_id')::bigint;
+  v_ubi bigint := (p_datos ->> 'ubicacion_id')::bigint;
+  v_cant integer := (p_datos ->> 'cantidad')::integer;
+  v_cached jsonb;
+  v_res jsonb;
+  v_ubis bigint[];
+  v_contadas integer;
+  v_ajuste integer := 0;
+  v_mov bigint;
+begin
+  select tenant_id into v_tenant from public.perfiles where id = auth.uid();
+  if v_tenant is null then raise exception 'No autorizado'; end if;
+  if p_operacion = 'comprobar' then return jsonb_build_object('ok', true); end if;
+  if p_clave is null or v_prod is null then raise exception 'Apunte incompleto'; end if;
+
+  -- De uno en uno por bebida, para que dos móviles no se pisen
+  perform pg_advisory_xact_lock(hashtext(v_tenant || ':stock:' || v_prod));
+
+  select respuesta into v_cached from public.bebidas_operaciones
+  where tenant_id = v_tenant and idempotency_key = p_clave;
+  if found then return v_cached || jsonb_build_object('reintento_idempotente', true); end if;
+
+  if p_operacion = 'mover' then
+    v_ubis := array[
+      (select id from public.bebidas_ubicaciones where tenant_id = v_tenant and tipo = 'patio' and activa order by orden limit 1),
+      (select id from public.bebidas_ubicaciones where tenant_id = v_tenant and tipo = 'camara' and activa order by orden limit 1)
+    ];
+  else
+    v_ubis := array[v_ubi];
+  end if;
+
+  -- Sitios que otro móvil contó después de hacerse este apunte: ese conteo ya lo refleja
+  select count(distinct (respuesta ->> 'ubicacion_id')::bigint) into v_contadas
+  from public.bebidas_operaciones
+  where tenant_id = v_tenant and operacion = 'conteo'
+    and respuesta ->> 'producto_id' = v_prod::text
+    and (respuesta ->> 'ubicacion_id')::bigint = any (v_ubis)
+    and (respuesta ->> 'hecho_en')::timestamptz > v_hecho
+    and respuesta ->> 'dispositivo' is distinct from p_dispositivo;
+
+  if v_contadas = cardinality(v_ubis) then
+    v_res := jsonb_build_object('ok', true, 'omitido', true);
+  elsif p_operacion = 'salida' then
+    v_res := public.stock_salida_rapida(v_prod, v_ubi, v_cant,
+      case when p_datos ->> 'motivo' = 'merma' then 'merma' else 'salida_barra' end, p_clave);
+  elsif p_operacion = 'mover' then
+    v_res := public.stock_mover_patio_camara(v_prod, v_cant, p_clave);
+    if v_contadas > 0 then v_res := v_res || jsonb_build_object('revisar', true); end if;
+  elsif p_operacion = 'entrada' then
+    v_res := public.stock_entrada_lote(v_prod, v_ubi, v_cant, (p_datos ->> 'caducidad')::date, 'entrada_manual');
+  elsif p_operacion = 'conteo' then
+    -- Al conteo se le suma lo que otros móviles movieron después de contar
+    select coalesce(sum(case when m.ubicacion_destino_id = v_ubi then abs(m.cantidad) else -abs(m.cantidad) end), 0)
+    into v_ajuste
+    from public.bebidas_movimientos m
+    where m.tenant_id = v_tenant and m.producto_id = v_prod and m.created_at > v_hecho
+      and m.motivo <> 'cuadre_semanal'
+      and v_ubi in (m.ubicacion_origen_id, m.ubicacion_destino_id)
+      and not exists (
+        select 1 from public.bebidas_operaciones o
+        where o.tenant_id = v_tenant and (o.respuesta ->> 'movimiento_id')::bigint = m.id
+          and o.respuesta ->> 'dispositivo' = p_dispositivo
+      );
+    if v_cant is null or v_cant < 0 then raise exception 'Cantidad inválida'; end if;
+    v_res := public.stock_fijar_conteo(v_prod, v_ubi, greatest(0, v_cant + v_ajuste), null)
+      || jsonb_build_object('actual', greatest(0, v_cant + v_ajuste), 'ajuste', v_ajuste);
+  else
+    raise exception 'Apunte desconocido';
+  end if;
+
+  -- Un apunte rechazado (sin stock) no se guarda: la app avisa
+  if (v_res ->> 'ok')::boolean is not true then return v_res; end if;
+
+  if not coalesce((v_res ->> 'omitido')::boolean, false) then
+    select id into v_mov from public.bebidas_movimientos
+    where tenant_id = v_tenant and producto_id = v_prod and created_at = now() and usuario_id = auth.uid()
+    order by id desc limit 1;
+    update public.bebidas_movimientos set created_at = v_hecho where id = v_mov;
+  end if;
+
+  v_res := v_res || jsonb_build_object(
+    'producto_id', v_prod, 'ubicacion_id', v_ubi, 'hecho_en', v_hecho,
+    'dispositivo', p_dispositivo, 'movimiento_id', v_mov);
+  insert into public.bebidas_operaciones (tenant_id, idempotency_key, operacion, usuario_id, respuesta)
+  values (v_tenant, p_clave, p_operacion, auth.uid(), v_res)
+  on conflict (tenant_id, idempotency_key) do update set operacion = excluded.operacion, respuesta = excluded.respuesta;
+  return v_res;
+end;
+$function$;
+
+create index if not exists bebidas_operaciones_conteos_idx
+  on public.bebidas_operaciones (tenant_id, ((respuesta ->> 'producto_id'))) where operacion = 'conteo';
+
+revoke execute on function public.stock_sincronizar(uuid, text, text, jsonb, numeric) from public, anon;
+grant execute on function public.stock_sincronizar(uuid, text, text, jsonb, numeric) to authenticated, service_role;
+
+-- ==================== 04_horarios_y_relevo ====================
+-- 1) HORARIO. Vale para todo lo que entre: app, WhatsApp y llamadas.
+--    Mediodía de 13:30 a 16:00, todos los días. Noche de 20:00 a 23:00, solo viernes y sábado.
+create or replace function public.comprobar_horario_reserva()
+returns trigger
+language plpgsql set search_path to 'public'
+as $function$
+declare
+  v_hora time;
+begin
+  -- Cancelar, mover de salón o corregir una reserva antigua no se comprueba
+  if tg_op = 'UPDATE' and new.fecha = old.fecha and new.turno = old.turno
+    and left(new.hora, 5) = left(old.hora, 5) then return new; end if;
+  if new.fecha < (now() at time zone 'Europe/Madrid')::date - 1 then return new; end if;
+
+  if new.hora !~ '^([01]?[0-9]|2[0-3]):[0-5][0-9]' then raise exception 'Hora inválida: %', new.hora; end if;
+  v_hora := substring(new.hora from '^[0-9]{1,2}:[0-9]{2}')::time;
+
+  if new.turno = 'Noche' then
+    if extract(isodow from new.fecha) not in (5, 6) then
+      raise exception 'Ese día no hay cenas: solo viernes y sábado';
+    end if;
+    if v_hora not between time '20:00' and time '23:00' then
+      raise exception 'Las reservas de noche son de 20:00 a 23:00';
+    end if;
+  elsif v_hora not between time '13:30' and time '16:00' then
+    raise exception 'Las reservas de mediodía son de 13:30 a 16:00';
+  end if;
+  return new;
+end;
+$function$;
+
+drop trigger if exists trg_horario_reservas on public.reservas;
+create trigger trg_horario_reservas before insert or update of fecha, turno, hora on public.reservas
+  for each row execute function public.comprobar_horario_reserva();
+drop trigger if exists trg_horario_espera on public.lista_espera;
+create trigger trg_horario_espera before insert or update of fecha, turno, hora on public.lista_espera
+  for each row execute function public.comprobar_horario_reserva();
+
+-- 2) NOTAS DE RELEVO
+create table if not exists public.notas_relevo (
+  id bigint generated always as identity primary key,
+  tenant_id text not null,
+  fecha date not null,
+  turno text not null check (turno in ('Mediodía', 'Noche')),
+  texto text not null check (length(trim(texto)) between 1 and 500),
+  autor text not null default coalesce(auth.jwt() ->> 'email', 'usuario'),
+  visto_por text,
+  visto_en timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists notas_relevo_fecha_idx on public.notas_relevo (tenant_id, fecha);
+alter table public.notas_relevo enable row level security;
+
+drop policy if exists relevo_leer on public.notas_relevo;
+create policy relevo_leer on public.notas_relevo for select to authenticated
+  using (tenant_id = public.current_tenant_id());
+drop policy if exists relevo_escribir on public.notas_relevo;
+create policy relevo_escribir on public.notas_relevo for insert to authenticated
+  with check (tenant_id = public.current_tenant_id());
+drop policy if exists relevo_visto on public.notas_relevo;
+create policy relevo_visto on public.notas_relevo for update to authenticated
+  using (tenant_id = public.current_tenant_id()) with check (tenant_id = public.current_tenant_id());
+drop policy if exists relevo_borrar on public.notas_relevo;
+create policy relevo_borrar on public.notas_relevo for delete to authenticated
+  using (tenant_id = public.current_tenant_id()
+    and (autor = auth.jwt() ->> 'email' or public.current_user_role() = 'superadmin'));
+
+-- El autor y quién la ha visto los pone la base de datos: nadie puede firmar por otro
+revoke all on public.notas_relevo from anon, authenticated;
+grant select, delete on public.notas_relevo to authenticated;
+grant insert (tenant_id, fecha, turno, texto) on public.notas_relevo to authenticated;
+grant update (visto_en) on public.notas_relevo to authenticated;
+
+create or replace function public.firmar_visto_relevo()
+returns trigger
+language plpgsql set search_path to 'public'
+as $function$
+begin
+  if old.visto_en is not null then return old; end if;
+  new.visto_en := now();
+  new.visto_por := coalesce(auth.jwt() ->> 'email', 'usuario');
+  return new;
+end;
+$function$;
+drop trigger if exists trg_firmar_visto_relevo on public.notas_relevo;
+create trigger trg_firmar_visto_relevo before update on public.notas_relevo
+  for each row execute function public.firmar_visto_relevo();
+
+do $$ begin
+  if not exists (select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'notas_relevo') then
+    alter publication supabase_realtime add table public.notas_relevo;
+  end if;
+end $$;
+
+-- ==================== 05_copia_y_salud ====================
+-- 1) El parte diario guarda cómo fue la copia de esa noche
+alter table public.daily_reports add column if not exists copia jsonb;
+
+-- 2) Dirección puede descargar las copias desde la app. Solo leer: ni sala ni nadie de fuera.
+do $$ begin
+  if to_regclass('storage.objects') is not null then
+    drop policy if exists superadmin_descarga_copias on storage.objects;
+    create policy superadmin_descarga_copias on storage.objects for select to authenticated
+      using (
+        bucket_id = 'backups'
+        and public.current_tenant_id() = 'el-guerra-granada'
+        and public.current_user_role() = 'superadmin'
+      );
+  end if;
+end $$;
+
+commit;
+
+notify pgrst, 'reload schema';
+
+-- Deben salir cuatro filas con "listo" y la última con 0
+select 'Permisos de stock' as que, case when not has_table_privilege('authenticated', 'public.bebidas_camara_lotes', 'delete')
+  and not has_table_privilege('anon', 'public.reservas', 'select') then 'listo' else 'FALTA' end as resultado
+union all
+select 'Apuntar sin cobertura', case when to_regprocedure('public.stock_sincronizar(uuid,text,text,jsonb,numeric)') is not null then 'listo' else 'FALTA' end
+union all
+select 'Horario y notas de relevo', case when to_regclass('public.notas_relevo') is not null
+  and to_regprocedure('public.comprobar_horario_reserva()') is not null then 'listo' else 'FALTA' end
+union all
+select 'Copia de seguridad', case when exists (select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'daily_reports' and column_name = 'copia')
+  and exists (select 1 from pg_policies where schemaname = 'storage' and policyname = 'superadmin_descarga_copias') then 'listo' else 'FALTA' end
+union all
+select 'Reservas futuras fuera de horario', count(*)::text from public.reservas
+where fecha >= current_date and estado <> 'Cancelada'
+  and ((turno = 'Noche' and (extract(isodow from fecha) not in (5, 6) or left(hora, 5) not between '20:00' and '23:00'))
+    or (turno = 'Mediodía' and left(hora, 5) not between '13:30' and '16:00'));

@@ -46,3 +46,13 @@ Tareas sacadas de la revisión del código. Se hacen en orden, salvo que Direcci
 - [ ] **23. Tests con Vitest y control del build.** Listo con `npm test` cubriendo caducidades, orden de salida de lotes, cajas recomendadas, pedidos con IVA, validaciones y CSV, y con GitHub Actions frenando el despliegue si fallan los tests o faltan las variables `VITE_*`. *(`package.json`, `tests/`, `deploy.yml`)*
 - [ ] **24. Limpieza de código muerto.** Funciones sin uso (`isValidEmail`, `formatTimeForDisplay`, `closeWaSimulator`, varios métodos de stores), `logo.svg` y dependencias que el código no importa (`@supabase/server`, `@vitejs/devtools*`). Superadmin y voz se pueden cargar solo al usarse. *(`src/`, `package.json`, `public/`)*
 - [x] **25. La app abre sin cobertura.** `sw.js` guarda los archivos de cada versión publicada y borra los de la anterior; con red siempre se abre la última, y si el servidor tarda más de 3 s, la guardada.
+
+## Más adelante (ideas del dueño, sin empezar)
+
+Prioridad ahora: que la app se use en el día a día. Las mejoras saldrán del uso.
+
+- **Verano.** Abren todos los días. Habrá que cambiar el horario en `src/utils/schedule.js` y en `comprobar_horario_reserva` (SQL 04).
+- **Días especiales** (Nochevieja y similares): cenas fuera de viernes y sábado.
+- **Grupos con menú.**
+- **Cumpleaños.**
+- **Menú de piscina** en verano.
