@@ -28,11 +28,11 @@ Tareas sacadas de la revisión del código. Se hacen en orden, salvo que Direcci
 ## Bloque C · Velocidad en Barra y Sala
 
 - [x] **13. Stock rehecho: Apuntar, Lista semanal y Proveedores.** Un botón −1 por bebida y ficha con lo demás; "Contar todo" con un solo guardado que sobrevive a cerrar la app; lista de lo que hay y lo que hay que pedir según el gasto real de 4 semanas, las reservas y lo que ya está en camino; proveedores con su estado y sus bebidas; sin precios. El asesor propone cambios con su motivo. **Para el asesor nuevo hay que actualizar la función `supabase/functions/stock-advisor`.**
-- [ ] **14. Atajos de teclado en PC.** Nueva reserva, buscar, cambiar de turno y de pestaña, imprimir y ayuda con `?`. Listo si no saltan al escribir en un campo ni con una ventana abierta. *(`ui.js`, `bookings.js`)*
-- [ ] **15. Notas de relevo Mediodía → Noche. [SQL]** Listo con notas por fecha y turno, autor y hora, visibles al entrar en Noche, marcables como "Visto" y en directo en todos los dispositivos. *(nuevo `modules/relevo.js`, `index.html`, `auth.js`)*
-- [ ] **16. Aviso de lista de espera al cancelar.** Hoy sale el primero del mismo salón, aunque no quepa, en un toast que desaparece. Listo con un aviso fijo de los candidatos que encajan por turno, pax y salón, con "Llamar" y "Pasar a reservas". *(`bookings.js`, `waitlist.js`)*
+- [x] **14. Atajos de teclado en PC.** N nueva reserva, B buscar, T turno, P imprimir, 1-4 pestañas y `?` ayuda. No saltan al escribir ni con una ventana abierta. *(`shortcuts.js`)*
+- [x] **15. Notas para el siguiente turno. [SQL]** Siguen saliendo hasta que alguien pulsa "Visto" (como mucho 7 días), con autor y hora, en directo. **Hay que ejecutar `sql/04_horarios_y_relevo.sql`**; hasta entonces la tarjeta no aparece. *(`relevo.js`)*
+- [x] **16. Hueco libre al cancelar.** Aviso fijo con quien cabe de la lista de espera (también si se cancela desde otro móvil o por WhatsApp), con "Llamar" y "Pasar a reservas". *(`gaps.js`)*
 - [x] **17. Hoja A4 de bebidas.** "Imprimir lista" saca por proveedor lo que hay en Cámara y Patio, lo que está en camino, lo que hay que pedir y una casilla de recibido, sin precios.
-- [ ] **18. Fecha y turno correctos al abrir.** Siempre arranca en Mediodía, y si la app se queda abierta sigue en la fecha de ayer. Al volver del bolsillo tampoco refresca espera ni salones. Listo con turno según la hora, cambio de jornada tras el cierre y sin tocar una fecha elegida a mano. *(`ZoneStore.js`, `auth.js`, `utils/date.js`)*
+- [x] **18. Fecha, turno y horario correctos. [SQL]** La app pone sola la jornada y el turno, sin tocar una fecha elegida a mano ni interrumpir a quien apunta. Reservas de 13:30 a 16:00 todos los días y de 20:00 a 23:00 viernes y sábado; el SQL 04 lo exige también a WhatsApp y llamadas. *(`utils/schedule.js`, `serviceClock.js`)*
 
 ## Bloque D · Inteligencia Operativa
 

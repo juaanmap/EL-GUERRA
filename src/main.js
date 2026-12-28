@@ -16,6 +16,10 @@ import { initStock } from './modules/stock/index.js';
 import { initWaitlist } from './modules/waitlist.js';
 import { initCRM } from './modules/crm.js';
 import { initAdmin } from './modules/admin.js';
+import { initGaps } from './modules/gaps.js';
+import { initRelevo } from './modules/relevo.js';
+import { initServiceClock } from './modules/serviceClock.js';
+import { initShortcuts } from './modules/shortcuts.js';
 import { initWA } from './modules/wa.js';
 import { initRain } from './modules/rain.js';
 import { initPrint } from './modules/print.js';
@@ -41,6 +45,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   initRain();
   initPrint();
   initVoiceDemo();
+  initGaps();
+  initRelevo();
+  initShortcuts();
+  initServiceClock();
 
   // La app queda guardada en el móvil para abrir sin cobertura (en desarrollo estorbaría)
   if (import.meta.env.PROD && 'serviceWorker' in navigator) {

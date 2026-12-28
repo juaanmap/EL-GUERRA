@@ -44,7 +44,7 @@ export async function addFormToWaitlist() {
   const fecha = document.getElementById('service-date').value;
   const currentTurno = zoneStore.currentTurno;
 
-  const { isValid, errors } = validateBookingForm({ phone, name, time, pax, zone });
+  const { isValid, errors } = validateBookingForm({ phone, name, time, pax, zone, fecha, turno: currentTurno });
   if (!isValid) {
     showToast(Object.values(errors)[0], true);
     return;
@@ -93,9 +93,10 @@ export async function addFormToWaitlist() {
   }
 }
 
-export async function promoteWaitlist(id) {
+/** Devuelve true si la reserva se ha creado. `zone` cambia el salón que pidió (hueco de una cancelación). */
+export async function promoteWaitlist(id, { zone } = {}) {
   const item = waitlistStore.getById(id);
-  if (!item) return;
+  if (!item) return false;
   const fecha = document.getElementById('service-date').value;
 
   waitlistStore.removeItem(id);
@@ -110,7 +111,7 @@ export async function promoteWaitlist(id) {
     p_nombre: item.name,
     p_telefono: item.phone,
     p_personas: item.pax,
-    p_zona: item.zone,
+    p_zona: zone || item.zone,
     p_notas_reserva: notasReserva,
     p_notas_crm: ''
   });
@@ -118,7 +119,7 @@ export async function promoteWaitlist(id) {
   if (rpcError) {
     waitlistStore.addItem(item);
     showError('Error pasando a reservas', rpcError, 'waitlist');
-    return;
+    return false;
   }
 
   const { error: deleteError } = await db.from('lista_espera').delete().eq('id', id);
@@ -128,6 +129,7 @@ export async function promoteWaitlist(id) {
 
   await reloadBookingsAndCustomers();
   showToast(`${item.name} pasado a reservas confirmadas`);
+  return true;
 }
 
 export async function removeWaitlist(id) {

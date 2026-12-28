@@ -6,6 +6,7 @@ const MODAL_IDS = {
   rain: 'rain-modal',
   edit: 'edit-modal',
   'stock-sheet': 'stock-sheet-modal',
+  shortcuts: 'shortcuts-modal',
 };
 
 const TAB_META = {
@@ -79,6 +80,7 @@ export function initGlobalUI() {
       closeModal('rain');
       closeModal('edit');
       closeModal('stock-sheet');
+      closeModal('shortcuts');
     }
   });
 }

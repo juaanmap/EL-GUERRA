@@ -3,12 +3,12 @@ import { getBookingPrintState } from './print.js';
 import { zoneStore } from '../stores/ZoneStore.js';
 import { bookingStore } from '../stores/BookingStore.js';
 import { customerStore } from '../stores/CustomerStore.js';
-import { waitlistStore } from '../stores/WaitlistStore.js';
 import { getDB, reloadBookingsAndCustomers } from './auth.js';
 import { closeEditModal } from './ui.js';
 import { showToast, showError, escapeHTML, syncZoneSelects } from '../utils/dom.js';
-import { normalizeTime } from '../utils/date.js';
+import { getLocalDateString, normalizeTime } from '../utils/date.js';
 import { isValidPhone, cleanPhone, validateBookingForm } from '../utils/validation.js';
+import { BOOKING_WINDOWS, fillTimeSelect, getScheduleError, getSlots, hasDinner, openingLabel } from '../utils/schedule.js';
 import { matchesSearch, debounce } from '../utils/text.js';
 import { emptyStateHTML, focusBookingForm } from '../utils/emptyState.js';
 import { icon } from '../utils/icons.js';
@@ -25,6 +25,7 @@ export function initBookings() {
   });
 
   bookingStore.subscribe(() => {
+    syncTurnoUI();
     renderAll();
   });
 
@@ -45,12 +46,23 @@ export function initBookings() {
 function setupTurnoButtons() {
   document.getElementById('btn-mediodia')?.addEventListener('click', () => setTurno('Mediodía'));
   document.getElementById('btn-noche')?.addEventListener('click', () => setTurno('Noche'));
+  fillTimeSelect(document.getElementById('f-time'), zoneStore.currentTurno);
+  document.getElementById('service-date')?.addEventListener('change', () => {
+    if (!isNightOpen() && zoneStore.currentTurno === 'Noche') setTurno('Mediodía');
+    else syncTurnoUI();
+  });
+}
+
+const getServiceDate = () => document.getElementById('service-date')?.value || getLocalDateString();
+
+/** De domingo a jueves no hay cenas, pero si quedara alguna reserva de noche hay que poder verla. */
+function isNightOpen() {
+  return hasDinner(getServiceDate()) || bookingStore.getActiveByTurno('Noche').length > 0;
 }
 
 export function setTurno(turno) {
   zoneStore.setTurno(turno);
-  const timeInput = document.getElementById('f-time');
-  if (timeInput) timeInput.value = turno === 'Mediodía' ? '14:30' : '21:30';
+  fillTimeSelect(document.getElementById('f-time'), turno);
 }
 
 function syncTurnoUI() {
@@ -64,7 +76,12 @@ function syncTurnoUI() {
   const btnMed = document.getElementById('btn-mediodia');
   const btnNoc = document.getElementById('btn-noche');
   if (btnMed) btnMed.className = turno === 'Mediodía' ? activeCls : idleCls;
-  if (btnNoc) btnNoc.className = turno === 'Noche' ? activeCls : idleCls;
+  if (btnNoc) {
+    const open = isNightOpen();
+    btnNoc.className = turno === 'Noche' ? activeCls : `${idleCls} disabled:opacity-60 disabled:cursor-not-allowed`;
+    btnNoc.disabled = !open && turno !== 'Noche';
+    btnNoc.textContent = open ? 'Noche' : 'Sin cenas';
+  }
 }
 
 function setupZoneFilters() {
@@ -167,7 +184,7 @@ export function clearBookingForm() {
 
   document.getElementById('f-phone').value = '';
   document.getElementById('f-name').value = '';
-  document.getElementById('f-time').value = currentTurno === 'Mediodía' ? '14:30' : '21:30';
+  fillTimeSelect(document.getElementById('f-time'), currentTurno);
   document.getElementById('f-pax').value = '4';
   document.getElementById('f-zone').value = firstZone;
   document.getElementById('f-notes').value = '';
@@ -205,7 +222,7 @@ async function addManualBooking(e) {
   const fecha = document.getElementById('service-date').value;
   const currentTurno = zoneStore.currentTurno;
 
-  const { isValid, errors } = validateBookingForm({ phone, name, time, pax, zone });
+  const { isValid, errors } = validateBookingForm({ phone, name, time, pax, zone, fecha, turno: currentTurno });
   if (!isValid) {
     showToast(Object.values(errors)[0], true);
     return;
@@ -338,6 +355,7 @@ function renderShiftSummary() {
   const confirmedAntiNoShow = turnoList.filter(b => b.waConfirmed).length;
 
   container.innerHTML = `
+    <p class="w-full text-[var(--eg-ink-soft)] tabular-nums">${openingLabel(getServiceDate())}</p>
     <div class="bg-[var(--eg-surface-muted)] border border-[var(--eg-border)] px-3 py-1.5 rounded-lg tabular-nums">
       <span class="text-[var(--eg-ink-muted)]">Turno:</span>
       <strong class="text-[var(--eg-ink)] ml-1">${totalPax} pax</strong>
@@ -411,25 +429,8 @@ function renderTimeline() {
   if (!badge || !container) return;
 
   const currentTurno = zoneStore.currentTurno;
-  const slots = currentTurno === 'Mediodía'
-    ? [
-        { label: '≤13:30', maxMin: 13 * 60 + 30 },
-        { label: '13:45', maxMin: 13 * 60 + 45 },
-        { label: '14:00', maxMin: 14 * 60 },
-        { label: '14:15', maxMin: 14 * 60 + 15 },
-        { label: '14:30', maxMin: 14 * 60 + 30 },
-        { label: '15:00', maxMin: 15 * 60 },
-        { label: '15:30+', maxMin: Infinity }
-      ]
-    : [
-        { label: '≤20:30', maxMin: 20 * 60 + 30 },
-        { label: '21:00', maxMin: 21 * 60 },
-        { label: '21:15', maxMin: 21 * 60 + 15 },
-        { label: '21:30', maxMin: 21 * 60 + 30 },
-        { label: '21:45', maxMin: 21 * 60 + 45 },
-        { label: '22:00', maxMin: 22 * 60 },
-        { label: '22:30+', maxMin: Infinity }
-      ];
+  // Cada tramo es de media hora: "14:00" son las entradas de 14:00 a 14:29
+  const slots = getSlots(currentTurno, 30).map(label => ({ label, from: toMinutes(label) }));
 
   const counts = slots.map(() => 0);
   const turnoBookings = bookingStore.getActiveByTurno(currentTurno);
@@ -437,8 +438,8 @@ function renderTimeline() {
   turnoBookings.forEach(b => {
     const mins = toMinutes(b.time);
     if (mins < 0) return;
-    const idx = slots.findIndex(s => mins <= s.maxMin);
-    if (idx !== -1) counts[idx] += b.pax;
+    const idx = slots.findLastIndex(s => mins >= s.from);
+    counts[Math.max(0, idx)] += b.pax;
   });
 
   let maxPax = 0;
@@ -690,11 +691,6 @@ async function deleteBooking(id) {
     return;
   }
 
-  const waiting = waitlistStore.getByTurno(zoneStore.currentTurno).find(w => w.zone === booking.zone);
-  if (waiting) {
-    showToast(`Hueco libre en ${booking.zone}: ${waiting.name} (${waiting.pax} pax) espera mesa`);
-    return;
-  }
   showToast('Reserva marcada como cancelada');
 }
 
@@ -719,7 +715,7 @@ function openEditModal(id) {
   if (!b) return;
   document.getElementById('edit-id').value = b.id;
   document.getElementById('edit-name').value = b.name;
-  document.getElementById('edit-time').value = b.time;
+  fillTimeSelect(document.getElementById('edit-time'), BOOKING_WINDOWS[b.turno] ? b.turno : 'Mediodía', b.time);
   document.getElementById('edit-pax').value = b.pax;
   document.getElementById('edit-zone').value = b.zone;
   document.getElementById('edit-notes').value = b.notes || '';
@@ -743,6 +739,8 @@ async function saveEditedBooking(e) {
 
   if (!nombre) { showToast('El nombre es obligatorio', true); return; }
   if (!hora) { showToast('La hora es obligatoria', true); return; }
+  const timeError = hora !== normalizeTime(booking.time) && getScheduleError(getServiceDate(), booking.turno, hora);
+  if (timeError) { showToast(timeError, true); return; }
   if (!Number.isFinite(personas) || personas < 1 || personas > 200) {
     showToast('Comensales entre 1 y 200', true);
     return;

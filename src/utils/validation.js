@@ -1,4 +1,5 @@
 // src/utils/validation.js
+import { getScheduleError } from './schedule.js';
 
 export function isValidPhone(phone) {
   return /^\+?\d{9,15}$/.test(String(phone || '').replace(/\s+/g, ''));
@@ -23,6 +24,9 @@ export function validateBookingForm(data) {
   }
   if (!data.time) {
     errors.time = 'Hora requerida';
+  } else if (data.fecha && data.turno) {
+    const reason = getScheduleError(data.fecha, data.turno, data.time);
+    if (reason) errors.time = reason;
   }
   if (!data.pax || data.pax < 1 || data.pax > 200) {
     errors.pax = 'Comensales entre 1 y 200';

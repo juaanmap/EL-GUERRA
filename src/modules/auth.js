@@ -140,6 +140,7 @@ function clearLocalSessionState() {
   document.getElementById('auth-screen')?.classList.remove('hidden');
   document.getElementById('force-password-modal')?.classList.add('hidden');
   setQueueUser('');
+  document.dispatchEvent(new CustomEvent('session:closed'));
   setConnection({ failing: false, stockSavedAt: null, bookingsLoaded: false });
 
   const passInput = document.getElementById('login-password');
@@ -627,12 +628,14 @@ export async function initAuth() {
       }
       loadStockData(db, currentUserRole);
       reloadBookingsOnly();
+      reloadWaitlistOnly();
+      reloadZonesAndClosuresOnly();
     }
   });
 
   const dateInput = document.getElementById('service-date');
   if (dateInput) {
-    dateInput.value = getLocalDateString();
+    if (!dateInput.value) dateInput.value = getLocalDateString(); // normalmente ya la ha puesto serviceClock
     dateInput.addEventListener('change', async () => {
       // Sin red no pueden quedarse en pantalla las reservas de otro día
       bookingStore.setBookings([]);
