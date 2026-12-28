@@ -163,12 +163,14 @@ intencion, una de:
 - cambiar: quiere cambiar una reserva ya hecha (sus_reservas): día, hora, personas, salón o zona, añadir alergias. También si propone pasarse dentro porque llueve.
 - cancelar: quiere anular una reserva que ya tiene, o dejar la que está haciendo.
 - horario: pregunta cuándo abre el restaurante.
-- persona: pide hablar con alguien, se queja, o pregunta algo que no es de las anteriores ni está en temas.
+- persona: pide hablar con alguien, se queja, ha perdido algo o tiene una urgencia.
+- pregunta: pregunta algo sobre el restaurante que ningún tema responde (carta, precios, fútbol en la tele, cómo llegar).
+- ajeno: pide algo que no tiene nada que ver con el restaurante (ideas para vídeos, deberes, chistes, otros negocios).
 - otro: saludos, gracias, preguntas que sí están en temas, o algo que no se entiende.
 
 Usa charla para entender a qué se refiere: "la otra", "esa", "mejor a las 3".
 Rellena solo lo que el cliente diga en sus mensajes nuevos. Lo que no diga: texto vacío, 0 en personas, lista vacía en temas. No lo supongas.
-- temas: los números de los temas que responden de lleno a lo que pregunta. Si pregunta algo y ninguno lo responde, vacío e intencion persona.
+- temas: los números de los temas que responden de lleno a lo que pregunta. Si pregunta algo y ninguno lo responde, vacío e intencion pregunta.
 - reserva_fecha: el día de la reserva ya hecha de la que habla, si se sabe. En "cambia la del 1 al día 2", reserva_fecha es el 1 y fecha es el 2. En "la hora de la del 1", reserva_fecha es el 1 y fecha va vacía.
 - fecha: AAAA-MM-DD, mirando el calendario que te doy. Sin año, la próxima vez que caiga. "El sábado" es el próximo sábado.
 - turno: "Mediodía" si dice comer o a mediodía, "Noche" si dice cenar o por la noche.
@@ -182,7 +184,7 @@ const text = { type: 'STRING' };
 const SCHEMA = {
   type: 'OBJECT',
   properties: {
-    intencion: { type: 'STRING', enum: ['reservar', 'ver', 'cancelar', 'cambiar', 'horario', 'persona', 'otro'] },
+    intencion: { type: 'STRING', enum: ['reservar', 'ver', 'cancelar', 'cambiar', 'horario', 'persona', 'pregunta', 'ajeno', 'otro'] },
     fecha: text, turno: text, hora: text, personas: { type: 'INTEGER' }, nombre: text, ambiente: text,
     alergias: text, celebracion: text, notas: text, respuesta: text, reserva_fecha: text, temas: { type: 'ARRAY', items: { type: 'INTEGER' } },
   },
@@ -319,6 +321,7 @@ function readByRules(texts: string[], memory: Memory, topics: Topic[]): Reading 
   else if (/\b(mis?|tengo( una)?) reservas?\b/.test(t)) r.intencion = 'ver';
   else if (/\b(horario|abris|abierto|cerrais)\b/.test(t)) r.intencion = 'horario';
   else if (found || /\b(reserv|mesa)/.test(t)) r.intencion = 'reservar';
+  else if (/^(que|como|cuanto|cual|donde|quien|hay|tienen|teneis|ponen|poneis|se puede|admiten|aceptan)\b|\?\s*$/.test(t)) r.intencion = 'pregunta';
   else if (/a nombre de quien/.test(asked) && !r.respuesta && !HELLO.test(bare(t)) && /^[\p{L} .'-]{2,60}$/u.test(original) && original.split(' ').length <= 5) {
     r.nombre = original;
     r.intencion = 'reservar';
@@ -348,6 +351,7 @@ async function understand(texts: string[], memory: Memory, topics: Topic[], list
 // ==================== CONVERSACIÓN ====================
 const CONFIRM: Button[] = [{ id: 'confirmar', title: 'Confirmar' }, { id: 'cambiar', title: 'Cambiar algo' }, { id: 'dejarlo', title: 'No reservar' }];
 const CONFIRM_CHANGE: Button[] = [{ id: 'confirmar', title: 'Confirmar cambio' }, { id: 'cambiar', title: 'Cambiar algo más' }, { id: 'dejarlo', title: 'Dejarla como está' }];
+const ASK_STAFF: Button = { id: 'persona', title: 'Que me contacten' };
 const DRAFT_KEYS = ['fecha', 'turno', 'hora', 'personas', 'nombre', 'ambiente', 'alergias', 'celebracion', 'notas'] as const;
 const MORE = '¿Puedo ayudarle en algo más?';
 
@@ -556,6 +560,7 @@ async function answer(call: Call, msg: Pick<Incoming, 'from' | 'button'>, paso: 
     if (msg.button === 'cambiar') return stay('¿Qué desea cambiar: el día, la hora, el número de personas, la zona u otro dato?', 'INICIO');
     return { reply: { text: memory.cambio ? `De acuerdo, su reserva sigue como estaba. ${MORE}` : `De acuerdo, no he hecho ninguna reserva. ${MORE}` }, paso: 'INICIO', memory: fresh(memory) };
   }
+  if (msg.button === 'persona') return { reply: await handOver(call, from, memory, [memory.charla?.at(-1)?.cliente || 'Que me contacten'], 'Pide que le contacten.'), paso, memory };
   if (msg.button === 'mantener') return { reply: { text: `De acuerdo, su reserva se mantiene. ${MORE}` }, paso: 'INICIO', memory: fresh(memory) };
   const tapped = msg.button.match(/^(cancelar|anular|cual):(\d+)$/);
   if (tapped) {
@@ -600,11 +605,18 @@ async function decide(call: Call, from: string, paso: string, written: string[],
     return stay({ text: '¿Qué desea cambiar? Si prefiere dejarlo, pulse el último botón del resumen.' }, 'CONFIRMAR');
   }
 
-  if (r.intencion === 'persona' && !known) {
-    const reply = await handOver(call, from, memory, written, 'Pregunta algo que el asistente no sabe.');
+  if (['persona', 'pregunta', 'ajeno'].includes(r.intencion) && !known) {
+    let reply: Reply;
+    if (r.intencion === 'persona') reply = await handOver(call, from, memory, written, 'Pide que le atienda alguien.');
+    else if (r.intencion === 'ajeno') reply = { text: 'Solo puedo ayudarle con las reservas y la información del restaurante.' };
+    else {
+      // Va a Superadmin, para que Dirección escriba la respuesta. Al turno solo se le avisa si el cliente lo pide
+      await call('bot_pendiente', { p_tipo: 'pregunta', p_texto: written.join(' / '), p_telefono: '' }).catch(() => null);
+      reply = { text: 'No dispongo de esa información en este momento. Si lo desea, nuestro equipo puede contactarle para resolverlo.', buttons: [ASK_STAFF] };
+    }
     if (!inDraft(memory)) return stay(reply, 'INICIO');
     const step = await nextStep(call, from, memory); // la reserva a medias sigue su curso
-    return { reply: { ...step.reply, text: `${reply.text}\n\n${step.reply.text}` }, paso: step.ready ? 'CONFIRMAR' : 'INICIO', memory };
+    return { reply: { buttons: reply.buttons, ...step.reply, text: `${reply.text}\n\n${step.reply.text}` }, paso: step.ready ? 'CONFIRMAR' : 'INICIO', memory };
   }
 
   if (r.intencion === 'cancelar') {
@@ -734,13 +746,9 @@ async function handle(msg: Incoming) {
       // Que el siguiente mensaje no se quede esperando a este
       if (session && !saved) await rpc('bot_guardar', { p_telefono: msg.from, p_paso: session.paso, p_memoria: session.memoria });
       const unsent = err instanceof SendError;
-      if (firstTime(`fallo ${msg.from}`)) {
-        const start = `${unsent ? 'A un cliente no le ha llegado la respuesta del asistente' : 'El asistente ha fallado con un cliente'}. Revisad si necesita algo: teléfono ${msg.from}`;
-        // Si el equipo aún no ha visto el aviso de antes, no se pone otro igual
-        const unseen = await read(`notas_relevo?select=id&visto_en=is.null&texto=like.${encodeURIComponent(`${start}*`)}&limit=1`).catch(() => []);
-        if (unseen.length === 0) await rpc('bot_avisar', { p_autor: 'WhatsApp', p_texto: `${start}${unsent ? `. Motivo: ${err.message}` : ''}` });
-      }
-      if (!unsent) await send(msg.from, msg.phoneId, { text: `Disculpe, en este momento no puedo atenderle. He avisado a nuestro equipo.${phoneText()}` });
+      const why = unsent ? err.message : 'El asistente ha fallado. El motivo está en Fallos y mejoras';
+      await rpc('bot_pendiente', { p_tipo: 'sin_atender', p_texto: why, p_telefono: msg.from }).catch(() => null);
+      if (!unsent) await send(msg.from, msg.phoneId, { text: `Disculpe, en este momento no puedo atenderle. Inténtelo de nuevo en unos minutos, por favor.${phoneText()}` });
     } catch { /* sin conexión no hay más que hacer */ }
   }
 }

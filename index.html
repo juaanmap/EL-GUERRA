@@ -452,53 +452,15 @@
       </section>
 
       <!-- ==================== VISTA 4: PANEL SUPERADMIN ==================== -->
-      <section id="view-admin" class="hidden space-y-5">
-        <div class="bg-[#1e1916] text-[#f5efe8] rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 border border-[#3a3029]">
-          <div>
-            <span class="text-[10px] font-bold uppercase tracking-[0.2em] bg-brand-500 text-white px-2.5 py-0.5 rounded">Control total</span>
-            <h2 class="font-display text-2xl font-semibold mt-1.5">Centro de mando · El Guerra</h2>
-            <p class="text-xs text-[#b7aa9e]">Apariencia, copias de seguridad, aforos, equipo y auditoría.</p>
-          </div>
-          <div id="admin-user-badge" class="text-xs bg-[#2a231f] border border-[#453a32] px-3 py-2 rounded-lg font-mono text-[#e8b4a8]"></div>
-        </div>
+      <section id="view-admin" class="hidden space-y-6">
+        <nav id="admin-nav" aria-label="Apartados de Superadmin" class="grid grid-cols-2 md:grid-cols-4 gap-2">
+          <button type="button" data-admin-section="restaurante" aria-pressed="true" class="eg-btn-primary min-h-[48px] px-3 text-sm flex items-center justify-center gap-2">Restaurante<span id="admin-badge-restaurante" class="hidden min-w-[1.5rem] px-1.5 py-0.5 rounded-full bg-[var(--eg-surface)] text-[var(--eg-accent)] border border-[var(--eg-border)] text-xs font-bold tabular-nums">0</span></button>
+          <button type="button" data-admin-section="whatsapp" aria-pressed="false" class="eg-btn-secondary min-h-[48px] px-3 text-sm flex items-center justify-center gap-2">WhatsApp<span id="admin-badge-whatsapp" class="hidden min-w-[1.5rem] px-1.5 py-0.5 rounded-full bg-[var(--eg-surface)] text-[var(--eg-accent)] border border-[var(--eg-border)] text-xs font-bold tabular-nums">0</span></button>
+          <button type="button" data-admin-section="fallos" aria-pressed="false" class="eg-btn-secondary min-h-[48px] px-3 text-sm flex items-center justify-center gap-2">Fallos y mejoras<span id="admin-badge-fallos" class="hidden min-w-[1.5rem] px-1.5 py-0.5 rounded-full bg-[var(--eg-surface)] text-[var(--eg-accent)] border border-[var(--eg-border)] text-xs font-bold tabular-nums">0</span></button>
+          <button type="button" data-admin-section="ajustes" aria-pressed="false" class="eg-btn-secondary min-h-[48px] px-3 text-sm flex items-center justify-center gap-2">Ajustes<span id="admin-badge-ajustes" class="hidden min-w-[1.5rem] px-1.5 py-0.5 rounded-full bg-[var(--eg-surface)] text-[var(--eg-accent)] border border-[var(--eg-border)] text-xs font-bold tabular-nums">0</span></button>
+        </nav>
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div class="eg-card p-4 flex flex-col justify-between space-y-3">
-            <div>
-              <h3 class="font-display text-base font-semibold text-[var(--eg-ink)]">Apariencia de pantalla</h3>
-              <p class="text-xs text-[var(--eg-ink-muted)] mt-1">Alterna entre Bistró Día y Turno Noche para trabajar sin deslumbrar en barra.</p>
-            </div>
-            <button type="button" id="btn-theme-toggle" class="eg-btn-secondary w-full py-2.5 px-3 text-xs">
-              Activar Modo Oscuro
-            </button>
-          </div>
-
-          <div class="eg-card p-4 flex flex-col justify-between space-y-3">
-            <div>
-              <h3 class="font-display text-base font-semibold text-[var(--eg-ink)]">Copia de seguridad (CSV)</h3>
-              <p class="text-xs text-[var(--eg-ink-muted)] mt-1">Exporta al instante tu base de clientes o el cuadrante completo del día.</p>
-            </div>
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" id="btn-export-clientes" class="eg-btn-primary py-2 px-2.5 text-xs">
-                Clientes CRM
-              </button>
-              <button type="button" id="btn-export-reservas" class="eg-btn-secondary py-2 px-2.5 text-xs">
-                Reservas Hoy
-              </button>
-            </div>
-          </div>
-
-          <div class="eg-card p-4 space-y-2.5">
-            <h3 class="font-display text-base font-semibold text-[var(--eg-ink)]">Cambiar mi contraseña</h3>
-            <form id="admin-password-form" class="space-y-2">
-              <input type="password" id="admin-new-pass" autocomplete="new-password" minlength="8" required placeholder="Nueva contraseña (mín. 8 car.)" class="eg-input w-full px-3 py-2 text-xs" />
-              <button type="submit" class="eg-btn-primary w-full py-2 px-3 text-xs">
-                Actualizar contraseña
-              </button>
-            </form>
-          </div>
-        </div>
-
+        <div id="admin-section-restaurante" class="space-y-6">
         <!-- HORARIO: DÍAS ESPECIALES Y TEMPORADAS -->
         <div id="admin-schedule-card" class="scroll-mt-20 eg-card overflow-hidden">
           <div class="p-4 border-b border-[var(--eg-border)]">
@@ -509,115 +471,12 @@
           <form id="schedule-form" class="hidden p-4 border-t border-[var(--eg-border)] space-y-4 bg-[var(--eg-surface-muted)]"></form>
         </div>
 
-        <!-- PRUEBAS (en PC están en la cabecera) -->
-        <div class="eg-card p-4 space-y-3 md:hidden">
-          <div>
-            <h3 class="font-display text-base font-semibold text-[var(--eg-ink)]">Demos</h3>
-            <p class="text-xs text-[var(--eg-ink-muted)] mt-1">Prueba el asistente de voz y el simulador de WhatsApp.</p>
-          </div>
-          <div class="grid grid-cols-2 gap-2">
-            <button type="button" data-open-demo="btn-voice-demo" class="eg-btn-secondary min-h-[44px] py-2 px-2.5 text-xs">Demo voz</button>
-            <button type="button" data-open-demo="btn-wa-simulator" class="eg-btn-secondary min-h-[44px] py-2 px-2.5 text-xs">Simulador WA</button>
-          </div>
-        </div>
-
-        <!-- SALUD: COPIA, 14 DÍAS, FALLOS REPETIDOS Y PARTE DIARIO -->
-        <div id="admin-health-card" class="scroll-mt-20 eg-card overflow-hidden">
-          <div class="p-4 border-b border-[var(--eg-border)] flex items-center justify-between gap-3">
-            <h3 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Salud de la app</h3>
-            <button type="button" id="btn-refresh-health" class="eg-btn-secondary shrink-0 min-h-[44px] text-sm px-3">Actualizar</button>
-          </div>
-          <div id="admin-health-body"></div>
-          <div id="admin-daily-report-body" class="hidden p-4 border-t border-[var(--eg-border)] text-xs text-[var(--eg-ink-muted)]"></div>
-        </div>
-
-        <!-- CAJA NEGRA: ERRORES Y AVISOS DE LA APP -->
-        <div class="eg-card overflow-hidden">
-          <div class="p-4 border-b border-[var(--eg-border)] flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-2.5 flex-wrap">
-              <div>
-                <div class="flex items-center gap-2">
-                  <h3 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Caja negra · Registros técnicos</h3>
-                  <span id="admin-logs-pending-badge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--eg-accent-soft)] text-[var(--eg-accent)] tabular-nums">0 pendientes</span>
-                </div>
-                <p class="text-xs text-[var(--eg-ink-muted)]">Fallos de navegador, promesas rotas o incidencias de red capturadas en silencio.</p>
-              </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <select id="logs-status-filter" class="eg-input px-2.5 py-1.5 text-xs font-medium">
-                <option value="PENDIENTES">Solo pendientes</option>
-                <option value="TODOS">Todos</option>
-                <option value="RESUELTOS">Solo resueltos</option>
-              </select>
-              <button type="button" id="btn-test-app-log" class="eg-btn-secondary text-xs px-3 py-1.5">
-                Probar registro
-              </button>
-              <button type="button" id="btn-resolve-all-logs" class="eg-btn-secondary text-xs px-3 py-1.5">
-                Resolver todos
-              </button>
-              <button type="button" id="btn-refresh-logs" class="eg-btn-primary text-xs px-3 py-1.5">
-                Actualizar
-              </button>
-            </div>
-          </div>
-          <div class="overflow-x-auto">
-            <table class="eg-table-cards w-full text-left border-collapse">
-              <thead>
-                <tr class="bg-[var(--eg-surface-muted)] border-b border-[var(--eg-border)] text-[10px] font-bold uppercase tracking-wider text-[var(--eg-ink-muted)]">
-                  <th class="py-2.5 px-4">Fecha / Hora</th>
-                  <th class="py-2.5 px-4">Nivel / Origen</th>
-                  <th class="py-2.5 px-4">Contexto</th>
-                  <th class="py-2.5 px-4">Mensaje</th>
-                  <th class="py-2.5 px-4 text-right">Estado</th>
-                </tr>
-              </thead>
-              <tbody id="admin-logs-tbody" class="divide-y divide-[var(--eg-border)] text-xs"></tbody>
-            </table>
-          </div>
-        </div>
-
         <div class="eg-card overflow-hidden">
           <div class="p-4 border-b border-[var(--eg-border)]">
             <h3 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Salones y aforos orientativos</h3>
             <p class="text-xs text-[var(--eg-ink-muted)]">Ajusta la capacidad de cada zona directamente en la base de datos.</p>
           </div>
           <div id="admin-zones-grid" class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
-        </div>
-
-        <div id="admin-whatsapp-card" class="eg-card overflow-hidden">
-          <div class="p-4 border-b border-[var(--eg-border)]">
-            <h3 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Conexión de WhatsApp</h3>
-            <p class="text-sm text-[var(--eg-ink-soft)]">Comprueba las claves y hace que los mensajes de ese número los conteste el asistente.</p>
-          </div>
-          <form id="wa-connect-form" class="p-4 grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2.5 sm:items-end">
-            <label class="text-xs font-semibold text-[var(--eg-ink-soft)]">Identificador de la cuenta de WhatsApp (en Meta, "Pruébalo")
-              <input id="wa-account" type="text" inputmode="numeric" pattern="\s*[0-9]{8,20}\s*" title="Solo números" required autocomplete="off" class="eg-input block w-full min-h-[44px] px-3 mt-1 text-base" />
-            </label>
-            <button type="submit" id="wa-connect" class="eg-btn-primary min-h-[44px] px-4 text-sm">Comprobar y conectar</button>
-          </form>
-          <ul id="wa-connect-result" role="status" class="hidden px-4 pb-4 space-y-2"></ul>
-        </div>
-
-        <div id="admin-answers-card" class="eg-card overflow-hidden">
-          <div class="p-4 border-b border-[var(--eg-border)]">
-            <h3 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Lo que sabe el asistente</h3>
-            <p class="text-sm text-[var(--eg-ink-soft)]">El cliente recibe la respuesta tal como la escribas. Lo que no esté aquí se lo pasa al equipo.</p>
-          </div>
-          <form id="answers-form" class="p-4 space-y-3 border-b border-[var(--eg-border)] bg-[var(--eg-surface-muted)]">
-            <div id="answers-topics" class="flex flex-wrap gap-2"></div>
-            <input type="hidden" id="answer-id" />
-            <label class="block text-xs font-semibold text-[var(--eg-ink-soft)]">Tema
-              <input type="text" id="answer-topic" required maxlength="60" autocomplete="off" placeholder="Aparcamiento" class="eg-input block w-full min-h-[44px] px-3 mt-1 text-base" />
-            </label>
-            <label class="block text-xs font-semibold text-[var(--eg-ink-soft)]">Respuesta para el cliente
-              <textarea id="answer-text" required maxlength="600" rows="3" placeholder="Escríbela como quieres que la lea el cliente" class="eg-input block w-full px-3 py-2 mt-1 text-base"></textarea>
-            </label>
-            <div class="flex gap-2">
-              <button type="submit" id="answer-save" class="eg-btn-primary min-h-[44px] px-4 text-sm">Guardar</button>
-              <button type="button" id="answer-cancel" class="hidden eg-btn-secondary min-h-[44px] px-4 text-sm">Dejar de editar</button>
-            </div>
-          </form>
-          <div id="answers-list"></div>
         </div>
 
         <div id="admin-team-card" class="eg-card overflow-hidden">
@@ -649,21 +508,127 @@
             </table>
           </div>
         </div>
+        </div>
 
-        <div class="eg-card overflow-hidden">
-          <div class="p-4 border-b border-[var(--eg-border)] flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Historial de auditoría</h3>
-              <p class="text-xs text-[var(--eg-ink-muted)]">Últimos 40 movimientos registrados automáticamente en reservas.</p>
+        <div id="admin-section-whatsapp" class="hidden space-y-6">
+        <div id="admin-pending-card" class="eg-card overflow-hidden">
+          <div class="p-4 border-b border-[var(--eg-border)]">
+            <h3 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Por mejorar</h3>
+            <p class="text-sm text-[var(--eg-ink-soft)]">Lo que han preguntado y el asistente no sabía. Respóndelo una vez y ya lo sabrá.</p>
+          </div>
+          <div id="pending-list"></div>
+        </div>
+
+        <div id="admin-answers-card" class="eg-card overflow-hidden">
+          <div class="p-4 border-b border-[var(--eg-border)]">
+            <h3 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Lo que sabe el asistente</h3>
+            <p class="text-sm text-[var(--eg-ink-soft)]">El cliente recibe la respuesta tal como la escribas. Lo que no esté aquí saldrá arriba, en "Por mejorar".</p>
+          </div>
+          <form id="answers-form" class="p-4 space-y-3 border-b border-[var(--eg-border)] bg-[var(--eg-surface-muted)]">
+            <div id="answers-topics" class="flex flex-wrap gap-2"></div>
+            <input type="hidden" id="answer-id" />
+            <label class="block text-xs font-semibold text-[var(--eg-ink-soft)]">Tema
+              <input type="text" id="answer-topic" required maxlength="60" autocomplete="off" placeholder="Aparcamiento" class="eg-input block w-full min-h-[44px] px-3 mt-1 text-base" />
+            </label>
+            <label class="block text-xs font-semibold text-[var(--eg-ink-soft)]">Respuesta para el cliente
+              <textarea id="answer-text" required maxlength="600" rows="3" placeholder="Escríbela como quieres que la lea el cliente" class="eg-input block w-full px-3 py-2 mt-1 text-base"></textarea>
+            </label>
+            <div class="flex gap-2">
+              <button type="submit" id="answer-save" class="eg-btn-primary min-h-[44px] px-4 text-sm">Guardar</button>
+              <button type="button" id="answer-cancel" class="hidden eg-btn-secondary min-h-[44px] px-4 text-sm">Dejar de editar</button>
             </div>
+          </form>
+          <div id="answers-list"></div>
+        </div>
+
+        <div id="admin-whatsapp-card" class="eg-card overflow-hidden">
+          <div class="p-4 border-b border-[var(--eg-border)]">
+            <h3 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Conexión de WhatsApp</h3>
+            <p class="text-sm text-[var(--eg-ink-soft)]">Comprueba las claves y hace que los mensajes de ese número los conteste el asistente.</p>
+          </div>
+          <form id="wa-connect-form" class="p-4 grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-2.5 sm:items-end">
+            <label class="text-xs font-semibold text-[var(--eg-ink-soft)]">Identificador de la cuenta de WhatsApp (en Meta, "Pruébalo")
+              <input id="wa-account" type="text" inputmode="numeric" pattern="\s*[0-9]{8,20}\s*" title="Solo números" required autocomplete="off" class="eg-input block w-full min-h-[44px] px-3 mt-1 text-base" />
+            </label>
+            <button type="submit" id="wa-connect" class="eg-btn-primary min-h-[44px] px-4 text-sm">Comprobar y conectar</button>
+          </form>
+          <ul id="wa-connect-result" role="status" class="hidden px-4 pb-4 space-y-2"></ul>
+        </div>
+        </div>
+
+        <div id="admin-section-fallos" class="hidden space-y-6">
+        <!-- SALUD: COPIA, 14 DÍAS, FALLOS REPETIDOS Y PARTE DIARIO -->
+        <div id="admin-health-card" class="scroll-mt-20 eg-card overflow-hidden">
+          <div class="p-4 border-b border-[var(--eg-border)] flex items-center justify-between gap-3">
+            <h3 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Fallos y copia de seguridad</h3>
+            <button type="button" id="btn-refresh-health" class="eg-btn-secondary shrink-0 min-h-[44px] text-sm px-3">Actualizar</button>
+          </div>
+          <div id="admin-health-body"></div>
+          <div id="admin-daily-report-body" class="hidden p-4 border-t border-[var(--eg-border)] text-xs text-[var(--eg-ink-muted)]"></div>
+        </div>
+
+        <details class="eg-card overflow-hidden group">
+          <summary class="p-4 min-h-[44px] cursor-pointer select-none flex items-center justify-between gap-3">
+            <span class="min-w-0">
+              <span class="block font-display text-lg font-semibold text-[var(--eg-ink)]">Todos los registros técnicos</span>
+              <span class="block text-sm text-[var(--eg-ink-soft)]">La caja negra, línea a línea. Solo hace falta para buscar un fallo concreto.</span>
+            </span>
+            <span class="shrink-0 text-sm font-semibold text-[var(--eg-accent)] group-open:hidden">Ver</span>
+            <span class="shrink-0 text-sm font-semibold text-[var(--eg-accent)] hidden group-open:inline">Ocultar</span>
+          </summary>
+          <div class="p-4 border-y border-[var(--eg-border)] flex flex-wrap items-center justify-between gap-3">
+            <span id="admin-logs-pending-badge" class="hidden text-xs font-bold px-2.5 py-1 rounded-full bg-[var(--eg-accent-soft)] text-[var(--eg-accent)] tabular-nums">0 pendientes</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="logs-status-filter" class="eg-input px-2.5 min-h-[44px] text-sm font-medium">
+                <option value="PENDIENTES">Solo pendientes</option>
+                <option value="TODOS">Todos</option>
+                <option value="RESUELTOS">Solo resueltos</option>
+              </select>
+              <button type="button" id="btn-test-app-log" class="eg-btn-secondary text-sm px-3 min-h-[44px]">
+                Probar registro
+              </button>
+              <button type="button" id="btn-resolve-all-logs" class="eg-btn-secondary text-sm px-3 min-h-[44px]">
+                Resolver todos
+              </button>
+              <button type="button" id="btn-refresh-logs" class="eg-btn-primary text-sm px-3 min-h-[44px]">
+                Actualizar
+              </button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="eg-table-cards w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-[var(--eg-surface-muted)] border-b border-[var(--eg-border)] text-[10px] font-bold uppercase tracking-wider text-[var(--eg-ink-muted)]">
+                  <th class="py-2.5 px-4">Fecha / Hora</th>
+                  <th class="py-2.5 px-4">Nivel / Origen</th>
+                  <th class="py-2.5 px-4">Contexto</th>
+                  <th class="py-2.5 px-4">Mensaje</th>
+                  <th class="py-2.5 px-4 text-right">Estado</th>
+                </tr>
+              </thead>
+              <tbody id="admin-logs-tbody" class="divide-y divide-[var(--eg-border)] text-xs"></tbody>
+            </table>
+          </div>
+        </details>
+
+        <details class="eg-card overflow-hidden group">
+          <summary class="p-4 min-h-[44px] cursor-pointer select-none flex items-center justify-between gap-3">
+            <span class="min-w-0">
+              <span class="block font-display text-lg font-semibold text-[var(--eg-ink)]">Quién ha cambiado qué</span>
+              <span class="block text-sm text-[var(--eg-ink-soft)]">Últimos 40 movimientos de las reservas.</span>
+            </span>
+            <span class="shrink-0 text-sm font-semibold text-[var(--eg-accent)] group-open:hidden">Ver</span>
+            <span class="shrink-0 text-sm font-semibold text-[var(--eg-accent)] hidden group-open:inline">Ocultar</span>
+          </summary>
+          <div class="p-4 border-y border-[var(--eg-border)] flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
-              <select id="audit-action-filter" class="eg-input px-2.5 py-1.5 text-xs font-medium">
+              <select id="audit-action-filter" class="eg-input px-2.5 min-h-[44px] text-sm font-medium">
                 <option value="TODOS">Todas las acciones</option>
                 <option value="INSERT">Altas nuevas</option>
                 <option value="UPDATE">Modificaciones / Cancelaciones</option>
                 <option value="DELETE">Borrados físicos</option>
               </select>
-              <button type="button" id="btn-refresh-audit" class="eg-btn-primary text-xs px-3 py-1.5">
+              <button type="button" id="btn-refresh-audit" class="eg-btn-primary text-sm px-3 min-h-[44px]">
                 Actualizar
               </button>
             </div>
@@ -682,6 +647,60 @@
               <tbody id="admin-audit-tbody" class="divide-y divide-[var(--eg-border)] text-xs"></tbody>
             </table>
           </div>
+        </details>
+        </div>
+
+        <div id="admin-section-ajustes" class="hidden space-y-6">
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="eg-card p-4 flex flex-col justify-between space-y-3">
+            <div>
+              <h3 class="font-display text-base font-semibold text-[var(--eg-ink)]">Apariencia de pantalla</h3>
+              <p class="text-sm text-[var(--eg-ink-soft)] mt-1">Modo día o modo noche, para no deslumbrar en barra.</p>
+            </div>
+            <button type="button" id="btn-theme-toggle" class="eg-btn-secondary w-full min-h-[44px] px-3 text-sm">
+              Activar Modo Oscuro
+            </button>
+          </div>
+
+          <div class="eg-card p-4 flex flex-col justify-between space-y-3">
+            <div>
+              <h3 class="font-display text-base font-semibold text-[var(--eg-ink)]">Descargar en Excel (CSV)</h3>
+              <p class="text-sm text-[var(--eg-ink-soft)] mt-1">La lista de clientes o las reservas del día.</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="btn-export-clientes" class="eg-btn-primary min-h-[44px] px-2.5 text-sm">
+                Clientes CRM
+              </button>
+              <button type="button" id="btn-export-reservas" class="eg-btn-secondary min-h-[44px] px-2.5 text-sm">
+                Reservas Hoy
+              </button>
+            </div>
+          </div>
+
+          <div class="eg-card p-4 space-y-2.5">
+            <h3 class="font-display text-base font-semibold text-[var(--eg-ink)]">Cambiar mi contraseña</h3>
+            <form id="admin-password-form" class="space-y-2">
+              <input type="password" id="admin-new-pass" autocomplete="new-password" minlength="8" required placeholder="Nueva contraseña (mín. 8 car.)" class="eg-input w-full px-3 min-h-[44px] text-sm" />
+              <button type="submit" class="eg-btn-primary w-full min-h-[44px] px-3 text-sm">
+                Actualizar contraseña
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <div id="admin-user-badge" class="text-sm text-[var(--eg-ink-soft)] px-1"></div>
+
+        <!-- PRUEBAS (en PC están en la cabecera) -->
+        <div class="eg-card p-4 space-y-3 md:hidden">
+          <div>
+            <h3 class="font-display text-base font-semibold text-[var(--eg-ink)]">Demos</h3>
+            <p class="text-xs text-[var(--eg-ink-muted)] mt-1">Prueba el asistente de voz y el simulador de WhatsApp.</p>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-open-demo="btn-voice-demo" class="eg-btn-secondary min-h-[44px] py-2 px-2.5 text-xs">Demo voz</button>
+            <button type="button" data-open-demo="btn-wa-simulator" class="eg-btn-secondary min-h-[44px] py-2 px-2.5 text-xs">Simulador WA</button>
+          </div>
+        </div>
         </div>
       </section>
 

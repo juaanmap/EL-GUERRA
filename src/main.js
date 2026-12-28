@@ -27,6 +27,7 @@ import { initServiceClock } from './modules/serviceClock.js';
 import { initShortcuts } from './modules/shortcuts.js';
 import { initWA } from './modules/wa.js';
 import { initRespuestas } from './modules/respuestas.js';
+import { initAdminNav } from './modules/adminNav.js';
 import { initRain } from './modules/rain.js';
 import { initPrint } from './modules/print.js';
 import { initVoiceDemo } from './modules/voiceDemo.js';
@@ -49,6 +50,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initAdmin();
   initWA();
   initRespuestas();
+  initAdminNav();
   initRain();
   initPrint();
   initVoiceDemo();

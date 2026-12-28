@@ -172,6 +172,9 @@ select prueba.igual('nadie cambia la de otro', pg_temp.cambia('34655000222', 13,
 select prueba.falla('fuera de horario no', $$select pg_temp.cambia('34655000123', 13, 6, '', '18:00')$$);
 select prueba.igual('en "mis reservas" sale el salón', bot_mis_reservas('el-guerra-granada', '34655000123') -> 0 ->> 'zona', 'Terraza');
 select bot_avisar('el-guerra-granada', 'WhatsApp', 'Llamar a Bot');
+select bot_pendiente('el-guerra-granada', 'pregunta', 'ponen fútbol?', ''), bot_pendiente('el-guerra-granada', 'pregunta', 'Ponen fútbol?', ''),
+  bot_pendiente('el-guerra-granada', 'sin_atender', 'token', '34655000111'), bot_pendiente('el-guerra-granada', 'sin_atender', 'otro', '34655000222');
+select prueba.igual('lo repetido se cuenta', (select string_agg(tipo || veces, ',' order by id) from asistente_pendientes), 'pregunta2,sin_atender1,sin_atender1');
 select prueba.igual('el aviso llega al equipo', (select autor from notas_relevo where texto = 'Llamar a Bot'), 'WhatsApp');
 reset role;
 set role authenticated;
@@ -179,7 +182,10 @@ set role authenticated;
 select prueba.entrar(2);
 select prueba.funciona('dirección escribe respuestas', $$insert into asistente_respuestas (tenant_id, tema, respuesta) values ('el-guerra-granada', 'Aparcamiento', 'Sí')$$);
 select prueba.falla('pero no las de otro restaurante', $$insert into asistente_respuestas (tenant_id, tema, respuesta) values ('otro', 'Aparcamiento', 'Sí')$$);
+select prueba.funciona('dirección resuelve una pregunta', $$update asistente_pendientes set resuelto = true where tipo = 'pregunta'$$);
+select prueba.igual('resuelta', (select count(*)::int from asistente_pendientes where not resuelto), 2);
 select prueba.entrar(1);
+select prueba.igual('sala no ve los pendientes del asistente', (select count(*)::int from asistente_pendientes), 0);
 select prueba.falla('sala no las escribe', $$insert into asistente_respuestas (tenant_id, tema, respuesta) values ('el-guerra-granada', 'Mascotas', 'No')$$);
 
 -- ========== OTRO RESTAURANTE Y SIN SESIÓN ==========
@@ -193,7 +199,7 @@ reset role;
 select set_config('request.jwt.claims', '', false);
 set role anon;
 do $$ declare t text; begin
-  foreach t in array array['reservas', 'clientes', 'perfiles', 'bebidas_camara_lotes', 'notas_relevo', 'daily_reports', 'dias_especiales', 'temporadas', 'asistente_respuestas'] loop
+  foreach t in array array['reservas', 'clientes', 'perfiles', 'bebidas_camara_lotes', 'notas_relevo', 'daily_reports', 'dias_especiales', 'temporadas', 'asistente_respuestas', 'asistente_pendientes'] loop
     perform prueba.falla('leer ' || t || ' sin sesión', 'select * from ' || t);
   end loop;
 end $$;

@@ -24,6 +24,7 @@ function makeDB(rol) {
       { ...base, id: 2, hora: '15:00', nombre: 'Peña con un nombre larguísimo de verdad', estado: 'Pendiente grupo', personas: 16, origen: 'Teléfono' },
     ],
     temporadas: [],
+    asistente_pendientes: [{ id: 4, tipo: 'pregunta', texto: '¿Ponen el fútbol? <b>', telefono: '', veces: 3, ultima: new Date().toISOString() }, { id: 5, tipo: 'sin_atender', texto: 'Token', telefono: '34600111222', veces: 1, ultima: new Date().toISOString() }],
     asistente_respuestas: [{ id: 1, tema: 'Mascotas <b>', respuesta: 'Sí, en la terraza' }],
     dias_especiales: [{ id: 1, fecha: day(3), nombre: 'Fiesta <b>local</b>', mediodia: false, noche: true, mediodia_desde: '13:30:00', mediodia_hasta: '16:00:00', noche_desde: '19:30:00', noche_hasta: '22:00:00' }],
     lista_espera: [{ ...base, id: 1, hora: '14:00', nombre: 'Lola', personas: 2 }],
@@ -141,7 +142,7 @@ async function boss(browser, width) {
   await page.fill('#booking-search', '');
 
   for (const mode of ['día', 'noche']) {
-    for (const [name, text] of [['servicio', 'Lola'], ['stock', 'Alhambra Especial'], ['crm', 'Ángel'], ['admin', 'Copia de seguridad al día']]) {
+    for (const [name, text] of [['servicio', 'Lola'], ['stock', 'Alhambra Especial'], ['crm', 'Ángel'], ['admin', 'Horario de reservas']]) {
       await tab(name);
       await page.locator(`#view-${name}`).getByText(text).filter({ visible: true }).first().waitFor();
       await checkFits(page, `${name}, ${mode}, ${width}px`);
@@ -150,6 +151,12 @@ async function boss(browser, width) {
   }
 
   await tab('admin');
+  for (const [name, text] of [['whatsapp', '¿Ponen el fútbol? <b>'], ['fallos', 'Copia de seguridad al día'], ['ajustes', 'Cambiar mi contraseña'], ['restaurante', 'Equipo']]) {
+    await page.click(`[data-admin-section="${name}"]`);
+    await page.locator(`#admin-section-${name}`).getByText(text).first().waitFor();
+    assert.equal(await page.locator('[id^="admin-section-"]:visible').count(), 1, 'en Superadmin solo se ve un apartado');
+    await checkFits(page, `Superadmin, ${name}, ${width}px`);
+  }
   await page.fill('#team-email', 'eva@x.es');
   await page.click('#team-save');
   assert.deepEqual(await call('equipo'), { accion: 'crear', email: 'eva@x.es', rol: 'sala' });
@@ -162,12 +169,16 @@ async function boss(browser, width) {
   const special = await call('dias_especiales');
   assert.deepEqual([special.fecha, special.noche, special.tenant_id], [day(40), true, TENANT]);
 
-  await page.click('[data-answer-topic="Aparcamiento"]');
-  await page.fill('#answer-text', 'Hay aparcamiento propio');
-  await checkFits(page, `respuestas del asistente, ${width}px`);
+  // Responder una pregunta que el asistente no supo: se guarda y sale de la lista
+  await page.click('[data-admin-section="whatsapp"]');
+  assert.equal(await page.locator('#admin-badge-whatsapp').textContent(), '2');
+  await page.click('[data-pending-action="answer"][data-id="4"]');
+  await page.fill('#answer-topic', 'Fútbol');
+  await page.fill('#answer-text', 'Sí, en el salón');
   await page.click('#answer-save');
   const known = await call('asistente_respuestas');
-  assert.deepEqual([known.tema, known.respuesta, known.tenant_id], ['Aparcamiento', 'Hay aparcamiento propio', TENANT]);
+  assert.deepEqual([known.tema, known.respuesta, known.tenant_id], ['Fútbol', 'Sí, en el salón', TENANT]);
+  assert.deepEqual(await call('asistente_pendientes'), { resuelto: true });
 
   await tab('stock');
   await page.click('[data-stock-action="quick-out"][data-id="1"]');

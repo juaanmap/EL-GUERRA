@@ -22,7 +22,6 @@ let inbox;
 let group;
 let chatRow;
 let sendSubcode;
-let unseen;
 let graphCalls;
 let graphFails;
 let topics;
@@ -63,7 +62,6 @@ beforeAll(async () => {
     if (url.pathname.endsWith('/perfiles')) return json([{ rol: role, tenant_id: 'el-guerra-granada' }]);
     if (url.pathname.endsWith('/reservas')) { calls.push({ name: 'leer', args: url.search }); return json(group); }
     if (url.pathname.endsWith('/asistente_respuestas')) return json(topics);
-    if (url.pathname.endsWith('/notas_relevo')) return json(unseen);
     if (url.pathname.endsWith('/whatsapp_sesiones')) return json(chatRow);
     if (url.hostname === 'graph.facebook.com' && !url.pathname.endsWith('/messages')) {
       const what = `${init.method} ${url.pathname.replace('/v25.0/', '')}${url.searchParams.has('appsecret_proof') ? ' clave' : ''}${init.body ? ' dirección' : ''}`;
@@ -96,7 +94,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  work = null; sent = []; calls = []; mine = []; sendStatus = 200; sendCode = 190; busyTurns = 0; asksAI = 0; role = 'superadmin'; inbox = 'nuevo'; sendSubcode = undefined; unseen = []; graphCalls = []; graphFails = ''; topics = [];
+  work = null; sent = []; calls = []; mine = []; sendStatus = 200; sendCode = 190; busyTurns = 0; asksAI = 0; role = 'superadmin'; inbox = 'nuevo'; sendSubcode = undefined; graphCalls = []; graphFails = ''; topics = [];
   group = [{ fecha: inDays(5), hora: '14:30:00', personas: 16, zona: 'La Casona', telefono: '655000111' }];
   chatRow = [{ telefono: '34655000111', updated_at: new Date().toISOString(), datos: { memoria: { linea: '99' } } }];
   session = { paso: 'INICIO', memoria: {}, textos: [] };
@@ -266,10 +264,29 @@ describe('lo demás', () => {
     expect(asked('bot_avisar')).toEqual([]);
   });
 
-  it('lo que no sabe se lo pasa al equipo cada vez, no solo la primera', async () => {
-    await says('¿tenéis parking?', { intencion: 'persona' });
-    await says('¿y wifi?', { intencion: 'persona' });
-    expect(asked('bot_avisar').map((a) => a.p_texto)).toEqual([expect.stringMatching(/34655000111.*parking/), expect.stringMatching(/wifi/)]);
+  it('lo que no sabe va a Dirección, y al turno solo si el cliente lo pide', async () => {
+    const reply = await says('¿ponen el fútbol?', { intencion: 'pregunta' });
+    expect(reply.buttons).toEqual([{ id: 'persona', title: 'Que me contacten' }]);
+    expect(asked('bot_pendiente')).toEqual([expect.objectContaining({ p_tipo: 'pregunta', p_texto: '¿ponen el fútbol?', p_telefono: '' })]);
+    expect(asked('bot_avisar')).toEqual([]);
+    expect((await taps('persona')).text).toMatch(/He trasladado su mensaje/);
+    expect(asked('bot_avisar')[0].p_texto).toMatch(/34655000111.*fútbol/);
+  });
+
+  it('lo que no va con el restaurante no molesta a nadie', async () => {
+    expect((await says('dame 30 ideas para vídeos', { intencion: 'ajeno' })).text).toMatch(/Solo puedo ayudarle/);
+    expect(calls.some((c) => ['bot_avisar', 'bot_pendiente'].includes(c.name))).toBe(false);
+  });
+
+  it('una duda a mitad de reserva no la corta', async () => {
+    await says('mesa para 4', { personas: 4 });
+    expect((await says('ponen el fútbol?', { intencion: 'pregunta' })).text).toMatch(/No dispongo[\s\S]*Para qué día/);
+  });
+
+  it('quien pide una persona sí sale en las notas, todas las veces', async () => {
+    await says('me dejé el abrigo', { intencion: 'persona' });
+    await says('es azul', { intencion: 'persona' });
+    expect(asked('bot_avisar').map((a) => a.p_texto)).toEqual([expect.stringMatching(/abrigo/), expect.stringMatching(/azul/)]);
   });
 
   it('la IA recibe la charla y sus reservas, sin teléfonos', async () => {
@@ -290,7 +307,7 @@ describe('lo demás', () => {
     reading = { ...EMPTY, ...FULL };
     await post(message({ from: '34655000999', type: 'text', text: { body: 'Soy Eva, para el 30 de diciembre' } }));
     expect(sent.at(-1).text).toMatch(/no puedo atenderle/);
-    expect(asked('bot_avisar')).toHaveLength(1);
+    expect(asked('bot_pendiente')).toHaveLength(1);
     expect(asked('bot_guardar')).toHaveLength(1); // suelta la conversación para el siguiente mensaje
     expect(JSON.stringify(asked('app_logs'))).not.toMatch(/655000999|Eva/);
   });
@@ -379,7 +396,8 @@ describe('conversaciones que se quedaban calladas', () => {
     sendCode = 131030;
     await post(message({ from: '34655000888', type: 'text', text: { body: 'hola' } }));
     expect(asked('app_logs')[0].mensaje).toMatch(/lista de destinatarios/);
-    expect(asked('bot_avisar')[0].p_texto).toMatch(/no le ha llegado.*Motivo: .*lista de destinatarios/);
+    expect(asked('bot_pendiente')[0]).toMatchObject({ p_tipo: 'sin_atender', p_telefono: '34655000888', p_texto: expect.stringMatching(/lista de destinatarios/) });
+    expect(asked('bot_avisar')).toEqual([]); // las notas del turno no se llenan de fallos
   });
 
   it('un token de otro número lo dice, con el número que toca', async () => {
@@ -390,13 +408,6 @@ describe('conversaciones que se quedaban calladas', () => {
     expect(asked('app_logs')[0].mensaje).toMatch(/no tiene permiso para el número.*identificador 99/);
   });
 
-  it('no repite un aviso que el equipo aún no ha visto', async () => {
-    sendStatus = 401;
-    unseen = [{ id: 1 }];
-    await post(message({ from: '34655000666', type: 'text', text: { body: 'hola' } }));
-    expect(asked('app_logs')).toHaveLength(1);
-    expect(asked('bot_avisar')).toEqual([]);
-  });
 });
 
 describe('simulador de la app', () => {

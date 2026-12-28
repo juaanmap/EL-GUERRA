@@ -1,6 +1,7 @@
 // src/modules/health.js — Copia de seguridad y fallos de los últimos 14 días (solo Dirección)
 import { getDB, getCurrentUserRole } from './auth.js';
 import { switchTab } from './ui.js';
+import { setAdminBadge, showAdminSection } from './adminNav.js';
 import { downloadBlob } from '../utils/export.js';
 import { showToast, showError, escapeHTML } from '../utils/dom.js';
 import { isNetworkError } from '../utils/offlineStorage.js';
@@ -178,7 +179,7 @@ function daysHTML(errorsByDay) {
     `;
   });
   return `
-    <section class="p-4 border-t border-[var(--eg-border)] space-y-3">
+    <section class="p-4 space-y-3">
       <h4 class="text-sm font-semibold text-[var(--eg-ink)]">Fallos por día, últimos 14 días</h4>
       <ul class="grid grid-cols-7 gap-1.5 lg:[grid-template-columns:repeat(14,minmax(0,1fr))]">${cells.join('')}</ul>
     </section>
@@ -187,7 +188,7 @@ function daysHTML(errorsByDay) {
 
 function groupsHTML(capped) {
   return `
-    <section class="p-4 border-t border-[var(--eg-border)] space-y-1">
+    <section class="p-4 space-y-1">
       <h4 class="text-sm font-semibold text-[var(--eg-ink)]">Fallos que más se repiten</h4>
       ${capped ? `<p class="text-xs text-[var(--eg-ink-muted)]">Contando los ${MAX_LOGS} más recientes.</p>` : ''}
       ${groups.length === 0 ? '<p class="text-sm text-[var(--eg-ink-soft)] py-1">Ninguno por resolver.</p>' : `
@@ -238,7 +239,13 @@ export async function loadHealth() {
       errorsByDay.set(day, (errorsByDay.get(day) || 0) + 1);
     }
     groups = groupLogs(logs.data.filter(l => !l.resuelto));
-    body.innerHTML = copyHTML(getCopyStatus(reports)) + daysHTML(errorsByDay) + groupsHTML(logs.data.length === MAX_LOGS);
+    const status = getCopyStatus(reports);
+    const parts = [groupsHTML(logs.data.length === MAX_LOGS), daysHTML(errorsByDay)];
+    // La copia va la primera solo si hay algo que hacer con ella
+    if (status.ok) parts.push(copyHTML(status));
+    else parts.unshift(copyHTML(status));
+    body.innerHTML = `<div class="divide-y divide-[var(--eg-border)]">${parts.join('')}</div>`;
+    setAdminBadge('fallos', groups.length);
     renderBanner();
     return reports[0];
   } catch (error) {
@@ -292,6 +299,7 @@ function handleClick(e) {
   if (action === 'download') downloadCopy(btn);
   if (action === 'open') {
     switchTab('admin');
+    showAdminSection('fallos');
     document.getElementById('admin-health-card')?.scrollIntoView({ block: 'start' });
   }
   if (action === 'hide') {

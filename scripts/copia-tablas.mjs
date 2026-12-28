@@ -8,6 +8,7 @@ export const BACKUP_TABLES = [
   'temporadas',
   'dias_especiales',
   'asistente_respuestas',
+  'asistente_pendientes',
   'clientes',
   'reservas',
   'lista_espera',
@@ -27,7 +28,7 @@ export const BACKUP_TABLES = [
 ];
 
 // Pueden no existir todavía (falta ejecutar su SQL)
-export const OPTIONAL_TABLES = ['notas_relevo', 'temporadas', 'dias_especiales', 'asistente_respuestas'];
+export const OPTIONAL_TABLES = ['notas_relevo', 'temporadas', 'dias_especiales', 'asistente_respuestas', 'asistente_pendientes'];
 
 // Solo sirven un rato: conversaciones de WhatsApp a medias y claves contra apuntes repetidos
 export const SKIPPED_TABLES = ['whatsapp_mensajes', 'whatsapp_sesiones', 'bebidas_operaciones'];
