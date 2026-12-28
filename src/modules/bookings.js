@@ -15,6 +15,7 @@ import { matchesSearch, debounce } from '../utils/text.js';
 import { emptyStateHTML, focusBookingForm } from '../utils/emptyState.js';
 import { icon } from '../utils/icons.js';
 import { TENANT_ID } from '../config.js';
+import { askWhatsApp } from './wa.js';
 
 const lookupCustomerDebounced = debounce((phone) => lookupCustomer(phone), 250);
 let lookupSeq = 0;
@@ -711,7 +712,17 @@ async function confirmGroup(id) {
     showError('Error confirmando grupo', error, 'bookings');
     return;
   }
-  showToast('Grupo confirmado');
+  if (booking.origin !== 'WhatsApp') {
+    showToast('Grupo confirmado');
+    return;
+  }
+  showToast('Grupo confirmado. Avisando al cliente...');
+  try {
+    await askWhatsApp({ accion: 'grupo', id });
+    showToast('Avisado por WhatsApp', 'success');
+  } catch (err) {
+    showToast(`Grupo confirmado, pero sin avisar. Llama al ${booking.phone}. ${err.message}`, 'error');
+  }
 }
 
 async function deleteBooking(id) {

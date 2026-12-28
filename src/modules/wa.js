@@ -49,7 +49,7 @@ async function say(text, button = '') {
   current.buttons = [];
   render();
   try {
-    const data = await ask({ texto: text, boton: button, paso: current.paso, memoria: current.memoria });
+    const data = await askWhatsApp({ texto: text, boton: button, paso: current.paso, memoria: current.memoria });
     current.paso = data.paso;
     current.memoria = data.memoria;
     current.buttons = data.botones;
@@ -62,7 +62,8 @@ async function say(text, button = '') {
   }
 }
 
-async function ask(body) {
+/** Llama a la función "whatsapp" con la sesión de quien usa la app. */
+export async function askWhatsApp(body) {
   const { data: { session } } = await getDB().auth.getSession();
   if (!session?.access_token) throw new Error('Sesión caducada. Vuelve a entrar.');
   let res;

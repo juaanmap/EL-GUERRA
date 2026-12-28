@@ -19,6 +19,8 @@ let busyTurns;
 let asksAI;
 let role;
 let inbox;
+let group;
+let chatRow;
 
 const EMPTY = { intencion: 'reservar', fecha: '', turno: '', hora: '', personas: 0, nombre: '', ambiente: '', alergias: '', celebracion: '', notas: '', respuesta: '' };
 const inDays = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
@@ -53,6 +55,8 @@ beforeAll(async () => {
     const url = new URL(input);
     if (url.pathname === '/auth/v1/user') return json({ id: 'u1' });
     if (url.pathname.endsWith('/perfiles')) return json([{ rol: role, tenant_id: 'el-guerra-granada' }]);
+    if (url.pathname.endsWith('/reservas')) { calls.push({ name: 'leer', args: url.search }); return json(group); }
+    if (url.pathname.endsWith('/whatsapp_sesiones')) return json(chatRow);
     const body = JSON.parse(init.body);
     if (url.hostname === 'graph.facebook.com') {
       if (sendStatus !== 200) return json({ error: { code: sendCode } }, sendStatus);
@@ -78,6 +82,8 @@ beforeAll(async () => {
 
 beforeEach(() => {
   work = null; sent = []; calls = []; mine = []; sendStatus = 200; sendCode = 190; busyTurns = 0; asksAI = 0; role = 'superadmin'; inbox = 'nuevo';
+  group = [{ fecha: inDays(5), hora: '14:30:00', personas: 16, zona: 'La Casona', telefono: '655000111' }];
+  chatRow = [{ telefono: '34655000111', updated_at: new Date().toISOString(), datos: { memoria: { linea: '99' } } }];
   session = { paso: 'INICIO', memoria: {}, textos: [] };
   slots = {
     'Mediodía': { abierto: true, desde: '13:30', hasta: '16:00', zona: 'La Casona' },
@@ -314,5 +320,37 @@ describe('simulador de la app', () => {
   it('solo Dirección', async () => {
     role = 'sala';
     expect((await simulate({ texto: 'hola' })).status).toBe(403);
+  });
+});
+
+describe('avisar al aprobar un grupo', () => {
+  const tell = async (id = 7) => {
+    const res = await handler(new Request('https://x/whatsapp', { method: 'POST', headers: { authorization: 'Bearer x' }, body: JSON.stringify({ accion: 'grupo', id }) }));
+    return { status: res.status, ...(await res.json()) };
+  };
+
+  it('le llega al cliente, y también puede aprobarlo Sala', async () => {
+    role = 'sala';
+    expect(await tell()).toMatchObject({ ok: true });
+    expect(sent).toEqual([expect.objectContaining({ to: '34655000111', text: expect.stringMatching(/confirmado: .* a las 14:30, 16 personas, La Casona/) })]);
+    expect(asked('leer')[0]).toMatch(/origen=eq\.WhatsApp&estado=eq\.Confirmada.*tenant_id=eq\.el-guerra-granada/);
+  });
+
+  it('no escribe si no toca', async () => {
+    chatRow[0].updated_at = new Date(Date.now() - 25 * 36e5).toISOString();
+    expect((await tell()).status).toBe(409);
+    chatRow = [];
+    expect((await tell()).status).toBe(409);
+    group = [];
+    expect((await tell()).status).toBe(404);
+    expect((await tell('7&x=1')).status).toBe(400);
+    role = '';
+    expect((await tell()).status).toBe(403);
+    expect(sent).toEqual([]);
+  });
+
+  it('la conversación recuerda por qué número escribió', async () => {
+    await says('mesa', FULL);
+    expect(session.memoria.linea).toBe('99');
   });
 });

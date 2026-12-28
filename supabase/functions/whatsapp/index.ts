@@ -18,7 +18,7 @@ type Draft = {
   fecha?: string; turno?: Turno | ''; hora?: string; personas?: number; nombre?: string;
   ambiente?: string; notas?: string; alergias?: string; celebracion?: string;
 };
-type Memory = Draft & { saludado?: boolean; pregunta?: string; avisado?: boolean; perdido?: number };
+type Memory = Draft & { saludado?: boolean; pregunta?: string; avisado?: boolean; perdido?: number; linea?: string };
 type Call = (name: string, args: Record<string, unknown>) => Promise<any>; // la base de datos, o la de mentira del simulador
 type Reading = Draft & { intencion: string; respuesta: string };
 type Button = { id: string; title: string };
@@ -163,7 +163,7 @@ const SCHEMA = {
 
 async function askAI(model: string, texts: string[], memory: Memory): Promise<Reading> {
   const today = madrid();
-  const { saludado: _s, avisado: _a, perdido: _p, pregunta, ...known } = memory;
+  const { saludado: _s, avisado: _a, perdido: _p, linea: _l, pregunta, ...known } = memory;
   const data = {
     ahora: `${dateText(today.date)}, ${today.time}`,
     calendario: Array.from({ length: 21 }, (_, i) => addDays(today.date, i)).map((d) => `${dateText(d, { weekday: 'long' })} ${d}`),
@@ -556,7 +556,7 @@ async function handle(msg: Incoming) {
     if (failed && firstTime('ia')) await log(`WhatsApp: la IA no responde y se contesta con reglas sencillas. ${failed}`);
     if (!session.memoria.saludado) reply.text = `${GREETING}\n\n${reply.text}`;
     // La reserva ya está hecha o no: se guarda antes de enviar para no repetirla si falla el envío
-    await rpc('bot_guardar', { p_telefono: msg.from, p_paso: paso, p_memoria: { ...memory, saludado: true, pregunta: reply.text.slice(-400) } });
+    await rpc('bot_guardar', { p_telefono: msg.from, p_paso: paso, p_memoria: { ...memory, saludado: true, linea: msg.phoneId, pregunta: reply.text.slice(-400) } });
     saved = true;
     await send(msg.from, msg.phoneId, reply);
   } catch (err) {
@@ -576,7 +576,7 @@ async function handle(msg: Incoming) {
   }
 }
 
-// ==================== SIMULADOR DE LA APP ====================
+// ==================== LO QUE PIDE LA APP ====================
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -585,15 +585,15 @@ const CORS = {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 
-/** Solo Dirección de este restaurante, comprobado con su propia sesión. */
-async function isManager(authorization: string): Promise<boolean> {
+/** Permiso de quien llama desde la app ("sala" o "superadmin"), comprobado con su propia sesión. Vacío si no es de este restaurante. */
+async function getRole(authorization: string): Promise<string> {
   const headers = { apikey: env('SUPABASE_ANON_KEY'), Authorization: authorization };
   const user = await fetch(`${env('SUPABASE_URL')}/auth/v1/user`, { headers });
   const id = user.ok ? (await user.json()).id : '';
-  if (!id) return false;
+  if (!id) return '';
   const res = await fetch(`${env('SUPABASE_URL')}/rest/v1/perfiles?select=tenant_id,rol&id=eq.${encodeURIComponent(id)}`, { headers });
   const profile = res.ok ? (await res.json())[0] : null;
-  return profile?.rol === 'superadmin' && profile.tenant_id === TENANT;
+  return profile?.tenant_id === TENANT ? String(profile.rol ?? '') : '';
 }
 
 /** Consulta el horario y el sitio de verdad, pero no apunta, cancela ni avisa a nadie. */
@@ -609,9 +609,49 @@ const rehearse: Call = async (name, args) => {
   return name === 'bot_cancelar' ? true : null;
 };
 
-async function simulate(req: Request): Promise<Response> {
-  if (!(await isManager(req.headers.get('authorization') ?? ''))) return json({ ok: false, error: 'Solo Dirección puede usar el simulador' }, 403);
+async function read(path: string) {
+  const key = env('SUPABASE_SERVICE_ROLE_KEY');
+  const res = await fetch(`${env('SUPABASE_URL')}/rest/v1/${path}&tenant_id=eq.${encodeURIComponent(TENANT)}`, {
+    headers: { apikey: key, Authorization: `Bearer ${key}` },
+  });
+  if (!res.ok) throw new Error(`Base de datos: ${res.status}`);
+  return await res.json();
+}
+
+/** Al aprobar un grupo en la app, se lo dice al cliente en la conversación que ya tenía abierta. */
+async function tellGroup(id: number): Promise<Response> {
+  if (!Number.isSafeInteger(id) || id <= 0) return json({ ok: false, error: 'Reserva desconocida' }, 400);
+  try {
+    const [b] = await read(`reservas?select=fecha,hora,personas,zona,telefono&origen=eq.WhatsApp&estado=eq.Confirmada&fecha=gte.${madrid().date}&id=eq.${id}`);
+    if (!b) return json({ ok: false, error: 'Esa reserva no es de WhatsApp o no está confirmada' }, 404);
+    const digits = String(b.telefono).replace(/\D/g, '');
+    const [chat] = await read(`whatsapp_sesiones?select=telefono,datos,updated_at&telefono=in.(${digits},34${digits})&order=updated_at.desc&limit=1`);
+    // Pasadas 24 horas desde que escribió, WhatsApp solo deja mandar plantillas aprobadas
+    if (!chat?.datos?.memoria?.linea || Date.parse(chat.updated_at) < Date.now() - 24 * 3_600_000) {
+      return json({ ok: false, error: 'Hace más de un día que no escribe y WhatsApp ya no deja avisarle' }, 409);
+    }
+    await send(chat.telefono, chat.datos.memoria.linea, {
+      text: `Vuestro grupo está confirmado: ${dateText(b.fecha)} a las ${String(b.hora).slice(0, 5)}, ${b.personas} personas, ${b.zona}. Si cambia algo, escribe por aquí. Os esperamos.`,
+    });
+    return json({ ok: true });
+  } catch (err) {
+    const why = err instanceof Error ? err.message : 'Fallo desconocido';
+    await log(why);
+    return json({ ok: false, error: why }, 502);
+  }
+}
+
+async function fromApp(req: Request): Promise<Response> {
+  const role = await getRole(req.headers.get('authorization') ?? '');
+  if (!role) return json({ ok: false, error: 'Sesión no válida' }, 403);
   const body = await req.json().catch(() => null);
+  if (body?.accion === 'grupo') return await tellGroup(Number(body.id));
+  if (role !== 'superadmin') return json({ ok: false, error: 'Solo Dirección puede usar el simulador' }, 403);
+  return await simulate(body);
+}
+
+// deno-lint-ignore no-explicit-any
+async function simulate(body: any): Promise<Response> {
   const texto = String(body?.texto ?? '').slice(0, 600);
   const boton = String(body?.boton ?? '').slice(0, 40);
   if (!texto && !boton) return json({ ok: false, error: 'Falta el mensaje' }, 400);
@@ -639,8 +679,8 @@ Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return new Response('Método no permitido', { status: 405 });
 
-  // Con sesión de la app y sin firma de Meta: es el simulador
-  if (req.headers.has('authorization') && !req.headers.has('x-hub-signature-256')) return await simulate(req);
+  // Con sesión de la app y sin firma de Meta: el simulador, o avisar a un grupo
+  if (req.headers.has('authorization') && !req.headers.has('x-hub-signature-256')) return await fromApp(req);
 
   const raw = new Uint8Array(await req.arrayBuffer());
   if (!(await isSigned(raw, req.headers.get('x-hub-signature-256') ?? ''))) return new Response('Firma no válida', { status: 401 });
