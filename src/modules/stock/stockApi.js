@@ -395,13 +395,13 @@ export async function saveProduct({ id, ...fields }) {
   await loadStockData(null, null, { force: true });
 }
 
-/** Alta rápida desde el catálogo: no recarga el stock, para poder añadir varias seguidas. */
-export async function addProduct(fields) {
+/** Alta desde el catálogo, una o varias: entran todas o ninguna, y no recarga el stock. */
+export async function addProducts(list) {
   const { data, error } = await withTimeout(
-    _db.from('bebidas_productos').insert({ ...fields, tenant_id: TENANT_ID, activo: true }).select()
+    _db.from('bebidas_productos').insert(list.map(p => ({ ...p, tenant_id: TENANT_ID, activo: true }))).select()
   );
   if (error) throw error;
-  stockStore.putProduct({ ...fields, activo: true, ...data[0] });
+  data.forEach((row, i) => stockStore.putProduct({ ...list[i], activo: true, ...row }));
 }
 
 export async function setProductActive(product, activo) {

@@ -1,87 +1,48 @@
-// src/utils/drinkCatalog.js — Marcas habituales en hostelería: nombre | dibujo (forma:color:etiqueta) | texto de la etiqueta.
+// src/utils/drinkCatalog.js — La carta de El Guerra y los destilados más habituales: nombre | dibujo (forma:color:etiqueta) | texto de la etiqueta.
 // Solo el nombre, escrito en letra corriente: ningún logo ni foto de la marca.
 import { normalizeText } from './text.js';
 
 const RAW = {
   Cervezas: `Alhambra Reserva 1925|botella:verde:verde|1925
-Alhambra Especial|botella:marron:rojo|ALHAMBRA
-Alhambra Reserva Roja|botella:marron:granate|ROJA
-Alhambra Sin|botella:marron:azul|SIN
-Barril Alhambra|barril:plata:rojo|ALHAMBRA
-Victoria|botella:marron:amarillo|VICTORIA
-Barril Victoria|barril:plata:amarillo|VICTORIA
-Cruzcampo|botella:marron:rojo|CRUZC.
-Barril Cruzcampo|barril:plata:rojo|CRUZC.
-Mahou Cinco Estrellas|botella:marron:rojo|MAHOU
-Mahou Clásica|botella:marron:crema|MAHOU
-Mahou 0,0 Tostada|botella:marron:azul|0,0
-San Miguel|botella:marron:verde|S.MIGUEL
 Estrella Galicia|botella:marron:rojo|GALICIA
-1906|botella:marron:negro|1906
-Estrella Damm|botella:marron:rojo|DAMM
-Free Damm|botella:marron:azul|FREE
-Daura sin gluten|botella:marron:crema|DAURA
-Voll-Damm|botella:marron:verde|VOLL
-Heineken|botella:verde:verde|HEINEK.
-Corona|botella:transparente:amarillo|CORONA
-Desperados|botella:transparente:rojo|DESPER.
-Paulaner|botella:marron:azul|PAULAN.
-Radler limón|lata:amarillo:verde|RADLER`,
+Águila|botella:marron:amarillo|ÁGUILA
+Barril Águila|barril:plata:amarillo|ÁGUILA
+Amstel 0,0 Tostada|botella:marron:rojo|AMST 0,0
+Heineken 0,0|botella:verde:azul|HEIN 0,0
+Mahou Sin Gluten|botella:marron:crema|MAHOU SG
+Radler|botella:marron:amarillo|RADLER`,
   Refrescos: `Coca-Cola|botella:negro:rojo|COCA
 Coca-Cola Zero|botella:negro:negro|ZERO
-Coca-Cola Zero Zero|botella:negro:amarillo|00
+Coca-Cola 0,0|botella:negro:amarillo|0,0
+Pepsi|botella:negro:azul|PEPSI
+Pepsi Zero|botella:negro:negro|PEPSI 0
+Pepsi 0,0|botella:negro:amarillo|P. 0,0
 Fanta Naranja|botella:naranja:azul|FANTA
 Fanta Limón|botella:amarillo:azul|FANTA
-Sprite|botella:verde:azul|SPRITE
-Pepsi|botella:negro:azul|PEPSI
-Pepsi Max|botella:negro:negro|MAX
-Kas Naranja|botella:naranja:verde|KAS
-Kas Limón|botella:amarillo:verde|KAS
 Bitter Kas|botella:rojo:crema|BITTER
 7Up|botella:verde:rojo|7UP
-Schweppes Tónica|botella:transparente:amarillo|TÓNICA
-Schweppes Naranja|botella:naranja:amarillo|SCHW.
-Schweppes Limón|botella:amarillo:crema|SCHW.
-Fever-Tree Tónica|botella:transparente:crema|FEVER
-Nordic Mist|botella:transparente:azul|NORDIC
-La Casera|agua:transparente:rojo|CASERA
-Tinto de verano|agua:granate:amarillo|TINTO V.
-Aquarius Limón|lata:azul:amarillo|AQUAR.
+Sprite|botella:verde:azul|SPRITE
+Tónica|botella:transparente:amarillo|TÓNICA
+Tónica Naranja|botella:naranja:amarillo|TÓNICA
+Tónica Limón|botella:amarillo:crema|TÓNICA
+Fuze Tea Limón|botella:ambar:amarillo|FUZE
+Fuze Tea Maracuyá|botella:ambar:naranja|FUZE
 Aquarius Naranja|lata:azul:naranja|AQUAR.
-Nestea|lata:azul:amarillo|NESTEA
-Fuze Tea|lata:amarillo:marron|FUZE
-Red Bull|lata:azul:plata|RED BULL
-Monster|lata:negro:verde|MONSTER
-Trina Naranja|botella:naranja:crema|TRINA
-Zumo de piña|brik:amarillo:crema|PIÑA
-Zumo de melocotón|brik:naranja:crema|MELOC.
-Zumo de naranja|brik:naranja:verde|NARANJA
-Mosto|botella:granate:crema|MOSTO
-Cacaolat|botella:marron:amarillo|CACAO`,
-  Aguas: `Lanjarón|agua:transparente:azul|LANJARÓN
-Lanjarón con gas|agua:verde:crema|CON GAS
-Solán de Cabras|agua:azul:azul|SOLÁN
-Bezoya|agua:transparente:verde|BEZOYA
-Font Vella|agua:transparente:rosa|F.VELLA
-Fuente Primavera|agua:transparente:verde|PRIMAV.
-Vichy Catalán|botella:transparente:rojo|VICHY
-San Pellegrino|botella:verde:crema|PELLEG.
-Perrier|botella:verde:amarillo|PERRIER`,
-  Vinos: `Ramón Bilbao Crianza|vino:granate:crema|R.BILBAO
-Marqués de Cáceres|vino:granate:crema|CÁCERES
-Marqués de Riscal Reserva|vino:granate:crema|RISCAL
-Beronia Crianza|vino:granate:crema|BERONIA
-Protos Roble|vino:granate:negro|PROTOS
-Muñana|vino:granate:crema|MUÑANA
-Calvente|vino:granate:crema|CALVENTE
-Marqués de Riscal Verdejo|vino:verde:crema|RISCAL
-Barbadillo|vino:verde:azul|BARBAD.
-Yllera 5.5|vino:transparente:azul|5.5
-Lambrusco|vino:rosa:crema|LAMBR.
-Manzanilla La Gitana|vino:transparente:crema|GITANA
-Tío Pepe|vino:verde:rojo|TÍO PEPE
-Freixenet Cordón Negro|vino:negro:amarillo|FREIXEN.
-Juvé & Camps|vino:verde:amarillo|JUVÉ`,
+Aquarius Limón|lata:azul:amarillo|AQUAR.
+Tinto de Verano Blanca|agua:granate:crema|TINTO B.
+Tinto de Verano Limón|agua:granate:amarillo|TINTO L.
+Casera Blanca|agua:transparente:rojo|CASERA
+Casera Limón|agua:amarillo:rojo|CASERA`,
+  Aguas: `Agua Lanjarón|agua:transparente:azul|LANJARÓN
+Agua Pequeña de Plástico|agua:transparente:crema|AGUA
+Agua con Gas|agua:verde:crema|CON GAS`,
+  Vinos: `Cava|vino:verde:amarillo|CAVA
+Frizzante|vino:transparente:rosa|FRIZZ.
+Semidulce|vino:transparente:amarillo|SEMID.
+Verdejo|vino:verde:crema|VERDEJO
+Ribera|vino:granate:negro|RIBERA
+Rioja|vino:granate:crema|RIOJA
+Tempranillo|vino:granate:rojo|TEMPR.`,
   Destilados: `Larios|licor:transparente:amarillo|LARIOS
 Larios 12|licor:azul:plata|LARIOS
 Beefeater|licor:transparente:rojo|BEEFEAT.
@@ -127,11 +88,13 @@ export const CATALOG = Object.entries(RAW).flatMap(([familia, text]) => text.spl
   return { nombre, familia, dibujo, etiqueta };
 }));
 
-const FILLER = /^(cervezas?|aguas?|refrescos?|vino|botellas?|botellin(es)?|reserva|ron|ginebra|whisky|vodka|licor|de|del|la|el|con)$/;
+const FILLER = /^(cervezas?|aguas?|refrescos?|vino|botellas?|botellin(es)?|tercios?|reserva|schweppes|duero|ron|ginebra|whisky|vodka|licor|de|del|la|el|con)$/;
 
 /** "Ginebra Larios" y "Larios", o "Coca Cola" y "Coca-Cola", son la misma bebida. */
 export function drinkKey(nombre) {
-  const words = normalizeText(nombre).split(/[^a-z0-9]+/).filter(Boolean);
+  const text = normalizeText(nombre).replace(/coca-?cola/, 'coca cola').replace(/\b(zero|cero)\b/g, '0')
+    .replace(/seven ?up|7 up/, '7up').replace(/bitterkas/, 'bitter kas').replace(/alhambra(?=.*1925)/, '');
+  const words = text.split(/[^a-z0-9]+/).filter(Boolean);
   const main = words.filter(w => !FILLER.test(w));
   return (main.length > 0 ? main : words).sort().join(' ');
 }

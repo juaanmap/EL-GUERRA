@@ -20,7 +20,7 @@ import {
   saveProvider,
   saveProduct,
   toggleProductActive,
-  addProduct,
+  addProducts,
   setProductActive,
   assignFridgeGuide,
   removeFridgeGuide,
@@ -32,7 +32,7 @@ import { renderConteoView, getCountProducts, countKey } from './viewConteo.js';
 import { drinkArt } from '../../utils/drinkArt.js';
 import { renderListaView, buildListText, buildPrintHTML } from './viewLista.js';
 import { renderProveedoresView, productFormHTML } from './viewProveedores.js';
-import { renderCatalogoView, renderCatalogListHTML, findOwn } from './viewCatalogo.js';
+import { renderCatalogoView, renderCatalogListHTML, findOwn, getMissing } from './viewCatalogo.js';
 import { renderFrigosView } from './viewFrigos.js';
 import { closeModal } from '../ui.js';
 import { isDisconnected } from '../connection.js';
@@ -363,17 +363,7 @@ async function toggleFromCatalog(nombre, familia) {
   renderStockModule(true);
   try {
     if (own) await setProductActive(own, !removing);
-    else {
-      const provId = Number(document.getElementById('stock-catalog-provider')?.value) || null;
-      await addProduct({
-        nombre, familia,
-        unidad: unitFor(nombre, familia),
-        proveedor_id: provId,
-        proveedor: stockStore.providers.find(pr => pr.id === provId)?.nombre || 'Sin proveedor',
-        stock_minimo_camara: 1,
-        ratio_por_100_pax: 0, // sin inventar gasto: saldrá de lo que se saque y se cuente
-      });
-    }
+    else await addProducts([newProduct(nombre, familia)]);
     showToast(removing ? `${nombre}, quitada` : `${nombre}, añadida`);
   } catch (err) {
     if (err?.code === '23505') showToast('Ya hay una bebida con ese nombre', true);
@@ -382,6 +372,41 @@ async function toggleFromCatalog(nombre, familia) {
     busy.delete(key);
     renderStockModule(true);
   }
+}
+
+/** Todas las de un grupo que aún no están dadas de alta, con el proveedor elegido arriba. */
+async function addFamily(familia) {
+  const missing = getMissing(familia);
+  if (isDisconnected()) { showToast(NEEDS_NETWORK, true); return; }
+  if (missing.length === 0) return;
+  const products = missing.map(c => newProduct(c.nombre, c.familia));
+  if (!window.confirm(`¿Añadir ${products.length} de ${familia}? Las trae: ${products[0].proveedor}.`)) return;
+  const { busy } = catalog;
+  const keys = missing.map(c => normalizeText(c.nombre));
+  if (keys.some(k => busy.has(k))) return;
+  keys.forEach(k => busy.add(k));
+  renderStockModule(true);
+  try {
+    await addProducts(products);
+    showToast(`${products.length} añadidas`);
+  } catch (err) {
+    reportStockError(err);
+  } finally {
+    keys.forEach(k => busy.delete(k));
+    renderStockModule(true);
+  }
+}
+
+function newProduct(nombre, familia) {
+  const provId = Number(document.getElementById('stock-catalog-provider')?.value) || null;
+  return {
+    nombre, familia,
+    unidad: unitFor(nombre, familia),
+    proveedor_id: provId,
+    proveedor: stockStore.providers.find(pr => pr.id === provId)?.nombre || 'Sin proveedor',
+    stock_minimo_camara: 1,
+    ratio_por_100_pax: 0, // sin inventar gasto: saldrá de lo que se saque y se cuente
+  };
 }
 
 function unitFor(nombre, familia) {
@@ -431,6 +456,7 @@ function setupDelegation() {
       return;
     }
     if (action === 'catalog-toggle') { toggleFromCatalog(btn.dataset.name, btn.dataset.family); return; }
+    if (action === 'catalog-family') { addFamily(btn.dataset.family); return; }
     if (action === 'remove-product') {
       const product = stockStore.getProductById(btn.dataset.id);
       if (!product || !confirmRemove(product)) return;

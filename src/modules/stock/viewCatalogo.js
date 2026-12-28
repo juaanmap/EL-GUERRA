@@ -23,6 +23,13 @@ export function getCatalogItems(query) {
   return [...own, ...brands].filter(i => matchesSearch(query, [i.nombre, i.familia]));
 }
 
+/** Lo que falta por dar de alta de un grupo. Las quitadas a propósito no vuelven solas; el alcohol va de una en una. */
+export function getMissing(family) {
+  if (family === 'Destilados') return [];
+  const mine = new Set(stockStore.products.map(p => drinkKey(p.nombre)));
+  return CATALOG.filter(c => c.familia === family && !mine.has(drinkKey(c.nombre)));
+}
+
 export function renderCatalogoView(query, busyNames) {
   return `
     <div class="flex items-start justify-between gap-3">
@@ -58,7 +65,10 @@ export function renderCatalogListHTML(query, busyNames) {
       </form>`}
     ${FAMILIAS.map(f => [f, items.filter(i => (FAMILIAS.includes(i.familia) ? i.familia : 'Otros') === f)]).filter(([, list]) => list.length > 0).map(([family, list]) => `
       <section>
-        <h3 class="font-display text-lg font-semibold text-[var(--eg-ink)] mb-2">${escapeHTML(family)}</h3>
+        <div class="flex items-center justify-between gap-3 mb-2">
+          <h3 class="font-display text-lg font-semibold text-[var(--eg-ink)]">${escapeHTML(family)}</h3>
+          ${!name && getMissing(family).length > 1 ? `<button type="button" data-stock-action="catalog-family" data-family="${escapeHTML(family)}" class="eg-btn-secondary min-h-[44px] px-4 text-sm">Añadir las ${getMissing(family).length} que faltan</button>` : ''}
+        </div>
         <div class="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-2">${list.map(i => renderItem(i, busyNames)).join('')}</div>
       </section>`).join('')}
   `;

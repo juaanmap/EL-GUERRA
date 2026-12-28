@@ -4,7 +4,7 @@ import { getListGroups } from '../src/modules/stock/viewLista.js';
 import { countDue, getCountProducts, getCountChanges } from '../src/modules/stock/viewConteo.js';
 import { CATALOG, drinkKey, getLabelText } from '../src/utils/drinkCatalog.js';
 import { SHAPES, COLORS } from '../src/utils/drinkArt.js';
-import { getCatalogItems } from '../src/modules/stock/viewCatalogo.js';
+import { getCatalogItems, getMissing } from '../src/modules/stock/viewCatalogo.js';
 import { getArt } from '../src/utils/drinkArt.js';
 import { getLocalDateString as day } from '../src/utils/date.js';
 
@@ -174,17 +174,22 @@ describe('catálogo de marcas', () => {
     }
   });
   it('salen también las vuestras que no están en el catálogo', () => {
-    load({ products: [suelta, { id: 8, nombre: 'heineken', familia: 'Cervezas' }] });
-    expect(getCatalogItems('').filter(i => i.id).map(i => i.nombre)).toEqual(['Tónica', 'heineken']);
+    load({ products: [suelta, { id: 8, nombre: 'heineken 0,0', familia: 'Cervezas' }] });
+    expect(getCatalogItems('').filter(i => i.id).map(i => i.nombre)).toEqual(['heineken 0,0', 'Tónica']);
     expect(getCatalogItems('heineken')).toHaveLength(1);
   });
   it('no ofrece como nueva una que ya tenéis con otro nombre parecido', () => {
     expect(new Set(CATALOG.map(c => drinkKey(c.nombre))).size).toBe(CATALOG.length);
-    load({ products: ['Alhambra 1925', 'Ginebra Larios', 'Coca Cola', 'Agua Lanjarón'].map((nombre, i) => ({ id: i + 1, nombre, familia: 'Otros' })) });
+    load({ products: ['Tercio Alhambra 1925', 'Ginebra Larios', 'Cocacola', 'Lanjarón', 'Pepsi 0', 'Seven Up', 'Ribera del Duero'].map((nombre, i) => ({ id: i + 1, nombre, familia: 'Otros' })) });
     const names = getCatalogItems('').map(i => i.nombre);
     expect(names).toHaveLength(CATALOG.length);
-    expect(['Alhambra Reserva 1925', 'Larios', 'Coca-Cola', 'Lanjarón'].filter(n => names.includes(n))).toEqual([]);
-    expect(names).toEqual(expect.arrayContaining(['Larios 12', 'Coca-Cola Zero', 'Lanjarón con gas']));
+    expect(['Alhambra Reserva 1925', 'Larios', 'Coca-Cola', 'Agua Lanjarón', 'Pepsi Zero', '7Up', 'Ribera'].filter(n => names.includes(n))).toEqual([]);
+    expect(names).toEqual(expect.arrayContaining(['Larios 12', 'Coca-Cola Zero', 'Coca-Cola 0,0', 'Pepsi 0,0', 'Agua con Gas']));
+  });
+  it('«añadir las que faltan» respeta las que ya hay y las quitadas; el alcohol, de una en una', () => {
+    load({ products: [{ id: 1, nombre: 'Rioja', familia: 'Vinos' }, { id: 2, nombre: 'Cava', familia: 'Vinos', activo: false }] });
+    expect(getMissing('Vinos').map(c => c.nombre)).toEqual(['Frizzante', 'Semidulce', 'Verdejo', 'Ribera', 'Tempranillo']);
+    expect(getMissing('Destilados')).toEqual([]);
   });
   it('la etiqueta de una bebida propia se saca del nombre', () => {
     expect(['Cerveza Artesana Nazarí', 'Vino de la casa', 'Reserva 1925'].map(nombre => getLabelText({ nombre }))).toEqual(['ARTESANA', 'CASA', '1925']);
