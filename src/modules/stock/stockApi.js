@@ -10,7 +10,7 @@ function businessError(msg) {
 }
 
 const RPC_TIMEOUT_MS = 10_000;
-const AI_TIMEOUT_MS = 14_000;
+const AI_TIMEOUT_MS = 25_000;
 
 let _db = null;
 let _role = 'sala';
@@ -56,6 +56,25 @@ export function getPendingOptimisticCount() {
   return pendingOptimisticOps;
 }
 
+/** Salidas y conteos de 28 días, por páginas de 1.000 (el tope de Supabase por consulta). */
+async function fetchUsage() {
+  const since = new Date(Date.now() - 28 * 24 * 3600 * 1000).toISOString();
+  const rows = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await _db
+      .from('bebidas_movimientos')
+      .select('id, producto_id, cantidad, motivo, created_at')
+      .eq('tenant_id', TENANT_ID)
+      .in('motivo', ['salida_barra', 'cuadre_semanal'])
+      .gte('created_at', since)
+      .order('id')
+      .range(from, from + 999);
+    if (error) return { data: null, error };
+    rows.push(...data);
+    if (data.length < 1000) return { data: rows, error: null };
+  }
+}
+
 export async function loadStockData(client, role, { force = false } = {}) {
   if (client) _db = client;
   if (role) _role = role;
@@ -80,12 +99,12 @@ export async function loadStockData(client, role, { force = false } = {}) {
     _db.from('bebidas_movimientos').select('*').eq('tenant_id', TENANT_ID).order('created_at', { ascending: false }).limit(50),
     _db.from('eventos_semana').select('*').eq('tenant_id', TENANT_ID).gte('fecha', today).order('fecha', { ascending: true }),
     _db.rpc('get_prevision_semanal', { p_fecha_inicio: today, p_dias: 7 }),
+    fetchUsage(),
   ];
 
   const adminPromises = isAdmin
     ? [
         _db.from('bebidas_proveedores').select('*').eq('tenant_id', TENANT_ID).order('nombre'),
-        _db.from('bebidas_costes').select('*').eq('tenant_id', TENANT_ID),
         // Últimos 90 días y, además, todo lo que siga abierto
         _db.from('bebidas_pedidos').select('*').eq('tenant_id', TENANT_ID)
           .or(`fecha_pedido.gte.${ordersSince},fecha_recepcion.gte.${ordersSince},estado.in.(Borrador,Pedido,Parcial)`)
@@ -115,8 +134,8 @@ export async function loadStockData(client, role, { force = false } = {}) {
     return;
   }
 
-  const [resProd, resUbi, resLotes, resFrigos, resMovs, resEvents, resForecast, resProv, resCostes, resPedidos] = results;
-  const firstErr = [resProd, resUbi, resLotes, resFrigos, resMovs, resEvents, resProv, resCostes, resPedidos]
+  const [resProd, resUbi, resLotes, resFrigos, resMovs, resEvents, resForecast, resUsage, resProv, resPedidos] = results;
+  const firstErr = [resProd, resUbi, resLotes, resFrigos, resMovs, resEvents, resUsage, resProv, resPedidos]
     .find(r => r && r.error)?.error;
 
   if (firstErr) {
@@ -132,10 +151,10 @@ export async function loadStockData(client, role, { force = false } = {}) {
     batches: resLotes.data || [],
     fridgeStock: resFrigos.data || [],
     movements: resMovs.data || [],
+    usage: resUsage.data || [],
     events: resEvents.data || [],
     forecast: resForecast?.error ? null : (resForecast?.data || null),
     providers: isAdmin ? (resProv?.data || []) : [],
-    costs: isAdmin ? (resCostes?.data || []) : [],
     orders: isAdmin ? (resPedidos?.data || []) : [],
   });
 }
@@ -191,7 +210,7 @@ export async function rpcMoverPatioCamara({
   return data;
 }
 
-export async function rpcFijarConteo({ producto_id, ubicacion_id, cantidad_real, caducidad_defecto = null }) {
+export async function rpcFijarConteo({ producto_id, ubicacion_id, cantidad_real, caducidad_defecto = null, skipReload = false }) {
   const { data, error } = await withTimeout(
     _db.rpc('stock_fijar_conteo', {
       p_producto_id: Number(producto_id),
@@ -201,7 +220,7 @@ export async function rpcFijarConteo({ producto_id, ubicacion_id, cantidad_real,
     })
   );
   if (error) throw new Error(error.message);
-  await loadStockData(null, null, { force: true });
+  if (!skipReload) await loadStockData(null, null, { force: true });
   return data;
 }
 
@@ -251,7 +270,7 @@ export async function deleteEventoSemana(id) {
   await loadStockData(null, null, { force: true });
 }
 
-export async function createProviderOrder({ proveedor, proveedor_id, estado, notas, lineas, subtotal_eur, iva_eur, total_eur }) {
+export async function createProviderOrder({ proveedor, proveedor_id, estado, notas, lineas }) {
   const { data, error } = await withTimeout(
     _db.from('bebidas_pedidos').insert({
       tenant_id: TENANT_ID,
@@ -261,9 +280,6 @@ export async function createProviderOrder({ proveedor, proveedor_id, estado, not
       fecha_pedido: getLocalDateString(),
       notas: notas || '',
       lineas,
-      subtotal_eur,
-      iva_eur,
-      total_eur,
     }).select('*').single()
   );
   if (error) throw new Error(error.message);
@@ -289,40 +305,13 @@ export async function saveProvider(payload) {
   await loadStockData(null, null, { force: true });
 }
 
-export async function saveProductAndCost(productPayload, costPayload) {
-  let productId = productPayload.id ? Number(productPayload.id) : null;
-  if (productId) {
-    const { id, ...rest } = productPayload;
-    const { error } = await withTimeout(_db.from('bebidas_productos').update(rest).eq('id', productId));
-    if (error) throw new Error(error.message);
-  } else {
-    const { data, error } = await withTimeout(
-      _db
-        .from('bebidas_productos')
-        .insert({ ...productPayload, tenant_id: TENANT_ID, activo: true })
-        .select('id')
-        .single()
-    );
-    if (error) throw new Error(error.message);
-    productId = data.id;
-  }
-
-  if (_role === 'superadmin' && costPayload && productId) {
-    const { error: cErr } = await withTimeout(
-      _db.from('bebidas_costes').upsert(
-        {
-          producto_id: productId,
-          tenant_id: TENANT_ID,
-          precio_caja: Number(costPayload.precio_caja) || 0,
-          iva_pct: Number(costPayload.iva_pct ?? 10),
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'producto_id' }
-      )
-    );
-    if (cErr) throw new Error(cErr.message);
-  }
-
+export async function saveProduct({ id, ...fields }) {
+  const { error } = await withTimeout(
+    id
+      ? _db.from('bebidas_productos').update(fields).eq('id', Number(id))
+      : _db.from('bebidas_productos').insert({ ...fields, tenant_id: TENANT_ID, activo: true })
+  );
+  if (error) throw new Error(error.message);
   await loadStockData(null, null, { force: true });
 }
 
@@ -360,18 +349,28 @@ export async function askStockAdvisor() {
   const { data: { session } } = await _db.auth.getSession();
   if (!session?.access_token) throw new Error('Sesión expirada');
 
-  const items = stockStore.getActiveProducts().map(p => ({
-    producto_id: p.id,
-    nombre: p.nombre,
-    familia: p.familia,
-    proveedor: p.proveedor,
-    stock_camara: stockStore.getCameraTotal(p.id),
-    stock_patio: stockStore.getPatioTotal(p.id),
-    minimo_camara: p.stock_minimo_camara,
-    borrador_actual: stockStore.getDraftQty(p),
-    sugerido_formula: stockStore.getRecommendedBoxes(p),
-    precio_caja: stockStore.getProductCost(p.id).precio_caja,
-  }));
+  const items = stockStore.getActiveProducts().map(p => {
+    const provider = stockStore.providers.find(pr => stockStore.isProductFromProvider(p, pr));
+    const batches = stockStore.getBatchesForProduct(p.id, null, true);
+    return {
+      producto_id: p.id,
+      nombre: p.nombre,
+      familia: p.familia,
+      unidad: p.unidad,
+      proveedor: provider?.nombre || 'Sin proveedor',
+      dias_reparto: provider?.dias_reparto || '',
+      stock_camara: stockStore.getCameraTotal(p.id),
+      stock_patio: stockStore.getPatioTotal(p.id),
+      en_camino: stockStore.getPendingQty(p.id),
+      minimo_camara: Number(p.stock_minimo_camara || 0),
+      gasto_semanal_real: stockStore.getWeeklyUse(p.id),
+      necesario_por_reservas: stockStore.getDemand(p).paxNeed,
+      caducan_en_30_dias: batches.filter(b => b.daysLeft <= 30).reduce((acc, b) => acc + b.cantidad, 0),
+      borrador_actual: stockStore.getDraftQty(p),
+      sugerido_formula: stockStore.getRecommendedBoxes(p),
+      precio_caja: 0, // lo espera la versión anterior de la función; ya no se usan precios
+    };
+  });
 
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), AI_TIMEOUT_MS);
@@ -387,13 +386,15 @@ export async function askStockAdvisor() {
         Authorization: `Bearer ${session.access_token}`,
       },
       body: JSON.stringify({
+        fecha: getLocalDateString(),
+        dias_desde_conteo: stockStore.daysSinceLastCount(),
         prevision: stockStore.forecast,
         items,
       }),
     });
   } catch (err) {
     if (err?.name === 'AbortError') {
-      throw new Error('El Asesor IA no respondió a tiempo (>14s). Inténtalo de nuevo.');
+      throw new Error('El Asesor IA no respondió a tiempo (25 s). Inténtalo de nuevo.');
     }
     throw new Error('Sin conexión con el Asesor IA.');
   } finally {
@@ -402,5 +403,22 @@ export async function askStockAdvisor() {
 
   const data = await res.json().catch(() => ({ ok: false, error: `HTTP ${res.status}` }));
   if (!res.ok || !data.ok) throw new Error(data.error || 'Error consultando Asesor IA');
-  return data.advice;
+  return cleanAdvice(data.advice);
+}
+
+/** La IA puede inventar o repetir: solo pasan bebidas del catálogo y cantidades razonables. */
+function cleanAdvice(advice) {
+  const byId = new Map();
+  (Array.isArray(advice?.ajustes) ? advice.ajustes : []).forEach(a => {
+    const id = Number(a?.producto_id);
+    const qty = Math.round(Number(a?.cajas_sugeridas));
+    if (stockStore.getProductById(id)?.activo === false || !stockStore.getProductById(id)) return;
+    if (!Number.isFinite(qty) || qty < 0 || qty > 999) return;
+    byId.set(id, { producto_id: id, cajas_sugeridas: qty, motivo: String(a.motivo || '') });
+  });
+  return {
+    resumen: String(advice?.resumen || ''),
+    alertas: (Array.isArray(advice?.alertas) ? advice.alertas : []).map(String).slice(0, 5),
+    ajustes: [...byId.values()],
+  };
 }

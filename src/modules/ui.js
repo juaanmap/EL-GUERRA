@@ -5,12 +5,12 @@ const MODAL_IDS = {
   wa: 'wa-modal',
   rain: 'rain-modal',
   edit: 'edit-modal',
-  invoice: 'stock-invoice-modal',
+  'stock-sheet': 'stock-sheet-modal',
 };
 
 const TAB_META = {
   servicio: { short: 'Servicio', title: 'Servicio y Salas', subtitle: 'Cuadrante diario, salones y lista de espera' },
-  stock: { short: 'Stock', title: 'Stock y Bodega', subtitle: 'Cámara central, patio, previsión semanal y proveedores' },
+  stock: { short: 'Stock', title: 'Stock y Bodega', subtitle: 'Apuntar, lista semanal y proveedores' },
   crm: { short: 'Clientes', title: 'Clientes CRM', subtitle: 'Fichero de habituales, preferencias y alergias' },
   admin: { short: 'Dirección', title: 'Dirección', subtitle: 'Aforos, equipo, auditoría y copias de seguridad' },
 };
@@ -78,7 +78,7 @@ export function initGlobalUI() {
       closeModal('wa');
       closeModal('rain');
       closeModal('edit');
-      closeModal('invoice');
+      closeModal('stock-sheet');
     }
   });
 }

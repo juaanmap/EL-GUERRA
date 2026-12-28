@@ -28,17 +28,17 @@ Tareas sacadas de la revisión del código. Se hacen en orden, salvo que Direcci
 
 ## Bloque C · Velocidad en Barra y Sala
 
-- [ ] **13. Conteo rápido con una mano.** Hoy se guarda bebida a bebida, un segundo "OK" se ignora sin avisar si el primero no ha acabado, y al refrescar se puede perder lo escrito. Listo con una bebida por pantalla, botones grandes −/+ abajo, "Siguiente", progreso y resumen de diferencias antes de guardar. *(nuevo `stock/viewConteo.js`, `stock/index.js`)*
+- [x] **13. Stock rehecho: Apuntar, Lista semanal y Proveedores.** Un botón −1 por bebida y ficha con lo demás; "Contar todo" con un solo guardado que sobrevive a cerrar la app; lista de lo que hay y lo que hay que pedir según el gasto real de 4 semanas, las reservas y lo que ya está en camino; proveedores con su estado y sus bebidas; sin precios. El asesor propone cambios con su motivo. **Para el asesor nuevo hay que actualizar la función `supabase/functions/stock-advisor`.**
 - [ ] **14. Atajos de teclado en PC.** Nueva reserva, buscar, cambiar de turno y de pestaña, imprimir y ayuda con `?`. Listo si no saltan al escribir en un campo ni con una ventana abierta. *(`ui.js`, `bookings.js`)*
 - [ ] **15. Notas de relevo Mediodía → Noche. [SQL]** Listo con notas por fecha y turno, autor y hora, visibles al entrar en Noche, marcables como "Visto" y en directo en todos los dispositivos. *(nuevo `modules/relevo.js`, `index.html`, `auth.js`)*
 - [ ] **16. Aviso de lista de espera al cancelar.** Hoy sale el primero del mismo salón, aunque no quepa, en un toast que desaparece. Listo con un aviso fijo de los candidatos que encajan por turno, pax y salón, con "Llamar" y "Pasar a reservas". *(`bookings.js`, `waitlist.js`)*
-- [ ] **17. Hojas A4 de conteo y de pedido.** Solo se puede imprimir el servicio de sala. Listo con hoja de conteo por familia (casillas Cámara y Patio) y pedido por proveedor sin precios, legibles en blanco y negro. *(`print.js`, `index.html`, `main.css`)*
+- [x] **17. Hoja A4 de bebidas.** "Imprimir lista" saca por proveedor lo que hay en Cámara y Patio, lo que está en camino, lo que hay que pedir y una casilla de recibido, sin precios.
 - [ ] **18. Fecha y turno correctos al abrir.** Siempre arranca en Mediodía, y si la app se queda abierta sigue en la fecha de ayer. Al volver del bolsillo tampoco refresca espera ni salones. Listo con turno según la hora, cambio de jornada tras el cierre y sin tocar una fecha elegida a mano. *(`ZoneStore.js`, `auth.js`, `utils/date.js`)*
 
 ## Bloque D · Inteligencia Operativa
 
 - [ ] **19. Importador CSV de ventas de Ágora TPV. [SQL]** Listo con carga del archivo, vista previa, equivalencia entre artículo y bebida (unidades por caja) que se recuerda, y sin duplicar si se sube dos veces. **Hace falta un CSV real de Ágora, sin datos de clientes.** *(nuevo `modules/agora.js`, solo Superadmin)*
-- [ ] **20. Consumo teórico frente a stock real.** Depende de la 19. Listo con la diferencia por bebida y periodo en cajas y euros, separando merma declarada y descuadre, y ordenada por mayor desvío. *(nuevo `stock/viewDescuadres.js`, `StockStore.js`)*
+- [ ] **20. Consumo teórico frente a stock real.** Depende de la 19. Listo con la diferencia por bebida y periodo en cajas, separando merma declarada y descuadre, y ordenada por mayor desvío. *(nuevo `stock/viewDescuadres.js`, `StockStore.js`)*
 - [ ] **21. Vigía nocturno más fiable.** La copia no incluye `perfiles`, `bebidas_ubicaciones`, `bebidas_proveedores` ni `bebidas_costes`, corta en 10.000 filas sin avisar y dice "completado" aunque falle una tabla. El ratio cuenta como consumo la merma y cualquier movimiento negativo (también ajustes o traslados). Listo con copia completa, avisos en el parte, consumo real separado y prueba de restauración. *(`scripts/nightly-ops.mjs`)*
 - [ ] **22. Panel de Salud con histórico y alarma.** Solo se ve el último parte, y si el vigía deja de funcionar no hay aviso. Listo con alerta si el parte tiene más de 36 h, tendencia de 14 días y errores repetidos agrupados. *(`admin.js`, `index.html`)*
 

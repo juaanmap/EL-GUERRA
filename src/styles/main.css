@@ -230,6 +230,10 @@ input[type="date"],
   font-weight: 700;
 }
 
+/* Cantidades centradas: sin las flechas del navegador, que ya hay botones − y + */
+#view-stock input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
+#view-stock input[type="number"]::-webkit-inner-spin-button { appearance: none; margin: 0; }
+
 /* ==================== UX MÓVIL (EVITAR ZOOM iOS EN INPUTS) ==================== */
 @media (max-width: 767px) {
   #view-stock input,
@@ -393,9 +397,19 @@ html.dark-mode body {
 
 @media print {
   .no-print { display: none !important; }
-  #app-shell-main { padding-left: 0 !important; }
+  #app-shell-main { display: none !important; } /* sin esto deja una primera página en blanco */
   #print-sheet { display: block !important; }
+  body.print-stock #print-sheet { display: none !important; }
+  body.print-stock #stock-print-sheet { display: block !important; }
   body { background: #ffffff !important; color: #000000 !important; }
+  /* En modo noche también se imprime en negro sobre blanco */
+  .dark-mode #print-sheet,
+  .dark-mode #stock-print-sheet,
+  .dark-mode #print-sheet *,
+  .dark-mode #stock-print-sheet * {
+    background-color: transparent !important;
+    color: #000000 !important;
+  }
   .print-logo { filter: grayscale(100%) contrast(135%); }
   .zone-print-block { break-inside: avoid; page-break-inside: avoid; }
   #print-sheet tr { break-inside: avoid; page-break-inside: avoid; }

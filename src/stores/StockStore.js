@@ -1,18 +1,17 @@
 // src/stores/StockStore.js
 import { BaseStore } from './BaseStore.js';
-import { calculateDaysLeft } from '../utils/date.js';
+import { calculateDaysLeft, getLocalDateString } from '../utils/date.js';
 
 const INITIAL_STATE = {
   loading: true,
   role: 'sala',
-  activeTab: 'almacen', // 'cuadrante' | 'almacen' | 'frigos' | 'finanzas'
-  tabInitialized: false,
+  activeTab: 'apuntar', // 'apuntar' | 'lista' | 'proveedores' | 'frigos'
   products: [],
   locations: [],
   batches: [],
   fridgeStock: [],
   providers: [],
-  costs: {},
+  usage: [], // salidas y conteos de los últimos 28 días
   orders: [],
   movements: [],
   events: [],
@@ -20,11 +19,10 @@ const INITIAL_STATE = {
   draftOrders: {},
   aiAdvice: null,
   aiLoading: false,
-  almacenFamily: 'TODAS',
-  almacenFilter: 'TODOS', // 'TODOS' | 'BAJO_MIN' | 'ALERTA_CAD'
+  counting: false,
+  stockFilter: 'TODOS', // 'TODOS' | 'FALTAN' | 'CADUCAN'
   almacenSearch: '',
   expandedReceiveOrderId: null,
-  invoiceOrder: null,
 };
 
 class StockStore extends BaseStore {
@@ -40,7 +38,6 @@ class StockStore extends BaseStore {
   get batches() { return this.state.batches; }
   get fridgeStock() { return this.state.fridgeStock; }
   get providers() { return this.state.providers; }
-  get costs() { return this.state.costs; }
   get orders() { return this.state.orders; }
   get movements() { return this.state.movements; }
   get events() { return this.state.events; }
@@ -48,11 +45,10 @@ class StockStore extends BaseStore {
   get draftOrders() { return this.state.draftOrders; }
   get aiAdvice() { return this.state.aiAdvice; }
   get aiLoading() { return this.state.aiLoading; }
-  get almacenFamily() { return this.state.almacenFamily; }
-  get almacenFilter() { return this.state.almacenFilter; }
+  get counting() { return this.state.counting; }
+  get stockFilter() { return this.state.stockFilter; }
   get almacenSearch() { return this.state.almacenSearch; }
   get expandedReceiveOrderId() { return this.state.expandedReceiveOrderId; }
-  get invoiceOrder() { return this.state.invoiceOrder; }
 
   isSuperadmin() {
     return this.state.role === 'superadmin';
@@ -70,7 +66,7 @@ class StockStore extends BaseStore {
 
   setAllData({
     role, products, locations, batches, fridgeStock,
-    providers, costs, orders, movements, events, forecast
+    providers, orders, movements, usage, events, forecast
   }) {
     const isAdmin = role === 'superadmin';
     const enrichedBatches = (batches || []).map(b => ({
@@ -78,34 +74,20 @@ class StockStore extends BaseStore {
       daysLeft: calculateDaysLeft(b.caducidad),
     }));
 
-    const costsMap = {};
-    (costs || []).forEach(c => {
-      costsMap[c.producto_id] = {
-        precio_caja: Number(c.precio_caja) || 0,
-        iva_pct: Number(c.iva_pct ?? 10),
-      };
-    });
-
-    let nextTab = this.state.activeTab;
-    if (!this.state.tabInitialized) {
-      nextTab = isAdmin ? 'cuadrante' : 'almacen';
-    } else if (!isAdmin && (nextTab === 'cuadrante' || nextTab === 'finanzas')) {
-      nextTab = 'almacen';
-    }
+    const adminTab = ['lista', 'proveedores'].includes(this.state.activeTab);
 
     this.setState({
       loading: false,
       role: role || 'sala',
-      activeTab: nextTab,
-      tabInitialized: true,
+      activeTab: adminTab && !isAdmin ? 'apuntar' : this.state.activeTab,
       products: products || [],
       locations: locations || [],
       batches: enrichedBatches,
       fridgeStock: fridgeStock || [],
       providers: isAdmin ? (providers || []) : [],
-      costs: isAdmin ? costsMap : {},
       orders: isAdmin ? (orders || []) : [],
       movements: movements || [],
+      usage: usage || [],
       events: events || [],
       forecast: forecast || null,
     });
@@ -221,19 +203,18 @@ class StockStore extends BaseStore {
   }
 
   setActiveTab(tab) {
-    if (!this.isSuperadmin() && (tab === 'cuadrante' || tab === 'finanzas')) return;
+    if (!this.isSuperadmin() && (tab === 'lista' || tab === 'proveedores')) return;
     this.setState({ activeTab: tab });
   }
 
   clearAlmacenFilters() {
-    this.setState({ almacenFamily: 'TODAS', almacenFilter: 'TODOS', almacenSearch: '' });
+    this.setState({ stockFilter: 'TODOS', almacenSearch: '' });
   }
 
-  setAlmacenFamily(almacenFamily) { this.setState({ almacenFamily }); }
-  setAlmacenFilter(almacenFilter) { this.setState({ almacenFilter }); }
+  setStockFilter(stockFilter) { this.setState({ stockFilter }); }
+  setCounting(counting) { this.setState({ counting: Boolean(counting) }); }
   setAlmacenSearch(almacenSearch) { this.setState({ almacenSearch }); }
   setExpandedReceiveOrderId(expandedReceiveOrderId) { this.setState({ expandedReceiveOrderId }); }
-  setInvoiceOrder(invoiceOrder) { this.setState({ invoiceOrder }); }
   setAiLoading(aiLoading) { this.setState({ aiLoading }); }
   setAiAdvice(aiAdvice) { this.setState({ aiAdvice, aiLoading: false }); }
 
@@ -248,7 +229,7 @@ class StockStore extends BaseStore {
 
   resetDraftForProducts(productIds) {
     const next = { ...this.state.draftOrders };
-    productIds.forEach(id => { next[id] = 0; });
+    productIds.forEach(id => { delete next[id]; }); // vuelve a la sugerencia, que ya descuenta lo pedido
     this.setState({ draftOrders: next });
   }
 
@@ -325,22 +306,70 @@ class StockStore extends BaseStore {
     return this.getCameraTotal(productId) + this.getPatioTotal(productId);
   }
 
-  getProductCost(productId) {
-    return this.state.costs[productId] || { precio_caja: 0, iva_pct: 10 };
-  }
-
   getWeeklyPax() {
     return Number(this.state.forecast?.total_pax || 0);
   }
 
+  /**
+   * Gasto semanal real de una bebida (últimos 28 días). Cuenta lo sacado con −1 y lo
+   * que faltaba al contar; no cuenta lo tirado. Lo que sobra al contar compensa lo que falta.
+   */
+  getWeeklyUse(productId) {
+    const { usage } = this.state;
+    if (usage.length === 0) return 0;
+    let taken = 0;
+    let missing = 0;
+    let first = Infinity;
+    for (const m of usage) {
+      first = Math.min(first, new Date(m.created_at).getTime());
+      if (m.producto_id !== productId) continue;
+      if (m.motivo === 'salida_barra') taken += Math.abs(Number(m.cantidad));
+      else missing -= Number(m.cantidad);
+    }
+    const weeks = Math.min(4, Math.max(1, (Date.now() - first) / (7 * 24 * 3600 * 1000)));
+    return Math.ceil((taken + Math.max(0, missing)) / weeks);
+  }
+
+  /** Lo que se gastará esta semana: lo habitual o lo que piden las reservas, lo que sea mayor. */
+  getDemand(product) {
+    const weeklyUse = this.getWeeklyUse(product.id);
+    const paxNeed = Math.ceil((this.getWeeklyPax() / 100) * Number(product.ratio_por_100_pax || 0));
+    return { weeklyUse, paxNeed, total: Math.max(weeklyUse, paxNeed) };
+  }
+
+  /** null si no hay ningún conteo en los últimos 28 días. */
+  daysSinceLastCount() {
+    const last = this.state.usage.filter(m => m.motivo === 'cuadre_semanal').map(m => m.created_at).sort().at(-1);
+    return last ? Math.max(0, -calculateDaysLeft(getLocalDateString(0, new Date(last)))) : null;
+  }
+
+  isOrderFromProvider(order, provider) {
+    return order.proveedor_id ? order.proveedor_id === provider.id : order.proveedor === provider.nombre;
+  }
+
+  getOpenOrders() {
+    return this.state.orders.filter(o => ['Pedido', 'Parcial', 'Borrador'].includes(o.estado));
+  }
+
+  /** Lo ya pedido de una bebida que aún no ha llegado. */
+  getPendingQty(productId) {
+    return this.getOpenOrders()
+      .flatMap(o => (Array.isArray(o.lineas) ? o.lineas : []))
+      .filter(l => Number(l.producto_id) === Number(productId))
+      .reduce((acc, l) => acc + Math.max(0, Number(l.cantidad_pedida || 0) - Number(l.cantidad_recibida || 0)), 0);
+  }
+
   getRecommendedBoxes(product) {
-    const pax = this.getWeeklyPax();
-    const ratio = Number(product.ratio_por_100_pax || 0);
-    const minCam = Number(product.stock_minimo_camara || 0);
-    const demand = Math.ceil((pax / 100) * ratio);
-    const target = demand + minCam;
-    const current = this.getTotalValidStock(product.id);
-    return Math.max(0, target - current);
+    const target = this.getDemand(product).total + Number(product.stock_minimo_camara || 0);
+    return Math.max(0, target - this.getTotalValidStock(product.id) - this.getPendingQty(product.id));
+  }
+
+  /** 'falta' por debajo del mínimo, 'justo' si no llega a cubrir la semana, 'bien' en el resto. */
+  getStatus(product) {
+    const total = this.getTotalValidStock(product.id);
+    const min = Number(product.stock_minimo_camara || 0);
+    if (total === 0 || total < min) return 'falta';
+    return total < min + this.getDemand(product).total ? 'justo' : 'bien';
   }
 
   getDraftQty(product) {
@@ -351,7 +380,7 @@ class StockStore extends BaseStore {
   }
 
   getLowStockProducts() {
-    return this.getActiveProducts().filter(p => this.getTotalValidStock(p.id) <= p.stock_minimo_camara);
+    return this.getActiveProducts().filter(p => this.getStatus(p) === 'falta');
   }
 
   getAlertsCount() {
@@ -359,7 +388,7 @@ class StockStore extends BaseStore {
   }
 
   getPendingOrdersCount() {
-    return this.state.orders.filter(o => o.estado === 'Pedido' || o.estado === 'Parcial' || o.estado === 'Borrador').length;
+    return this.getOpenOrders().length;
   }
 
   getProviderProducts(provider) {
@@ -373,54 +402,17 @@ class StockStore extends BaseStore {
     return product.proveedor_id === provider.id || (!product.proveedor_id && product.proveedor === provider.nombre);
   }
 
-  /** Importe con IVA de lo ya recibido y de lo que falta por llegar de un pedido. */
-  getOrderAmounts(order) {
-    const lines = Array.isArray(order.lineas) ? order.lineas : [];
-    const sum = (getQty) => lines.reduce((acc, l) =>
-      acc + getQty(l) * Number(l.precio_caja || 0) * (1 + Number(l.iva_pct ?? 10) / 100), 0);
-    return {
-      received: sum(l => Number(l.cantidad_recibida || 0)),
-      pending: sum(l => Math.max(0, Number(l.cantidad_pedida || 0) - Number(l.cantidad_recibida || 0))),
-    };
-  }
-
-  calcProviderDraft(provider) {
-    const prods = this.getProviderProducts(provider);
-    let subtotal = 0;
-    let iva = 0;
-    let totalBoxes = 0;
-    const lines = [];
-
-    for (const p of prods) {
-      const qty = this.getDraftQty(p);
-      const cost = this.getProductCost(p.id);
-      const lineSub = qty * cost.precio_caja;
-      const lineIva = lineSub * (cost.iva_pct / 100);
-      if (qty > 0) {
-        subtotal += lineSub;
-        iva += lineIva;
-        totalBoxes += qty;
-        lines.push({
-          producto_id: p.id,
-          nombre: p.nombre,
-          unidad: p.unidad,
-          cantidad_pedida: qty,
-          cantidad_recibida: 0,
-          precio_caja: cost.precio_caja,
-          iva_pct: cost.iva_pct,
-          subtotal_eur: Number(lineSub.toFixed(2)),
-        });
-      }
-    }
-
-    return {
-      prods,
-      lines,
-      totalBoxes,
-      subtotal: Number(subtotal.toFixed(2)),
-      iva: Number(iva.toFixed(2)),
-      total: Number((subtotal + iva).toFixed(2)),
-    };
+  /** Líneas del pedido de un proveedor con lo que hay ahora en la lista. */
+  getOrderLines(provider) {
+    return this.getProviderProducts(provider)
+      .map(p => ({
+        producto_id: p.id,
+        nombre: p.nombre,
+        unidad: p.unidad,
+        cantidad_pedida: this.getDraftQty(p),
+        cantidad_recibida: 0,
+      }))
+      .filter(l => l.cantidad_pedida > 0);
   }
 }
 

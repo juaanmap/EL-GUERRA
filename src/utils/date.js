@@ -1,7 +1,7 @@
 // src/utils/date.js
 
-export function getLocalDateString(offsetDays = 0) {
-  const d = new Date();
+export function getLocalDateString(offsetDays = 0, from = new Date()) {
+  const d = new Date(from);
   d.setDate(d.getDate() + offsetDays);
   const year = d.getFullYear();
   const month = String(d.getMonth() + 1).padStart(2, '0');
