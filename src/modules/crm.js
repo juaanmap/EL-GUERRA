@@ -4,14 +4,19 @@ import { showToast, escapeHTML } from '../utils/dom.js';
 import { switchTab } from './ui.js';
 import { lookupCustomer } from './bookings.js';
 import { icon } from '../utils/icons.js';
+import { debounce } from '../utils/text.js';
+
+const PAGE_SIZE = 50;
+let visibleCount = PAGE_SIZE;
 
 export function initCRM() {
   customerStore.subscribe(() => renderCrmTable());
 
   const search = document.getElementById('crm-search');
-  search?.addEventListener('input', (e) => {
-    customerStore.setSearchQuery(e.target.value.trim());
-  });
+  search?.addEventListener('input', debounce(() => {
+    visibleCount = PAGE_SIZE;
+    customerStore.setSearchQuery(search.value.trim());
+  }));
 
   const handleQuickBook = (e) => {
     const btn = e.target.closest('[data-quick-book]');
@@ -22,14 +27,32 @@ export function initCRM() {
   document.getElementById('crm-tbody')?.addEventListener('click', handleQuickBook);
   document.getElementById('crm-mobile-list')?.addEventListener('click', handleQuickBook);
 
+  document.getElementById('crm-load-more')?.addEventListener('click', (e) => {
+    if (!e.target.closest('button')) return;
+    visibleCount += PAGE_SIZE;
+    renderCrmTable();
+  });
+
   renderCrmTable();
 }
 
+function renderLoadMore(shown, total) {
+  const wrap = document.getElementById('crm-load-more');
+  if (!wrap) return;
+  wrap.classList.toggle('hidden', total === 0);
+  wrap.innerHTML = `
+    <span class="text-xs text-[var(--eg-ink-muted)] tabular-nums">Mostrando ${shown} de ${total} clientes</span>
+    ${shown < total ? '<button type="button" class="eg-btn-secondary min-h-[40px] text-xs px-4 py-2">Cargar más</button>' : ''}
+  `;
+}
+
 function renderCrmTable() {
-  const filtered = customerStore.getFiltered();
+  const matches = customerStore.getFiltered();
+  const filtered = matches.slice(0, visibleCount);
   const tbody = document.getElementById('crm-tbody');
   const mobileList = document.getElementById('crm-mobile-list');
   if (!tbody && !mobileList) return;
+  renderLoadMore(filtered.length, matches.length);
 
   if (filtered.length === 0) {
     const msg = customerStore.searchQuery

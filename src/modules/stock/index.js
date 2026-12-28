@@ -28,7 +28,10 @@ import { renderFrigosView } from './viewFrigos.js';
 import { renderFinanzasView } from './viewFinanzas.js';
 import { showToast, escapeHTML } from '../../utils/dom.js';
 import { getLocalDateString } from '../../utils/date.js';
+import { debounce } from '../../utils/text.js';
 import { icon } from '../../utils/icons.js';
+
+const applyAlmacenSearch = debounce((value) => stockStore.setAlmacenSearch(value));
 
 let isBusy = false;
 let lastRenderedTab = null;
@@ -287,6 +290,7 @@ function setupDelegation() {
     const btn = e.target.closest('[data-stock-action]');
     if (!btn) return;
     const action = btn.dataset.stockAction;
+    applyAlmacenSearch.flush(); // no perder lo escrito si se repinta la vista
 
     if (action === 'subtab') {
       lastRenderedTab = null;
@@ -516,7 +520,7 @@ function setupDelegation() {
     if (receiveForm) delete receiveForm.dataset.idemKey;
 
     if (e.target.id === 'stock-almacen-search') {
-      stockStore.setAlmacenSearch(e.target.value);
+      applyAlmacenSearch(e.target.value);
       return;
     }
     if (e.target.dataset?.stockInput === 'draft-qty') {

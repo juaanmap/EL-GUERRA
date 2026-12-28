@@ -9,8 +9,12 @@ import { closeEditModal } from './ui.js';
 import { showToast, escapeHTML, syncZoneSelects } from '../utils/dom.js';
 import { normalizeTime } from '../utils/date.js';
 import { isValidPhone, cleanPhone, validateBookingForm } from '../utils/validation.js';
+import { matchesSearch, debounce } from '../utils/text.js';
 import { icon } from '../utils/icons.js';
 import { TENANT_ID } from '../config.js';
+
+const lookupCustomerDebounced = debounce((phone) => lookupCustomer(phone), 250);
+let lookupSeq = 0;
 
 export function initBookings() {
   zoneStore.subscribe(() => {
@@ -84,7 +88,7 @@ function setupBookingForm() {
   document.getElementById('btn-clear-form')?.addEventListener('click', clearBookingForm);
 
   document.getElementById('f-phone')?.addEventListener('input', (e) => {
-    lookupCustomer(e.target.value);
+    lookupCustomerDebounced(e.target.value);
   });
 
   document.getElementById('quick-tags')?.addEventListener('click', (e) => {
@@ -95,7 +99,7 @@ function setupBookingForm() {
 }
 
 function setupSearchAndStatus() {
-  document.getElementById('booking-search')?.addEventListener('input', renderBookings);
+  document.getElementById('booking-search')?.addEventListener('input', debounce(renderBookings));
   document.getElementById('status-filter')?.addEventListener('change', renderBookings);
 }
 
@@ -137,6 +141,8 @@ function setupEditModalForm() {
 }
 
 export function clearBookingForm() {
+  lookupCustomerDebounced.cancel();
+  lookupSeq++; // descarta búsquedas de cliente en curso
   const form = document.getElementById('booking-form');
   if (form) form.reset();
 
@@ -225,6 +231,7 @@ async function addManualBooking(e) {
 }
 
 export async function lookupCustomer(rawPhone) {
+  const seq = ++lookupSeq;
   const clean = cleanPhone(rawPhone);
   const alertBox = document.getElementById('crm-alert');
   if (!alertBox) return;
@@ -243,6 +250,8 @@ export async function lookupCustomer(rawPhone) {
       .eq('tenant_id', TENANT_ID)
       .eq('telefono', clean)
       .maybeSingle();
+
+    if (seq !== lookupSeq) return; // ya se ha escrito otro teléfono
 
     if (data) {
       found = {
@@ -454,7 +463,7 @@ function renderBookings() {
 
   const currentTurno = zoneStore.currentTurno;
   const currentZoneFilter = zoneStore.currentZoneFilter;
-  const query = (document.getElementById('booking-search')?.value || '').trim().toLowerCase();
+  const query = (document.getElementById('booking-search')?.value || '').trim();
   const statusFilter = document.getElementById('status-filter')?.value || 'TODOS';
 
   let list = bookingStore.getByTurno(currentTurno);
@@ -469,11 +478,7 @@ function renderBookings() {
 
   if (currentZoneFilter !== 'TODAS') list = list.filter(b => b.zone === currentZoneFilter);
   if (query) {
-    list = list.filter(b =>
-      b.name.toLowerCase().includes(query) ||
-      b.phone.includes(query) ||
-      (b.notes && b.notes.toLowerCase().includes(query))
-    );
+    list = list.filter(b => matchesSearch(query, [b.name, b.notes], b.phone));
   }
 
   list.sort((a, b) => a.time.localeCompare(b.time));

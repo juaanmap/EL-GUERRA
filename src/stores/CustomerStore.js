@@ -1,5 +1,6 @@
 // src/stores/CustomerStore.js
 import { BaseStore } from './BaseStore.js';
+import { matchesSearch } from '../utils/text.js';
 
 class CustomerStore extends BaseStore {
   constructor() {
@@ -25,10 +26,8 @@ class CustomerStore extends BaseStore {
   setSearchQuery(query) { this.setState({ searchQuery: query }); }
 
   getFiltered() {
-    const q = this.state.searchQuery.toLowerCase();
-    return this.state.customers.filter(c =>
-      c.name.toLowerCase().includes(q) || c.phone.includes(q)
-    );
+    const q = this.state.searchQuery;
+    return this.state.customers.filter(c => matchesSearch(q, [c.name], c.phone));
   }
 
   findByPhone(phone) {

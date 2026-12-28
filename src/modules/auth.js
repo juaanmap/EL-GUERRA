@@ -322,6 +322,31 @@ function mapZones(zonesData, closuresData) {
   return zoneStore.state.zones;
 }
 
+// Supabase limita las filas por consulta: se piden por tandas hasta tener el fichero completo
+async function fetchAllCustomers() {
+  const PAGE = 1000;
+  const byId = new Map();
+  let offset = 0;
+  let total = Infinity;
+
+  while (offset < total) {
+    const { data, count, error } = await db
+      .from('clientes')
+      .select('*', offset === 0 ? { count: 'exact' } : {})
+      .eq('tenant_id', TENANT_ID)
+      .order('visitas', { ascending: false })
+      .order('id')
+      .range(offset, offset + PAGE - 1);
+
+    if (error) return { data: null, error };
+    if (offset === 0) total = count ?? data.length;
+    if (data.length === 0) break;
+    data.forEach(c => byId.set(c.id, c));
+    offset += data.length;
+  }
+  return { data: [...byId.values()], error: null };
+}
+
 async function reloadBookingsOnly() {
   const selectedDate = document.getElementById('service-date')?.value || getLocalDateString();
   const { data, error } = await db
@@ -378,7 +403,7 @@ export async function reloadBookingsAndCustomers() {
 
   const [resReservas, resClientes] = await Promise.all([
     db.from('reservas').select('*').eq('tenant_id', TENANT_ID).eq('fecha', selectedDate),
-    db.from('clientes').select('*').eq('tenant_id', TENANT_ID).order('visitas', { ascending: false })
+    fetchAllCustomers()
   ]);
 
   if (resReservas.error || resClientes.error) {
@@ -396,7 +421,7 @@ export async function loadInitialData() {
   const [resZonas, resCierres, resClientes, resReservas, resEspera] = await Promise.all([
     db.from('zonas').select('*').eq('tenant_id', TENANT_ID).order('id'),
     db.from('cierres_zona').select('zona_nombre, cerrada').eq('tenant_id', TENANT_ID).eq('fecha', selectedDate),
-    db.from('clientes').select('*').eq('tenant_id', TENANT_ID).order('visitas', { ascending: false }),
+    fetchAllCustomers(),
     db.from('reservas').select('*').eq('tenant_id', TENANT_ID).eq('fecha', selectedDate),
     db.from('lista_espera').select('*').eq('tenant_id', TENANT_ID).eq('fecha', selectedDate),
   ]);

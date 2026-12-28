@@ -2,13 +2,10 @@
 import { stockStore } from '../../stores/StockStore.js';
 import { escapeHTML } from '../../utils/dom.js';
 import { getLocalDateString } from '../../utils/date.js';
+import { normalizeText } from '../../utils/text.js';
 import { icon } from '../../utils/icons.js';
 
 const FAMILIAS = ['TODAS', 'Cervezas', 'Refrescos', 'Aguas', 'Vinos'];
-
-function normalizeText(str) {
-  return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-}
 
 export function renderAlmacenShell() {
   const products = stockStore.getActiveProducts();
