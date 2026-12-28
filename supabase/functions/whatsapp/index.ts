@@ -69,7 +69,7 @@ async function send(to: string, phoneId: string, { text, buttons }: Reply) {
 }
 
 /** Solo vale lo que viene firmado por Meta. */
-async function isSigned(raw: Uint8Array, header: string): Promise<boolean> {
+async function isSigned(raw: Uint8Array<ArrayBuffer>, header: string): Promise<boolean> {
   const secret = env('WHATSAPP_APP_SECRET');
   const hex = header.replace(/^sha256=/, '');
   if (!secret || !/^[0-9a-f]{64}$/i.test(hex)) return false;
