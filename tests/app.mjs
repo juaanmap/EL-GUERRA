@@ -31,6 +31,7 @@ function makeDB(rol) {
     dias_especiales: [{ id: 1, fecha: day(3), nombre: 'Fiesta <b>local</b>', mediodia: false, noche: true, mediodia_desde: '13:30:00', mediodia_hasta: '16:00:00', noche_desde: '19:30:00', noche_hasta: '22:00:00' }],
     lista_espera: [{ ...base, id: 1, hora: '14:00', nombre: 'Lola', personas: 2 }],
     bebidas_productos: [{ id: 1, nombre: 'Alhambra Especial', familia: 'Cervezas', unidad: 'cajas', activo: true, stock_minimo_camara: 4, ratio_por_100_pax: 3, proveedor_id: 1, dibujo: null }, { id: 2, nombre: 'Ginebra <b>', familia: 'Destilados', unidad: 'botellas', activo: true, stock_minimo_camara: 2, ratio_por_100_pax: 0, proveedor_id: 1, dibujo: null }],
+    notas_relevo: [1, 2].map((id) => ({ id, fecha: day(0), turno: 'Mediodía', texto: id === 1 ? 'Falta pan <b>' : 'Grupo del sábado', autor: 'ana@x.es', visto_por: null, visto_en: null, created_at: `${day(0)}T10:00:00Z` })),
     bebidas_ubicaciones: [['Cámara', 'camara'], ['Patio', 'patio'], ['Frigo Barra', 'frigo'], ['Enfermería', 'patio']].map(([nombre, tipo], i) => ({ id: i + 1, nombre, tipo, activa: true, orden: i })),
     bebidas_camara_lotes: [{ id: 1, producto_id: 1, ubicacion_id: 1, cantidad: 6, caducidad: day(20), prioridad_barra: false }, { id: 2, producto_id: 2, ubicacion_id: 4, cantidad: 3, caducidad: '2099-12-31', prioridad_barra: false }],
     bebidas_proveedores: [{ id: 1, nombre: 'Dist. Granada', telefono_wa: '34600111222', dias_reparto: 'Lunes', activo: true }],
@@ -164,6 +165,20 @@ async function boss(browser, width) {
   const move = await call('reservas', (b) => b.fecha);
   assert.deepEqual([move.fecha, move.turno, move.confirmada_wa], [day(3), 'Noche', false]);
   await page.fill('#booking-search', '');
+
+  // Notas del turno: un botón con el número, y se abren aparte
+  await page.locator('#relevo-open').getByText('2 notas sin leer').waitFor();
+  assert.equal(await page.locator('#view-servicio').getByText('Falta pan <b>').count(), 0, 'las notas no salen en la pantalla de servicio');
+  await page.click('#relevo-open');
+  await page.locator('#relevo-list').getByText('Falta pan <b>').waitFor();
+  await checkFits(page, `notas, ${width}px`);
+  await page.fill('#relevo-input', 'Llamar al grupo');
+  await page.click('#relevo-save');
+  assert.equal((await call('notas_relevo', (b) => b.texto)).texto, 'Llamar al grupo');
+  await page.click('[data-relevo-action="seen-all"]');
+  assert.ok((await call('notas_relevo', (b) => b.visto_en)).visto_en);
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#relevo-modal').isVisible(), false);
 
   for (const mode of ['día', 'noche']) {
     for (const [name, text] of [['servicio', 'Lola'], ['stock', 'Cervezas'], ['crm', 'Ángel'], ['admin', 'Horario de reservas']]) {
