@@ -108,7 +108,9 @@ describe('entrada', () => {
     const msg = message({ type: 'text', text: { body: 'hola' } });
     expect(await post(msg, 'sha256=' + '0'.repeat(64))).toBe(401);
     expect(await post(msg, '')).toBe(401);
-    expect(calls).toEqual([]);
+    // Solo queda una línea en la caja negra, por si la clave es de otra app
+    expect(calls.map((c) => c.name)).toEqual(['app_logs']);
+    expect(calls[0].args.mensaje).toMatch(/WHATSAPP_APP_SECRET es de otra app/);
   });
 
   it('los avisos de "leído" no hacen nada', async () => {

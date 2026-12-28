@@ -686,7 +686,11 @@ Deno.serve(async (req: Request) => {
   if (req.headers.has('authorization') && !req.headers.has('x-hub-signature-256')) return await fromApp(req);
 
   const raw = new Uint8Array(await req.arrayBuffer());
-  if (!(await isSigned(raw, req.headers.get('x-hub-signature-256') ?? ''))) return new Response('Firma no válida', { status: 401 });
+  if (!(await isSigned(raw, req.headers.get('x-hub-signature-256') ?? ''))) {
+    // Sin esto, con la clave de otra app el asistente se queda mudo y no hay forma de saber por qué
+    if (firstTime('firma')) await log('WhatsApp: ha llegado un mensaje con una firma que no vale. Si no contesta a nadie, WHATSAPP_APP_SECRET es de otra app de Meta');
+    return new Response('Firma no válida', { status: 401 });
+  }
   let messages: Incoming[] = [];
   try {
     messages = readMessages(JSON.parse(new TextDecoder().decode(raw)));
