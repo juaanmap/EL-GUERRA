@@ -54,8 +54,6 @@ class StockStore extends BaseStore {
     return this.state.role === 'superadmin';
   }
 
-  setItems() {} // Compatibilidad legacy
-
   setLoading(loading) {
     this.setState({ loading: Boolean(loading) });
   }
@@ -330,10 +328,6 @@ class StockStore extends BaseStore {
       .reduce((acc, b) => acc + b.cantidad, 0);
   }
 
-  getExpiredBatchesCount() {
-    return this.state.batches.filter(b => b.cantidad > 0 && b.daysLeft < 0).length;
-  }
-
   getCameraTotal(productId) {
     const cam = this.getMainCamera();
     return cam ? this.getLocationValidTotal(productId, cam.id) : 0;
@@ -427,10 +421,6 @@ class StockStore extends BaseStore {
 
   getAlertsCount() {
     return this.state.batches.filter(b => b.cantidad > 0 && b.daysLeft <= 45).length;
-  }
-
-  getPendingOrdersCount() {
-    return this.getOpenOrders().length;
   }
 
   getProviderProducts(provider) {

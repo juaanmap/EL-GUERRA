@@ -57,7 +57,7 @@ function enqueue(row) {
 }
 
 /** Envía lo que se registró sin cobertura. Solo lo del usuario que tiene la sesión abierta. */
-export async function flushLogQueue() {
+async function flushLogQueue() {
   const email = getCurrentUserEmail();
   if (!email || !navigator.onLine || flushing) return;
   const mine = readQueue().filter(r => r.usuario_email === email);

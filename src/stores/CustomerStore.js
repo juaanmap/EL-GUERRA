@@ -12,17 +12,6 @@ class CustomerStore extends BaseStore {
 
   setCustomers(customers) { this.setState({ customers }); }
 
-  addCustomer(customer) {
-    this.mutate(state => ({ ...state, customers: [...state.customers, customer] }));
-  }
-
-  updateCustomer(id, changes) {
-    this.mutate(state => ({
-      ...state,
-      customers: state.customers.map(c => c.id === id ? { ...c, ...changes } : c)
-    }));
-  }
-
   setSearchQuery(query) { this.setState({ searchQuery: query }); }
 
   getFiltered() {

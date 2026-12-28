@@ -147,7 +147,7 @@ function clearLocalSessionState() {
   if (passInput) passInput.value = '';
 }
 
-export async function handleLogin(e) {
+async function handleLogin(e) {
   e.preventDefault();
   const email = document.getElementById('login-email').value.trim();
   const password = document.getElementById('login-password').value;
@@ -188,7 +188,7 @@ export async function handleLogin(e) {
   await unlockApp();
 }
 
-export async function handleLogout() {
+async function handleLogout() {
   if (getPendingOps().length > 0) await syncPendingOps();
   const pending = getPendingOps().length;
   if (pending > 0 && !window.confirm(
@@ -288,7 +288,7 @@ async function unlockApp() {
   await initializePanelData();
 }
 
-export async function handleForcePasswordChange(e) {
+async function handleForcePasswordChange(e) {
   e.preventDefault();
   const p1 = document.getElementById('new-pass-1').value;
   const p2 = document.getElementById('new-pass-2').value;
@@ -507,7 +507,7 @@ export async function reloadBookingsAndCustomers() {
   customerStore.setCustomers(mapCustomers(resClientes.data));
 }
 
-export async function loadInitialData() {
+async function loadInitialData() {
   const selectedDate = document.getElementById('service-date')?.value || getLocalDateString();
 
   const [resZonas, resCierres, resClientes, resReservas, resEspera] = await Promise.all([

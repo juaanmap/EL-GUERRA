@@ -111,7 +111,7 @@ function getPrintDiffSummary() {
   };
 }
 
-export function updatePrintStatusUI() {
+function updatePrintStatusUI() {
   const banner = document.getElementById('print-status-banner');
   const badge = document.getElementById('print-pending-badge');
   const diff = getPrintDiffSummary();
@@ -195,7 +195,7 @@ function formatPrintNotes(booking) {
   return parts.join(' ');
 }
 
-export function preparePrint() {
+function preparePrint() {
   const dateStr = getSelectedDate();
   const currentTurno = zoneStore.currentTurno;
   const turnoList = bookingStore.getActiveByTurno(currentTurno);

@@ -25,10 +25,6 @@ export function calculateDaysLeft(expiryStr) {
   return Math.round((exp - today) / (1000 * 60 * 60 * 24));
 }
 
-export function formatTimeForDisplay(timeStr) {
-  return normalizeTime(timeStr);
-}
-
 /** Fecha y hora de la base de datos (UTC) en la hora del móvil: "28/12 14:30". */
 export function formatLocalDateTime(isoString) {
   const d = new Date(isoString);

@@ -67,10 +67,6 @@ class ZoneStore extends BaseStore {
     return this.state.zones.find(z => z.name === name);
   }
 
-  getActiveZones() {
-    return this.state.zones.filter(z => z.active);
-  }
-
   getExteriorZones() {
     return this.state.zones.filter(z => z.env === 'Exterior');
   }

@@ -43,15 +43,15 @@ Tareas sacadas de la revisión del código. Se hacen en orden, salvo que Direcci
 
 ## Bloque E · Tests y Pulido
 
-- [ ] **23. Tests con Vitest y control del build.** Listo con `npm test` cubriendo caducidades, orden de salida de lotes, cajas recomendadas, pedidos con IVA, validaciones y CSV, y con GitHub Actions frenando el despliegue si fallan los tests o faltan las variables `VITE_*`. *(`package.json`, `tests/`, `deploy.yml`)*
-- [ ] **24. Limpieza de código muerto.** Funciones sin uso (`isValidEmail`, `formatTimeForDisplay`, `closeWaSimulator`, varios métodos de stores), `logo.svg` y dependencias que el código no importa (`@supabase/server`, `@vitejs/devtools*`). Superadmin y voz se pueden cargar solo al usarse. *(`src/`, `package.json`, `public/`)*
+- [x] **23. Pruebas automáticas que frenan una versión con fallos.** Cada publicación pasa antes por: cuentas de stock, horarios, cola sin cobertura y copia (`npm test`); horario, permisos, stock y restauración en un Postgres vacío (`npm run test:sql`); y un servicio completo en el navegador, en móvil y PC (`npm run test:app`). El horario de la app y el de la base de datos se comparan solos. Si falla algo o faltan las variables `VITE_*`, sigue en marcha la versión anterior. *(`tests/`, `deploy.yml`)*
+- [x] **24. Limpieza de código muerto.** Fuera funciones, métodos, iconos, `logo.svg` y 4 dependencias sin uso. Superadmin y voz siguen en el archivo principal a propósito: cargarlos aparte ahorra poco y daría error a quien tenga la app abierta al publicar.
 - [x] **25. La app abre sin cobertura.** `sw.js` guarda los archivos de cada versión publicada y borra los de la anterior; con red siempre se abre la última, y si el servidor tarda más de 3 s, la guardada.
 
 ## Más adelante (ideas del dueño, sin empezar)
 
 Prioridad ahora: que la app se use en el día a día. Las mejoras saldrán del uso.
 
-- **Verano.** Abren todos los días. Habrá que cambiar el horario en `src/utils/schedule.js` y en `comprobar_horario_reserva` (SQL 04).
+- **Verano.** Abren todos los días. Habrá que cambiar el horario en `src/utils/schedule.js` y en `comprobar_horario_reserva` (SQL 04); si solo se cambia uno, las pruebas fallan.
 - **Días especiales** (Nochevieja y similares): cenas fuera de viernes y sábado.
 - **Grupos con menú.**
 - **Cumpleaños.**

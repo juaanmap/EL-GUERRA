@@ -61,7 +61,6 @@ export function closeModal(name) {
   document.dispatchEvent(new CustomEvent('modal:closed', { detail: { modal: name } }));
 }
 
-export function closeWaSimulator() { closeModal('wa'); }
 export function closeRainModal() { closeModal('rain'); }
 export function closeEditModal() { closeModal('edit'); }
 

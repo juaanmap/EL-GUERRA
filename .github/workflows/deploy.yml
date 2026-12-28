@@ -15,26 +15,55 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Si falla cualquier prueba no se publica nada: sigue en marcha la versión anterior
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'npm'
       - run: npm ci
-      - run: npm run build
+      - name: Cuentas, horarios, cola sin cobertura y copia
+        run: npm test
+      - name: Construir la app
+        run: npm run build
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_TENANT_ID: el-guerra-granada
+      - name: Un servicio completo en el navegador (móvil y PC)
+        run: npm run test:app
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
 
+  base-de-datos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Horario, permisos, stock y restauración
+        run: npm run test:sql
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: postgres
+
   deploy:
-    needs: build
+    needs: [build, base-de-datos]
     runs-on: ubuntu-latest
     environment:
       name: github-pages

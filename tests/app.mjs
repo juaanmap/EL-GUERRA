@@ -1,0 +1,144 @@
+// Abre la app ya construida en un navegador, con un Supabase de mentira, y hace un servicio completo.
+// Antes: npm run build. Navegador: CHROME_PATH, o el Chrome instalado.
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright-core';
+import { preview } from 'vite';
+
+process.env.TZ = 'Europe/Madrid'; // el mismo día que el navegador
+const TENANT = 'el-guerra-granada';
+const day = (offset = 0) => {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  return d.toLocaleDateString('en-CA');
+};
+const NAME = 'Ángel <img src=x onerror="window.__xss=1">';
+
+function makeDB(rol) {
+  const base = { fecha: day(), turno: 'Mediodía', zona: 'La Casona', telefono: '611222333', notas: '' };
+  return {
+    perfiles: [{ id: 'u1', email: 'jefe@x.es', rol, tenant_id: TENANT, debe_cambiar_password: false }],
+    zonas: ['La Casona', 'Terraza'].map((nombre, i) => ({ id: i + 1, nombre, ambiente: i ? 'Exterior' : 'Interior', aforo_orientativo: 60, activa: true })),
+    clientes: [{ id: 1, telefono: '611222333', nombre: NAME, visitas: 3, zona_favorita: 'La Casona', notas: 'Celíaco' }],
+    reservas: [
+      { ...base, id: 1, hora: '14:30', nombre: NAME, estado: 'Confirmada', personas: 4, origen: 'WhatsApp', confirmada_wa: true },
+      { ...base, id: 2, hora: '15:00', nombre: 'Peña con un nombre larguísimo de verdad', estado: 'Pendiente grupo', personas: 16, origen: 'Teléfono' },
+    ],
+    lista_espera: [{ ...base, id: 1, hora: '14:00', nombre: 'Lola', personas: 2 }],
+    bebidas_productos: [{ id: 1, nombre: 'Alhambra Especial', familia: 'Cervezas', unidad: 'cajas', activo: true, stock_minimo_camara: 4, ratio_por_100_pax: 3, proveedor_id: 1 }],
+    bebidas_ubicaciones: [['Cámara', 'camara'], ['Patio', 'patio'], ['Frigo Barra', 'frigo']].map(([nombre, tipo], i) => ({ id: i + 1, nombre, tipo, activa: true, orden: i })),
+    bebidas_camara_lotes: [{ id: 1, producto_id: 1, ubicacion_id: 1, cantidad: 6, caducidad: day(20), prioridad_barra: false }],
+    bebidas_proveedores: [{ id: 1, nombre: 'Dist. Granada', telefono_wa: '34600111222', dias_reparto: 'Lunes', activo: true }],
+    daily_reports: [{ id: 1, fecha: day(), estado_salud: 'ok', resumen: 'Todo bien.', errores_dia: 0, mejoras: [], ajustes_ratios: [], created_at: new Date().toISOString() }],
+  };
+}
+
+async function openApp(browser, { rol, width }) {
+  const context = await browser.newContext({ viewport: { width, height: 850 }, serviceWorkers: 'block', timezoneId: 'Europe/Madrid', locale: 'es-ES' });
+  const page = await context.newPage();
+  page.setDefaultTimeout(10_000);
+  const errors = [];
+  const calls = [];
+  const db = makeDB(rol);
+  page.on('pageerror', (e) => errors.push(e.message));
+
+  await page.routeWebSocket(/.*/, () => {}); // el tiempo real tampoco sale a la red
+  await page.route((url) => url.hostname !== 'localhost', async (route) => {
+    const req = route.request();
+    const url = new URL(req.url());
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', 'access-control-expose-headers': '*' };
+    const json = (body, status = 200) => route.fulfill({ status, headers: { ...headers, 'content-range': '0-0/1' }, contentType: 'application/json', body: JSON.stringify(body) });
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 200, headers });
+    if (url.pathname.includes('/auth/v1/')) {
+      const user = { id: 'u1', aud: 'authenticated', role: 'authenticated', email: 'jefe@x.es' };
+      if (!url.pathname.endsWith('/token')) return json(user);
+      const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+      const exp = Math.floor(Date.now() / 1000) + 3600;
+      return json({ access_token: `${b64({ alg: 'HS256' })}.${b64({ sub: 'u1', exp, role: 'authenticated' })}.x`, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r', user });
+    }
+    const [, rpc, name] = url.pathname.match(/\/rest\/v1\/(rpc\/)?(\w+)/) || [];
+    if (!name) return route.abort();
+    if (req.method() !== 'GET' && req.method() !== 'HEAD') calls.push({ name, method: req.method(), body: req.postDataJSON() });
+    if (name === 'get_prevision_semanal') return json({ total_pax: 100, dias: [], grupos_destacados: [] });
+    if (rpc) return json({ ok: true });
+    return req.method() === 'GET' ? json(db[name] || []) : json([]);
+  });
+
+  await page.goto(`http://localhost:${PORT}/EL-GUERRA/`, { waitUntil: 'domcontentloaded' });
+  await page.fill('#login-email', 'jefe@x.es');
+  await page.fill('#login-password', 'una-clave');
+  await page.click('#login-btn');
+  await page.waitForSelector('#auth-screen', { state: 'hidden' });
+  const call = async (name, test = () => true) => {
+    for (let i = 0; i < 100; i++) {
+      const found = calls.find((c) => c.name === name && test(c.body));
+      if (found) return found.body;
+      await page.waitForTimeout(50);
+    }
+    throw new Error(`No se ha enviado ${name}`);
+  };
+  const tab = (name) => page.click(`${width < 768 ? '#mobile-tab-' : '#tab-'}${name}`);
+  return { page, errors, call, tab, context };
+}
+
+async function checkFits(page, where) {
+  const width = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  assert.ok(width <= 0, `${where}: sobran ${width}px a lo ancho`);
+}
+
+async function boss(browser, width) {
+  const { page, errors, call, tab, context } = await openApp(browser, { rol: 'superadmin', width });
+  // Mediodía de hoy, para que la prueba valga a cualquier hora
+  await page.click('#btn-mediodia');
+  const list = page.locator(width < 768 ? '#bookings-mobile-list' : '#bookings-tbody');
+  await list.getByText('Peña con un nombre').waitFor();
+
+  await page.fill('#f-phone', '622 333 444');
+  await page.fill('#f-name', 'Eva');
+  await page.selectOption('#f-time', '15:30');
+  await page.fill('#f-pax', '3');
+  await page.click('#btn-submit-booking');
+  const booking = await call('crear_reserva_con_cliente');
+  assert.deepEqual([booking.p_nombre, booking.p_hora, booking.p_personas, booking.p_turno], ['Eva', '15:30', 3, 'Mediodía']);
+
+  for (const mode of ['día', 'noche']) {
+    for (const [name, text] of [['servicio', 'Lola'], ['stock', 'Alhambra Especial'], ['crm', 'Ángel'], ['admin', 'Copia de seguridad al día']]) {
+      await tab(name);
+      await page.locator(`#view-${name}`).getByText(text).filter({ visible: true }).first().waitFor();
+      await checkFits(page, `${name}, ${mode}, ${width}px`);
+    }
+    await page.click('#btn-header-theme');
+  }
+
+  await tab('stock');
+  await page.click('[data-stock-action="quick-out"][data-id="1"]');
+  const op = await call('stock_sincronizar', (b) => b.p_operacion !== 'comprobar');
+  assert.deepEqual([op.p_operacion, op.p_datos.producto_id, op.p_datos.cantidad], ['salida', 1, 1]);
+
+  assert.equal(await page.evaluate(() => window.__xss), undefined, 'se ha ejecutado código escrito en un nombre');
+  assert.deepEqual(errors, []);
+  await context.close();
+}
+
+async function staff(browser) {
+  const { page, errors, tab, context } = await openApp(browser, { rol: 'sala', width: 390 });
+  await tab('stock');
+  await page.locator('#view-stock').getByText('Alhambra Especial').filter({ visible: true }).first().waitFor();
+  assert.equal(await page.locator('#mobile-tab-admin').isVisible(), false, 'sala no debe ver Dirección');
+  assert.equal(await page.locator('#view-stock').getByText('Proveedores').filter({ visible: true }).count(), 0, 'sala no debe ver Proveedores');
+  assert.deepEqual(errors, []);
+  await context.close();
+}
+
+const server = await preview({ preview: { port: 0, host: 'localhost' }, logLevel: 'error' });
+const PORT = server.httpServer.address().port;
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : { channel: 'chrome' });
+let code = 0;
+try {
+  await Promise.all([boss(browser, 390), boss(browser, 1280), staff(browser)]);
+  console.log('App: todo bien (móvil, PC y sala)');
+} catch (err) {
+  console.error('La app falla:', err.message);
+  code = 1;
+}
+await browser.close();
+process.exit(code);

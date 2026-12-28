@@ -236,7 +236,7 @@ async function applySuggestedRatio(productId, nextRatio, productName, btnEl) {
 }
 
 // ==================== CAJA NEGRA (app_logs) ====================
-export async function loadAppLogs() {
+async function loadAppLogs() {
   const tbody = document.getElementById('admin-logs-tbody');
   const badge = document.getElementById('admin-logs-pending-badge');
   if (!tbody) return;
@@ -359,7 +359,7 @@ async function resolveAllAppLogs() {
 }
 
 // ==================== USUARIOS DEL EQUIPO ====================
-export async function loadAdminUsers() {
+async function loadAdminUsers() {
   const tbody = document.getElementById('admin-users-tbody');
   if (!tbody) return;
 
@@ -471,7 +471,7 @@ function getAuditBadge(row) {
   return { label: 'EDICIÓN', cls: 'bg-[var(--eg-ochre-soft)] text-[var(--eg-ochre)]' };
 }
 
-export async function loadAuditLogs() {
+async function loadAuditLogs() {
   const tbody = document.getElementById('admin-audit-tbody');
   if (!tbody) return;
 
@@ -527,7 +527,7 @@ export async function loadAuditLogs() {
 }
 
 // ==================== AFOROS Y CONTRASEÑA ====================
-export function renderAdminZones() {
+function renderAdminZones() {
   const grid = document.getElementById('admin-zones-grid');
   if (!grid) return;
 

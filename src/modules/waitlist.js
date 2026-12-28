@@ -31,7 +31,7 @@ export function initWaitlist() {
   renderWaitlist();
 }
 
-export async function addFormToWaitlist() {
+async function addFormToWaitlist() {
   const btn = document.getElementById('btn-add-waitlist');
   if (btn?.disabled) return;
 
@@ -132,7 +132,7 @@ export async function promoteWaitlist(id, { zone } = {}) {
   return true;
 }
 
-export async function removeWaitlist(id) {
+async function removeWaitlist(id) {
   const removedItem = waitlistStore.getById(id);
   if (!removedItem) return;
   waitlistStore.removeItem(id);

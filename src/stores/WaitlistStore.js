@@ -35,10 +35,6 @@ class WaitlistStore extends BaseStore {
   getById(id) {
     return this.state.items.find(w => w.id === id);
   }
-
-  getCountByTurno(turno) {
-    return this.state.items.filter(w => w.turno === turno).length;
-  }
 }
 
 export const waitlistStore = new WaitlistStore();
