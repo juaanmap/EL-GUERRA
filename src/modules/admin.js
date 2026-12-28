@@ -8,7 +8,7 @@ import { logAppEvent } from '../utils/logger.js';
 import { showToast, showError, escapeHTML, toggleDarkMode } from '../utils/dom.js';
 import { getLocalDateString, normalizeTime } from '../utils/date.js';
 import { exportClientsCSV, exportReservasCSV } from '../utils/export.js';
-import { icon } from '../utils/icons.js';
+import { loadHealth } from './health.js';
 import { TENANT_ID } from '../config.js';
 
 export function initAdmin() {
@@ -19,7 +19,7 @@ export function initAdmin() {
   document.addEventListener('tab:changed', (e) => {
     if (e.detail?.tab === 'admin' && getCurrentUserRole() === 'superadmin') {
       renderAdminZones();
-      loadDailyReport();
+      refreshHealth();
       loadAppLogs();
       loadAdminUsers();
       loadAuditLogs();
@@ -53,7 +53,7 @@ export function initAdmin() {
   });
 
   // Salud diaria IA y ajustes de ratio
-  document.getElementById('btn-refresh-health')?.addEventListener('click', () => loadDailyReport());
+  document.getElementById('btn-refresh-health')?.addEventListener('click', refreshHealth);
   document.getElementById('admin-daily-report-body')?.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-apply-ratio-id]');
     if (!btn || btn.disabled) return;
@@ -87,6 +87,8 @@ export function initAdmin() {
     resolveAppLog(Number(btn.dataset.resolveLogId));
   });
 
+  document.addEventListener('health:resolved', () => loadAppLogs());
+
   // Auditoría de reservas
   document.getElementById('btn-refresh-audit')?.addEventListener('click', () => loadAuditLogs());
   document.getElementById('audit-action-filter')?.addEventListener('change', () => loadAuditLogs());
@@ -107,45 +109,22 @@ function formatReportDate(isoDate) {
   }
 }
 
-export async function loadDailyReport() {
+async function refreshHealth() {
+  const btn = document.getElementById('btn-refresh-health');
+  if (btn) btn.disabled = true;
+  renderDailyReport(await loadHealth());
+  if (btn) btn.disabled = false;
+}
+
+/** Parte de la última noche. undefined si no se ha podido cargar: el aviso ya lo da el panel. */
+function renderDailyReport(data) {
   const container = document.getElementById('admin-daily-report-body');
   if (!container) return;
-
-  container.innerHTML = '<p class="text-xs text-[var(--eg-ink-muted)] py-2">Cargando último parte diario...</p>';
-
-  const db = getDB();
-  const { data, error } = await db
-    .from('daily_reports')
-    .select('*')
-    .eq('tenant_id', TENANT_ID)
-    .order('fecha', { ascending: false })
-    .limit(1)
-    .maybeSingle();
-
-  if (error) {
-    container.innerHTML = `<p class="text-xs text-rose-700 py-2">No se pudo cargar el parte diario: ${escapeHTML(error.message)}</p>`;
-    return;
-  }
-
-  if (!data) {
-    container.innerHTML = `
-      <div class="eg-card-muted p-4 flex flex-wrap items-center justify-between gap-3">
-        <div class="space-y-1 max-w-2xl">
-          <p class="font-semibold text-[var(--eg-ink)] text-xs flex items-center gap-1.5">
-            ${icon('sparkles', 'w-3.5 h-3.5 text-[var(--eg-accent)]')} Sin partes diarios todavía
-          </p>
-          <p class="text-xs text-[var(--eg-ink-soft)] leading-relaxed">
-            Cuando activemos el vigía nocturno automático (Paso 3), cada madrugada aparecerá aquí el resumen de salud de la app, propuestas concretas de mejora y ajustes sugeridos de consumo por 100 comensales listos para aplicar en un clic.
-          </p>
-        </div>
-        <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[var(--eg-olive-soft)] text-[var(--eg-olive)]">Tabla lista</span>
-      </div>
-    `;
-    return;
-  }
+  container.classList.toggle('hidden', !data);
+  if (!data) return;
 
   const healthMeta = {
-    ok: { label: 'Sistema sano', cls: 'bg-[var(--eg-olive-soft)] text-[var(--eg-olive)]' },
+    ok: { label: 'Todo bien', cls: 'bg-[var(--eg-olive-soft)] text-[var(--eg-olive)]' },
     aviso: { label: 'Requiere revisión', cls: 'bg-[var(--eg-ochre-soft)] text-[var(--eg-ochre)]' },
     critico: { label: 'Atención urgente', cls: 'bg-rose-100 text-rose-800' },
   }[data.estado_salud] || { label: 'Revisado', cls: 'bg-[var(--eg-surface-muted)] text-[var(--eg-ink-soft)]' };
@@ -158,10 +137,10 @@ export async function loadDailyReport() {
       <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--eg-border)]">
         <div class="flex items-center gap-2 flex-wrap">
           <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${healthMeta.cls}">${healthMeta.label}</span>
-          <span class="font-semibold text-[var(--eg-ink)] capitalize">${escapeHTML(formatReportDate(data.fecha))}</span>
+          <span class="font-semibold text-[var(--eg-ink)] inline-block first-letter:uppercase">${escapeHTML(formatReportDate(data.fecha))}</span>
         </div>
         <span class="text-[11px] font-mono text-[var(--eg-ink-muted)] tabular-nums">
-          Errores registrados: <strong class="text-[var(--eg-ink)]">${Number(data.errores_dia || 0)}</strong>
+          Fallos ese día: <strong class="text-[var(--eg-ink)]">${Number(data.errores_dia || 0)}</strong>
         </span>
       </div>
 
@@ -359,6 +338,7 @@ async function resolveAppLog(id) {
   }
   showToast('Incidencia marcada como resuelta');
   loadAppLogs();
+  refreshHealth();
 }
 
 async function resolveAllAppLogs() {
@@ -375,6 +355,7 @@ async function resolveAllAppLogs() {
   }
   showToast('Todos los registros pendientes marcados como resueltos');
   loadAppLogs();
+  refreshHealth();
 }
 
 // ==================== USUARIOS DEL EQUIPO ====================

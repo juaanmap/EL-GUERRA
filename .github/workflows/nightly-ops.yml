@@ -2,27 +2,34 @@ name: Vigia Nocturno (Backup + Salud IA)
 
 on:
   schedule:
-    # 02:00 UTC = 03:00 AM en España (invierno) / 04:00 AM (verano)
-    - cron: '0 2 * * *'
+    # Hora UTC: en España 1 h más en invierno y 2 h más en verano.
+    # Fuera de las horas en punto, que es cuando GitHub se retrasa o se salta ejecuciones.
+    - cron: '17 3 * * *'
+    # Segundo intento: si la copia de hoy ya está hecha, no hace nada
+    - cron: '47 5 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: vigia-nocturno
+  cancel-in-progress: false
+
 jobs:
   nightly-ops:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - name: Descargar repositorio
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
-      - name: Configurar Node.js 20
-        uses: actions/setup-node@v4
+      - name: Configurar Node.js
+        uses: actions/setup-node@v5
         with:
-          node-version: '20'
+          node-version: '22'
 
-      - name: Ejecutar backup privado y parte diario IA
+      - name: Hacer la copia y el parte diario
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

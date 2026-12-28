@@ -6,14 +6,17 @@ export function sanitizeCSVCell(value) {
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
-export function downloadCSV(filename, rows) {
-  const csvContent = '﻿' + rows.map(r => r.map(v => sanitizeCSVCell(v)).join(';')).join('\n');
-  const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+export function downloadBlob(filename, blob) {
   const link = document.createElement('a');
   link.href = URL.createObjectURL(blob);
   link.download = filename;
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+
+export function downloadCSV(filename, rows) {
+  const csvContent = '﻿' + rows.map(r => r.map(v => sanitizeCSVCell(v)).join(';')).join('\n');
+  downloadBlob(filename, new Blob([csvContent], { type: 'text/csv;charset=utf-8;' }));
 }
 
 export function exportClientsCSV(customers, dateStr) {

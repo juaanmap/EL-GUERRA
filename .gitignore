@@ -27,3 +27,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Copias de seguridad: llevan datos de clientes (nunca subir)
+*.json.gz
+restaurar*.sql
+copias/

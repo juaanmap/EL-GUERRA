@@ -1,0 +1,32 @@
+// scripts/copia-tablas.mjs — Qué entra en la copia de seguridad.
+// El orden es el de restauración: primero aquello a lo que apuntan las demás.
+// Al crear una tabla nueva hay que añadirla aquí; si se olvida, el parte diario avisa.
+export const BACKUP_TABLES = [
+  'perfiles',
+  'zonas',
+  'cierres_zona',
+  'clientes',
+  'reservas',
+  'lista_espera',
+  'notas_relevo',
+  'bebidas_proveedores',
+  'bebidas_ubicaciones',
+  'bebidas_productos',
+  'bebidas_costes',
+  'bebidas_camara_lotes',
+  'bebidas_frigo_stock',
+  'bebidas_pedidos',
+  'bebidas_movimientos',
+  'eventos_semana',
+  'app_logs',
+  'daily_reports',
+  'audit_logs',
+];
+
+// Pueden no existir todavía (falta ejecutar su SQL)
+export const OPTIONAL_TABLES = ['notas_relevo'];
+
+// Solo sirven un rato: conversaciones de WhatsApp a medias y claves contra apuntes repetidos
+export const SKIPPED_TABLES = ['whatsapp_mensajes', 'whatsapp_sesiones', 'bebidas_operaciones'];
+
+export const keyOf = (table) => (table === 'bebidas_costes' ? 'producto_id' : 'id');

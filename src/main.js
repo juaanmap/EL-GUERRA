@@ -18,6 +18,7 @@ import { initCRM } from './modules/crm.js';
 import { initAdmin } from './modules/admin.js';
 import { initGaps } from './modules/gaps.js';
 import { initRelevo } from './modules/relevo.js';
+import { initHealth } from './modules/health.js';
 import { initServiceClock } from './modules/serviceClock.js';
 import { initShortcuts } from './modules/shortcuts.js';
 import { initWA } from './modules/wa.js';
@@ -47,6 +48,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initVoiceDemo();
   initGaps();
   initRelevo();
+  initHealth();
   initShortcuts();
   initServiceClock();
 

@@ -36,10 +36,10 @@ Tareas sacadas de la revisión del código. Se hacen en orden, salvo que Direcci
 
 ## Bloque D · Inteligencia Operativa
 
-- [ ] **19. Importador CSV de ventas de Ágora TPV. [SQL]** Listo con carga del archivo, vista previa, equivalencia entre artículo y bebida (unidades por caja) que se recuerda, y sin duplicar si se sube dos veces. **Hace falta un CSV real de Ágora, sin datos de clientes.** *(nuevo `modules/agora.js`, solo Superadmin)*
-- [ ] **20. Consumo teórico frente a stock real.** Depende de la 19. Listo con la diferencia por bebida y periodo en cajas, separando merma declarada y descuadre, y ordenada por mayor desvío. *(nuevo `stock/viewDescuadres.js`, `StockStore.js`)*
-- [ ] **21. Vigía nocturno más fiable.** La copia no incluye `perfiles`, `bebidas_ubicaciones`, `bebidas_proveedores` ni `bebidas_costes`, corta en 10.000 filas sin avisar y dice "completado" aunque falle una tabla. El ratio cuenta como consumo la merma y cualquier movimiento negativo (también ajustes o traslados). Listo con copia completa, avisos en el parte, consumo real separado y prueba de restauración. *(`scripts/nightly-ops.mjs`)*
-- [ ] **22. Panel de Salud con histórico y alarma.** Solo se ve el último parte, y si el vigía deja de funcionar no hay aviso. Listo con alerta si el parte tiene más de 36 h, tendencia de 14 días y errores repetidos agrupados. *(`admin.js`, `index.html`)*
+- ~~**19. Importador CSV de ventas de Ágora TPV.**~~ Descartada por el dueño.
+- [ ] **20. Consumo teórico frente a stock real.** Aplazada por el dueño. Sin la 19, habría que decidir antes de dónde salen las ventas.
+- [x] **21. Vigía nocturno más fiable. [SQL]** Copia todas las tablas sin límite de filas, la vuelve a descargar para comprobarla, nunca pisa una buena y conserva siempre las 7 últimas. Avisa si falla una tabla, si faltan datos de golpe o si hay una tabla nueva sin copiar. Dos intentos por noche. El ratio cuenta solo lo sacado y lo que falta al contar. Para recuperar datos: `scripts/restaurar-copia.mjs` (solo añade lo que falta). **Hay que ejecutar `sql/05_copia_y_salud.sql`.** *(`scripts/nightly-ops.mjs`, `scripts/copia-tablas.mjs`: añadir ahí cada tabla nueva)*
+- [x] **22. Panel de Salud con histórico y alarma.** Aviso en portada para Dirección si la copia falla, faltan datos o pasan 36 h sin copia. En Dirección: estado de la copia, descarga, 14 días y fallos repetidos agrupados. *(`health.js`, `admin.js`)*
 
 ## Bloque E · Tests y Pulido
 

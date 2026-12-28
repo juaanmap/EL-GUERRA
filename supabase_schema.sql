@@ -125,6 +125,7 @@ create table public.daily_reports (
   mejoras jsonb not null default '[]',
   ajustes_ratios jsonb not null default '[]',
   created_at timestamptz not null default now(),
+  copia jsonb,
   unique (tenant_id, fecha)
 );
 alter table public.daily_reports enable row level security;
@@ -1247,3 +1248,16 @@ insert into public.zonas (nombre, ambiente, aforo_orientativo) values
   ('Los Toneles', 'Exterior', 35);
 
 commit;
+
+-- COPIAS DE SEGURIDAD. Dirección puede descargar las copias desde la app. Solo leer: ni sala ni nadie de fuera.
+do $$ begin
+  if to_regclass('storage.objects') is not null then
+    drop policy if exists superadmin_descarga_copias on storage.objects;
+    create policy superadmin_descarga_copias on storage.objects for select to authenticated
+      using (
+        bucket_id = 'backups'
+        and public.current_tenant_id() = 'el-guerra-granada'
+        and public.current_user_role() = 'superadmin'
+      );
+  end if;
+end $$;

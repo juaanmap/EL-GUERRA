@@ -85,7 +85,7 @@ Deno.serve(async (req: Request) => {
       bebidas: items.map(({ precio_caja: _precio, ...item }: Record<string, unknown>) => item),
     };
 
-    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent', {
       method: 'POST',
       signal: AbortSignal.timeout(22_000),
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
