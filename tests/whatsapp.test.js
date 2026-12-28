@@ -21,6 +21,8 @@ let role;
 let inbox;
 let group;
 let chatRow;
+let sendSubcode;
+let unseen;
 
 const EMPTY = { intencion: 'reservar', fecha: '', turno: '', hora: '', personas: 0, nombre: '', ambiente: '', alergias: '', celebracion: '', notas: '', respuesta: '' };
 const inDays = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
@@ -56,10 +58,11 @@ beforeAll(async () => {
     if (url.pathname === '/auth/v1/user') return json({ id: 'u1' });
     if (url.pathname.endsWith('/perfiles')) return json([{ rol: role, tenant_id: 'el-guerra-granada' }]);
     if (url.pathname.endsWith('/reservas')) { calls.push({ name: 'leer', args: url.search }); return json(group); }
+    if (url.pathname.endsWith('/notas_relevo')) return json(unseen);
     if (url.pathname.endsWith('/whatsapp_sesiones')) return json(chatRow);
     const body = JSON.parse(init.body);
     if (url.hostname === 'graph.facebook.com') {
-      if (sendStatus !== 200) return json({ error: { code: sendCode } }, sendStatus);
+      if (sendStatus !== 200) return json({ error: { code: sendCode, error_subcode: sendSubcode } }, sendStatus);
       sent.push({ text: body.text?.body ?? body.interactive.body.text, buttons: body.interactive?.action.buttons.map((b) => b.reply), to: body.to });
       return json({});
     }
@@ -81,7 +84,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  work = null; sent = []; calls = []; mine = []; sendStatus = 200; sendCode = 190; busyTurns = 0; asksAI = 0; role = 'superadmin'; inbox = 'nuevo';
+  work = null; sent = []; calls = []; mine = []; sendStatus = 200; sendCode = 190; busyTurns = 0; asksAI = 0; role = 'superadmin'; inbox = 'nuevo'; sendSubcode = undefined; unseen = [];
   group = [{ fecha: inDays(5), hora: '14:30:00', personas: 16, zona: 'La Casona', telefono: '655000111' }];
   chatRow = [{ telefono: '34655000111', updated_at: new Date().toISOString(), datos: { memoria: { linea: '99' } } }];
   session = { paso: 'INICIO', memoria: {}, textos: [] };
@@ -295,7 +298,23 @@ describe('conversaciones que se quedaban calladas', () => {
     sendCode = 131030;
     await post(message({ from: '34655000888', type: 'text', text: { body: 'hola' } }));
     expect(asked('app_logs')[0].mensaje).toMatch(/lista de destinatarios/);
-    expect(asked('bot_avisar')[0].p_texto).toMatch(/no le ha llegado/);
+    expect(asked('bot_avisar')[0].p_texto).toMatch(/no le ha llegado.*Motivo: .*lista de destinatarios/);
+  });
+
+  it('un token de otro número lo dice, con el número que toca', async () => {
+    sendStatus = 400;
+    sendCode = 100;
+    sendSubcode = 33;
+    await post(message({ from: '34655000777', type: 'text', text: { body: 'hola' } }));
+    expect(asked('app_logs')[0].mensaje).toMatch(/no tiene permiso para el número.*identificador 99/);
+  });
+
+  it('no repite un aviso que el equipo aún no ha visto', async () => {
+    sendStatus = 401;
+    unseen = [{ id: 1 }];
+    await post(message({ from: '34655000666', type: 'text', text: { body: 'hola' } }));
+    expect(asked('app_logs')).toHaveLength(1);
+    expect(asked('bot_avisar')).toEqual([]);
   });
 });
 

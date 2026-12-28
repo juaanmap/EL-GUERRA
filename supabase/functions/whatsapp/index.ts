@@ -68,7 +68,8 @@ async function send(to: string, phoneId: string, { text, buttons }: Reply, retry
     body: JSON.stringify({ messaging_product: 'whatsapp', to, ...content }),
   });
   if (res.ok) return;
-  const code = Number((await res.json().catch(() => ({})))?.error?.code ?? 0);
+  const error = (await res.json().catch(() => ({})))?.error ?? {};
+  const code = Number(error.code ?? 0);
   // Meta va cargada o hay muchos mensajes seguidos al mismo móvil: se espera y se prueba otra vez
   if (retry && (res.status >= 500 || code === 130429 || code === 131056)) {
     await sleep(RETRY_MS * 3);
@@ -77,7 +78,9 @@ async function send(to: string, phoneId: string, { text, buttons }: Reply, retry
   throw new SendError(
     res.status === 401 || code === 190 ? 'WhatsApp: el token ha caducado o no vale. Hay que poner uno nuevo en WHATSAPP_TOKEN'
     : code === 131030 ? 'WhatsApp: ese móvil no está en la lista de destinatarios del número de pruebas. Se añade en Meta, en "Pruébalo"'
-    : `WhatsApp no ha enviado la respuesta: ${res.status}, código ${code}`,
+    : code === 100 && error.error_subcode === 33 || code === 10 || (code >= 200 && code < 300)
+      ? `WhatsApp: WHATSAPP_TOKEN no tiene permiso para el número al que escribe el cliente (identificador ${phoneId}). Suele ser un token de otro número u otra app. Código ${code}`
+    : `WhatsApp no ha enviado la respuesta: ${res.status}, código ${code}${error.error_subcode ? `-${error.error_subcode}` : ''}, número ${phoneId}`,
   );
 }
 
@@ -566,10 +569,10 @@ async function handle(msg: Incoming) {
       if (session && !saved) await rpc('bot_guardar', { p_telefono: msg.from, p_paso: session.paso, p_memoria: session.memoria });
       const unsent = err instanceof SendError;
       if (firstTime(`fallo ${msg.from}`)) {
-        await rpc('bot_avisar', {
-          p_autor: 'WhatsApp',
-          p_texto: `${unsent ? 'A un cliente no le ha llegado la respuesta del asistente' : 'El asistente ha fallado con un cliente'}. Revisad si necesita algo: teléfono ${msg.from}`,
-        });
+        const start = `${unsent ? 'A un cliente no le ha llegado la respuesta del asistente' : 'El asistente ha fallado con un cliente'}. Revisad si necesita algo: teléfono ${msg.from}`;
+        // Si el equipo aún no ha visto el aviso de antes, no se pone otro igual
+        const unseen = await read(`notas_relevo?select=id&visto_en=is.null&texto=like.${encodeURIComponent(`${start}*`)}&limit=1`).catch(() => []);
+        if (unseen.length === 0) await rpc('bot_avisar', { p_autor: 'WhatsApp', p_texto: `${start}${unsent ? `. Motivo: ${err.message}` : ''}` });
       }
       if (!unsent) await send(msg.from, msg.phoneId, { text: `Perdona, ahora mismo no puedo atenderte. He avisado al equipo.${phoneText()}` });
     } catch { /* sin conexión no hay más que hacer */ }
