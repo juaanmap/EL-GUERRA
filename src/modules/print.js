@@ -6,7 +6,7 @@ import { bookingStore } from '../stores/BookingStore.js';
 import { customerStore } from '../stores/CustomerStore.js';
 import { escapeHTML, showToast, showError } from '../utils/dom.js';
 import { getPreparation } from '../utils/preparation.js';
-import { getPending, fingerprint, GONE } from '../utils/printState.js';
+import { getPending, fingerprint, hidePhones, GONE } from '../utils/printState.js';
 import { isNetworkError } from '../utils/offlineStorage.js';
 import { getLocalDateString } from '../utils/date.js';
 import { TENANT_ID } from '../config.js';
@@ -200,7 +200,7 @@ export function initPrint() {
 function ticketHTML({ booking: b, gone, title }) {
   const moved = gone && b.status !== 'Cancelada';
   const prep = gone ? [] : getPreparation(b, customerStore.findByPhone(b.phone)?.notes).filter(p => !p.fromNotes);
-  const notes = gone ? '' : (b.notes || '').trim();
+  const notes = gone ? '' : hidePhones(b.notes).trim();
   return `
     <article class="ticket">
       <div class="ticket-head">
@@ -209,7 +209,7 @@ function ticketHTML({ booking: b, gone, title }) {
       </div>
       <div class="ticket-main">
         <span class="ticket-time">${escapeHTML(b.time)}</span>
-        <span class="ticket-name ${gone ? 'line-through' : ''}">${escapeHTML(b.name)}</span>
+        <span class="ticket-name ${gone ? 'line-through' : ''}">${escapeHTML(hidePhones(b.name))}</span>
         <span class="ticket-pax">${Number(b.pax)} ${Number(b.pax) === 1 ? 'persona' : 'personas'}</span>
       </div>
       <p>${escapeHTML(b.zone)}${gone ? '' : ' · Mesa: ________'}</p>
@@ -245,7 +245,7 @@ function formatPrintNotes(booking) {
   const parts = [];
   if (booking.status === 'Pendiente grupo') parts.push('<span class="print-note-alert">Grupo sin confirmar</span>');
 
-  const notes = (booking.notes || '').trim();
+  const notes = hidePhones(booking.notes).trim();
   if (notes) {
     parts.push(CRITICAL_NOTE_REGEX.test(notes) ? `<span class="print-note-alert">${escapeHTML(notes)}</span>` : escapeHTML(notes));
   }
@@ -296,8 +296,7 @@ function printList() {
               <th class="py-1 w-14">Hora</th>
               <th class="py-1">Nombre</th>
               <th class="py-1 w-16 text-center">Personas</th>
-              <th class="py-1 pl-3 w-28">Teléfono</th>
-              <th class="py-1">Observaciones</th>
+              <th class="py-1 pl-3">Observaciones</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-gray-300">
@@ -305,10 +304,9 @@ function printList() {
               <tr>
                 <td class="py-1.5 pr-2"><div class="border border-black h-5 w-11"></div></td>
                 <td class="py-1.5 font-bold tabular-nums">${escapeHTML(r.time)}</td>
-                <td class="py-1.5 pr-2 font-bold">${escapeHTML(r.name)}</td>
+                <td class="py-1.5 pr-2 font-bold">${escapeHTML(hidePhones(r.name))}</td>
                 <td class="py-1.5 text-center font-black tabular-nums">${Number(r.pax)}</td>
-                <td class="py-1.5 pl-3 tabular-nums">${escapeHTML(r.phone)}</td>
-                <td class="py-1.5">${formatPrintNotes(r)}</td>
+                <td class="py-1.5 pl-3">${formatPrintNotes(r)}</td>
               </tr>
             `).join('')}
           </tbody>

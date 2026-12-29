@@ -40,3 +40,6 @@ export function getPending(tipo, bookings, rows, { fecha, turno }) {
     .filter(b => b && (b.status === 'Cancelada' || b.turno !== turno || (b.date && b.date !== fecha)));
   return { fresh, changed, gone };
 }
+
+/** En papel no sale ningún teléfono, tampoco si alguien lo escribió en las notas: se mira en la app. */
+export const hidePhones = (text) => String(text || '').replace(/(?<!\d)(?:(?:\+|00)?34[\s.-]?)?[6789]\d{2}(?:[\s.-]?\d){6}(?!\d)/g, '(teléfono en la app)');

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getPending, fingerprint } from '../src/utils/printState.js';
+import { getPending, fingerprint, hidePhones } from '../src/utils/printState.js';
 
 const at = { fecha: '2027-01-02', turno: 'Mediodía' };
 const booking = (id, extra = {}) => ({ id, turno: 'Mediodía', time: '14:00', name: 'Ana', pax: 4, zone: 'Terraza', status: 'Confirmada', notes: '', ...extra });
@@ -38,5 +38,15 @@ describe('qué falta por imprimir', () => {
     const moved = { ...a, turno: 'Noche' };
     expect(ids(getPending('papel', [moved], [row(a)], at)).gone).toEqual([1]);
     expect(ids(getPending('papel', [moved], [row(a)], { ...at, turno: 'Noche' })).fresh).toEqual([1]);
+  });
+});
+
+describe('privacidad en el papel', () => {
+  it('quita los teléfonos escritos en las notas y nada más', () => {
+    for (const phone of ['611222333', '611 22 23 33', '611-222-333', '+34 611 222 333', '0034611222333', '958 50 11 59']) {
+      expect(hidePhones(`Llamar al ${phone}, alergia`)).toBe('Llamar al (teléfono en la app), alergia');
+    }
+    for (const text of ['Mesa 12, 14:30 a 16:00', '25 menús de 35 €, 8 niños', 'Señal 200 el 28/12/2026', '']) expect(hidePhones(text)).toBe(text);
+    expect(hidePhones(null)).toBe('');
   });
 });

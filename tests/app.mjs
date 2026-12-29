@@ -144,6 +144,11 @@ async function boss(browser, width) {
   await page.click('#btn-print-list');
   await page.waitForFunction(() => window.__prints === 3);
   await call('reservas_impresas', (b) => b.length === 2 && b[0].tipo === 'lista');
+  // En papel no va ningún teléfono; en la app, sí
+  const paper = await page.locator('#print-sheet').textContent() + await page.locator('#ticket-sheet').textContent();
+  assert.match(paper, /Peña con un nombre/);
+  assert.doesNotMatch(paper, /Teléfono|\d{9}/, 'el papel lleva un teléfono');
+  assert.match(await list.textContent(), /\d{9}/, 'en la app sí se ve el teléfono');
 
   // El formulario está plegado hasta que hace falta
   assert.equal(await page.locator('#f-phone').isVisible(), false);
