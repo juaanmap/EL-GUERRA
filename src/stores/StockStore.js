@@ -12,6 +12,7 @@ const INITIAL_STATE = {
   fridgeStock: [],
   providers: [],
   usage: [], // salidas y conteos de los últimos 28 días
+  counts: [], // cada cifra contada en los últimos 28 días, también las que coincidían (solo Dirección)
   orders: [],
   movements: [],
   events: [],
@@ -41,6 +42,7 @@ class StockStore extends BaseStore {
   get fridgeStock() { return this.state.fridgeStock; }
   get providers() { return this.state.providers; }
   get usage() { return this.state.usage; }
+  get counts() { return this.state.counts; }
   get openFamily() { return this.state.openFamily; }
   get place() { return this.state.place; }
   get orders() { return this.state.orders; }
@@ -69,7 +71,7 @@ class StockStore extends BaseStore {
 
   setAllData({
     role, products, locations, batches, fridgeStock,
-    providers, orders, movements, usage, events, forecast
+    providers, orders, movements, usage, counts, events, forecast
   }) {
     const isAdmin = role === 'superadmin';
     const enrichedBatches = (batches || []).map(b => ({
@@ -91,6 +93,7 @@ class StockStore extends BaseStore {
       orders: isAdmin ? (orders || []) : [],
       movements: movements || [],
       usage: usage || [],
+      counts: isAdmin ? (counts || []) : [],
       events: events || [],
       forecast: forecast || null,
     });
@@ -265,6 +268,7 @@ class StockStore extends BaseStore {
   toggleFamily(family) { this.setState({ openFamily: this.state.openFamily === family ? null : family }); }
   setPlace(place) { this.setState({ place }); }
   setStockFilter(stockFilter) { this.setState({ stockFilter }); }
+  addCounts(rows) { if (this.isSuperadmin()) this.setState({ counts: [...this.state.counts, ...rows] }); }
   setCounting(counting) { this.setState({ counting: Boolean(counting) }); }
   setAlmacenSearch(almacenSearch) { this.setState({ almacenSearch }); }
   setExpandedReceiveOrderId(expandedReceiveOrderId) { this.setState({ expandedReceiveOrderId }); }
@@ -377,7 +381,8 @@ class StockStore extends BaseStore {
 
   /**
    * Gasto semanal real de una bebida (últimos 28 días). Cuenta lo sacado con −1 y lo
-   * que faltaba al contar; no cuenta lo tirado. Lo que sobra al contar compensa lo que falta.
+   * que faltaba al contar; no cuenta lo tirado. Lo que sobra al contar compensa lo que falta,
+   * salvo si la app estaba a cero: eso es el alta o una llegada, y taparía el gasto de verdad.
    */
   getWeeklyUse(productId) {
     const usage = this.state.usage.filter(m => m.motivo !== 'entrada_manual');
@@ -385,22 +390,34 @@ class StockStore extends BaseStore {
     let taken = 0;
     let missing = 0;
     let first = Infinity;
+    const restocked = this.getRestockDays(productId);
     for (const m of usage) {
       first = Math.min(first, new Date(m.created_at).getTime());
       if (m.producto_id !== productId) continue;
       if (m.motivo === 'salida_barra') taken += Math.abs(Number(m.cantidad));
-      else missing -= Number(m.cantidad);
+      else if (!restocked.has(getLocalDateString(0, new Date(m.created_at)))) missing -= Number(m.cantidad);
     }
     const weeks = Math.min(4, Math.max(1, (Date.now() - first) / (7 * 24 * 3600 * 1000)));
     return Math.ceil((taken - this.getUndone(productId) + Math.max(0, missing)) / weeks);
+  }
+
+  /** Días en los que se contó una bebida que la app tenía a cero en todos los sitios que cambiaron. */
+  getRestockDays(productId) {
+    const fromZero = new Map();
+    for (const m of this.state.usage) {
+      if (m.producto_id !== productId || m.motivo !== 'cuadre_semanal') continue;
+      const day = getLocalDateString(0, new Date(m.created_at));
+      fromZero.set(day, (fromZero.get(day) ?? true) && /\(0 → /.test(m.detalle || ''));
+    }
+    return new Set([...fromZero].filter(([, zero]) => zero).map(([day]) => day));
   }
 
   /**
    * Los −1 que no fueron gasto: tienen un +1 de la misma bebida a menos de 10 minutos.
    * Es un error corregido o una caja que ha cambiado de sitio.
    */
-  getUndone(productId) {
-    const mine = this.state.usage.filter(m => m.producto_id === productId).map(m => ({ ...m, at: new Date(m.created_at).getTime() }));
+  getUndone(productId, usage = this.state.usage) {
+    const mine = usage.filter(m => m.producto_id === productId).map(m => ({ ...m, at: new Date(m.created_at).getTime() }));
     const outs = mine.filter(m => m.motivo === 'salida_barra').map(m => ({ at: m.at, left: Math.abs(Number(m.cantidad)) }));
     let undone = 0;
     for (const plus of mine.filter(m => m.motivo === 'entrada_manual' && Number(m.cantidad) === 1)) {
@@ -421,8 +438,16 @@ class StockStore extends BaseStore {
 
   /** null si no hay ningún conteo en los últimos 28 días. */
   daysSinceLastCount() {
-    const last = this.state.usage.filter(m => m.motivo === 'cuadre_semanal').map(m => m.created_at).sort().at(-1);
-    return last ? Math.max(0, -calculateDaysLeft(getLocalDateString(0, new Date(last)))) : null;
+    return this.daysSinceCountOf(() => true);
+  }
+
+  /** Lo mismo, solo con las bebidas que cumplen. Un conteo que coincide en todo solo consta en `counts`. */
+  daysSinceCountOf(test) {
+    const dates = [
+      ...this.state.usage.filter(m => m.motivo === 'cuadre_semanal' && test(this.getProductById(m.producto_id))).map(m => m.created_at),
+      ...this.state.counts.filter(c => test(this.getProductById(c.producto_id))).map(c => c.hecho_en),
+    ].map(d => new Date(d).getTime());
+    return dates.length > 0 ? Math.max(0, -calculateDaysLeft(getLocalDateString(0, new Date(Math.max(...dates))))) : null;
   }
 
   isOrderFromProvider(order, provider) {

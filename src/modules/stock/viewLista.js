@@ -5,6 +5,7 @@ import { getLocalDateString } from '../../utils/date.js';
 import { emptyStateHTML } from '../../utils/emptyState.js';
 import { icon } from '../../utils/icons.js';
 import { STATUS_META } from './viewApuntar.js';
+import { getCountDays, getMinimumChanges } from './viewResumen.js';
 
 function formatDay(isoDate, options) {
   const d = new Date(`${String(isoDate).slice(0, 10)}T12:00:00`);
@@ -80,6 +81,7 @@ function renderHeader(toOrder) {
     : `Último conteo: ${days === 0 ? 'hoy' : days === 1 ? 'ayer' : `hace ${days} días`}.`;
   const stale = days === null || days > 7;
   const forecast = stockStore.forecast;
+  const minimums = getMinimumChanges().length;
 
   return `
     <div>
@@ -91,6 +93,7 @@ function renderHeader(toOrder) {
       <span>${countText}${stale ? ' Cuenta antes de pedir para que la lista acierte.' : ''}</span>
       <button type="button" data-stock-action="start-counting" class="eg-btn-secondary shrink-0 min-h-[44px] px-3.5 text-sm">Contar</button>
     </div>
+    ${getCountDays().length > 0 ? `<button type="button" data-stock-action="open-summary" class="eg-btn-secondary w-full min-h-[48px] px-4 text-sm">Ver resumen${minimums > 0 ? ` · ${minimums} ${minimums === 1 ? 'mínimo' : 'mínimos'} por revisar` : ''}</button>` : ''}
 
     <details class="eg-card">
       <summary class="p-3.5 text-sm font-semibold text-[var(--eg-ink)] cursor-pointer select-none">${stockStore.getWeeklyPax()} comensales previstos</summary>

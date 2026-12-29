@@ -7,6 +7,7 @@ import { SHAPES, COLORS } from '../src/utils/drinkArt.js';
 import { getCatalogItems, getMissing } from '../src/modules/stock/viewCatalogo.js';
 import { renderAlmacenListHTML } from '../src/modules/stock/viewAlmacen.js';
 import { getArt } from '../src/utils/drinkArt.js';
+import { getCountDays, getCountSummary, getMinimumChanges, renderResumenView } from '../src/modules/stock/viewResumen.js';
 import { getLocalDateString as day } from '../src/utils/date.js';
 
 const CAMARA = 1;
@@ -224,5 +225,65 @@ describe('+1 y −1', () => {
     stockStore.setAlmacenSearch('a');
     expect(tiles()).toBeGreaterThan(1);
     stockStore.setAlmacenSearch('');
+  });
+});
+
+describe('resumen del conteo y mínimos', () => {
+  const at = (days) => new Date(new Date(`${day(-days)}T12:00:00`).getTime()).toISOString();
+  const count = (producto_id, days, before, actual, ubicacion_id = CAMARA) => ({ producto_id, ubicacion_id, actual, diferencia: actual - before, hecho_en: at(days) });
+  const out = (producto_id, days, n) => ({ producto_id, motivo: 'salida_barra', cantidad: -n, created_at: at(days) });
+  const item = (id) => getCountSummary().items.find(i => i.product.id === id);
+
+  it('lo gastado es lo sacado más lo que faltaba, desde el conteo anterior', () => {
+    load({ counts: [count(1, 7, 0, 20), count(1, 0, 15, 12)], usage: [out(1, 9, 50), out(1, 3, 5)] });
+    expect(item(1)).toMatchObject({ first: false, used: 8, days: 7, diff: -3 });
+  });
+  it('el primer conteo es el punto de partida: ni gasto ni descuadre', () => {
+    load({ counts: [count(1, 0, 0, 20)] });
+    expect(item(1)).toMatchObject({ first: true, used: 0, diff: 0 });
+    expect(renderResumenView()).toContain('Primer conteo hecho');
+  });
+  it('lo que pasa de Patio a Cámara no descuadra, y lo que coincide se sabe', () => {
+    load({ counts: [count(1, 7, 0, 5), count(1, 0, 5, 9), count(1, 0, 10, 6, PATIO), count(2, 7, 3, 3), count(2, 0, 3, 3)] });
+    expect([item(1).diff, item(1).used, item(2).diff]).toEqual([0, 0, 0]);
+    expect(renderResumenView()).toContain('Todo coincide');
+  });
+  it('una llegada sin apuntar no borra lo gastado', () => {
+    load({ counts: [count(1, 14, 0, 6), count(1, 7, 0, 10), count(1, 0, 10, 8)], usage: [out(1, 10, 6)] });
+    expect(item(1)).toMatchObject({ used: 2, monthUsed: 8, monthDays: 14 });
+  });
+  it('corregir una bebida entre semana no es el conteo, pero sí cuenta como gasto', () => {
+    const all = (days, n) => [1, 2, 3, 4, 5].map(id => count(id, days, n, n));
+    load({
+      products: [1, 2, 3, 4, 5].map(id => ({ id, nombre: `B${id}`, unidad: 'cajas', stock_minimo_camara: 1 })),
+      counts: [...all(9, 10), ...all(2, 10), count(1, 5, 10, 7), count(2, 1, 10, 4)],
+    });
+    expect(getCountDays()).toEqual([day(-9), day(-2)]);
+    expect([item(1).used, item(2).used]).toEqual([3, 0]);
+  });
+  it('mínimo: media semana de gasto, con dos semanas medidas y si cambia algo', () => {
+    const month = (id, weekly) => [count(id, 14, 0, 40), count(id, 7, 40, 40 - weekly), count(id, 0, 40 - weekly, 40 - 2 * weekly)];
+    load({ counts: [...month(1, 14), ...month(2, 4), ...month(3, 0)] });
+    expect(getMinimumChanges().map(c => [c.product.id, c.now, c.next])).toEqual([[1, 4, 7]]); // la 2 ya está bien; la 3 está a 0 y no se gasta
+    load({ counts: [count(1, 7, 0, 40), count(1, 0, 40, 20)] });
+    expect(getMinimumChanges()).toEqual([]);
+    load({ counts: month(1, 0), batches: [lote(1, 40, 90)] });
+    expect(getMinimumChanges().map(c => c.next)).toEqual([1]);
+    expect(renderResumenView()).toContain('Lo que no se mueve');
+  });
+  it('dar de alta contando no tapa el gasto de las semanas siguientes', () => {
+    const cuadre = (days, cantidad, detalle) => ({ producto_id: 1, motivo: 'cuadre_semanal', cantidad, detalle, created_at: ago(days) });
+    load({ usage: [cuadre(14, 40, 'Conteo en Cámara (0 → 40)'), cuadre(7, -8, 'Conteo en Cámara (40 → 32)'), cuadre(0.01, -8, 'Conteo en Cámara (32 → 24)')] });
+    expect(stockStore.getWeeklyUse(1)).toBe(8);
+  });
+  it('un conteo en el que todo coincide también consta como hecho', () => {
+    load({ counts: [count(1, 0, 5, 5)] });
+    expect(stockStore.daysSinceLastCount()).toBe(0);
+  });
+  it('sala no recibe los conteos y los nombres no meten código', () => {
+    load({ role: 'sala', counts: [count(1, 0, 5, 5)] });
+    expect(stockStore.counts).toEqual([]);
+    load({ products: [{ ...cerveza, nombre: '<img src=x>' }], counts: [count(1, 7, 0, 9), count(1, 0, 9, 2)] });
+    expect(renderResumenView()).not.toContain('<img');
   });
 });

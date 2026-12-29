@@ -34,6 +34,7 @@ function makeDB(rol) {
     notas_relevo: [1, 2].map((id) => ({ id, fecha: day(0), turno: 'Mediodía', texto: id === 1 ? 'Falta pan <b>' : 'Grupo del sábado', autor: 'ana@x.es', visto_por: null, visto_en: null, created_at: `${day(0)}T10:00:00Z` })),
     bebidas_ubicaciones: [['Cámara', 'camara'], ['Patio', 'patio'], ['Frigo Barra', 'frigo'], ['Enfermería', 'patio']].map(([nombre, tipo], i) => ({ id: i + 1, nombre, tipo, activa: true, orden: i })),
     bebidas_camara_lotes: [{ id: 1, producto_id: 1, ubicacion_id: 1, cantidad: 6, caducidad: day(20), prioridad_barra: false }, { id: 2, producto_id: 2, ubicacion_id: 4, cantidad: 3, caducidad: '2099-12-31', prioridad_barra: false }],
+    bebidas_operaciones: [[1, 1, 14, 40, 40], [1, 1, 7, 20, -20], [1, 1, 0, 0, -20], [2, 4, 14, 3, 3]].map(([producto_id, ubicacion_id, ago, actual, diferencia], i) => ({ id: i + 1, respuesta: { ok: true, producto_id, ubicacion_id, actual, diferencia, hecho_en: new Date(Date.now() - ago * 864e5 - 60_000).toISOString() } })),
     bebidas_proveedores: [{ id: 1, nombre: 'Dist. Granada', telefono_wa: '34600111222', dias_reparto: 'Lunes', activo: true }],
     daily_reports: [{ id: 1, fecha: day(), estado_salud: 'ok', resumen: 'Todo bien.', errores_dia: 0, mejoras: [], ajustes_ratios: [], created_at: new Date().toISOString() }],
   };
@@ -259,7 +260,18 @@ async function boss(browser, width) {
   await page.click('#stock-count-save');
   const count = await call('stock_sincronizar', (b) => b.p_operacion === 'conteo');
   assert.deepEqual(count.p_datos, { producto_id: 2, ubicacion_id: 4, cantidad: 1 });
-  await page.locator('#stock-dynamic-content').getByText('Imprimir lista').waitFor();
+  // Al guardar sale el resumen, se acepta un mínimo y de ahí se pasa al pedido
+  const stock = page.locator('#stock-dynamic-content');
+  await stock.getByText('Lo que no cuadra').waitFor();
+  await stock.getByText('Lo que más se gasta').waitFor();
+  await checkFits(page, `resumen del conteo, ${width}px`);
+  await page.click('[data-stock-action="apply-minimum"][data-id="1"]');
+  assert.deepEqual(await call('bebidas_productos', (b) => 'stock_minimo_camara' in b), { stock_minimo_camara: 10 });
+  await page.click('[data-stock-action="close-summary"]');
+  await stock.getByText('Imprimir lista').waitFor();
+  await page.click('[data-stock-action="open-summary"]');
+  await stock.getByText('Resumen del conteo').waitFor();
+  await page.click('[data-stock-action="close-summary"]');
 
   // Añadir del catálogo, crear una propia y quitar otra
   page.on('dialog', (d) => d.accept());

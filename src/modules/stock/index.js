@@ -19,6 +19,7 @@ import {
   cancelOrder,
   saveProvider,
   saveProduct,
+  saveMinimums,
   toggleProductActive,
   addProducts,
   setProductActive,
@@ -30,6 +31,7 @@ import { renderApuntarView, renderApuntarListHTML, renderSheetHTML, countSaveLab
 import { renderAlmacenView, renderAlmacenListHTML } from './viewAlmacen.js';
 import { renderConteoView, getCountProducts, countKey } from './viewConteo.js';
 import { drinkArt } from '../../utils/drinkArt.js';
+import { renderResumenView, getCountSummary, getMinimumChanges } from './viewResumen.js';
 import { renderListaView, buildListText, buildPrintHTML } from './viewLista.js';
 import { renderProveedoresView, productFormHTML } from './viewProveedores.js';
 import { renderCatalogoView, renderCatalogListHTML, findOwn, getMissing } from './viewCatalogo.js';
@@ -48,6 +50,7 @@ let isBusy = false;
 let lastRenderedTab = null;
 let sheetProductId = null;
 let countStep = null; // { locId, index }: por dónde va el conteo; null = eligiendo sitio
+let summary = null; // { day } mientras se mira el resumen del conteo; sin day, el último
 let catalog = null; // { query, provider, busy } mientras se añaden y quitan bebidas
 let classic = localStorageFlag(); // la pantalla de antes, mientras se prueba la nueva
 const countDraft = loadCountDraft(); // "producto:ubicación" -> cantidad escrita
@@ -196,7 +199,9 @@ function renderStockModule(force = false) {
     ? [...contentWrap.querySelectorAll('details')].map(d => d.open)
     : [];
   lastRenderedTab = tab;
-  if (tab === 'lista') contentWrap.innerHTML = renderListaView();
+  if (tab !== 'lista') summary = null;
+  if (summary) contentWrap.innerHTML = renderResumenView(summary.day);
+  else if (tab === 'lista') contentWrap.innerHTML = renderListaView();
   else if (tab === 'proveedores') contentWrap.innerHTML = renderProveedoresView();
   else if (tab === 'frigos') contentWrap.innerHTML = renderFrigosView();
   else if (catalog) contentWrap.innerHTML = renderCatalogoView(catalog.query, catalog.busy);
@@ -315,22 +320,31 @@ function countOp(productId, locId, cantidad) {
   };
 }
 
-/** Tras contar, Dirección pasa a la lista: el pedido ya sale con lo que hay de verdad. */
-function finishCount() {
+/** Tras contar, Dirección ve el resumen y de ahí pasa al pedido, que ya sale con lo que hay de verdad. */
+function finishCount(rows) {
   countStep = null;
   stockStore.setCounting(false);
-  if (!classic && stockStore.isSuperadmin()) stockStore.setActiveTab('lista');
+  if (!classic && stockStore.isSuperadmin()) {
+    stockStore.addCounts(rows); // hasta que el servidor devuelva los suyos
+    stockStore.setActiveTab('lista');
+    summary = { day: getLocalDateString() };
+  }
   window.scrollTo({ top: 0 });
 }
 
 /** Guarda las cantidades una a una; lo que falle se queda escrito para reintentarlo. */
 async function saveCount() {
   const entries = [...countDraft];
+  const hecho_en = new Date().toISOString();
+  const rows = entries.map(([key, actual]) => {
+    const [producto_id, ubicacion_id] = key.split(':').map(Number);
+    return { producto_id, ubicacion_id, actual, diferencia: actual - stockStore.getLocationValidTotal(producto_id, ubicacion_id), hecho_en };
+  });
   if (canQueueCounts()) {
     if (!record(entries.map(([key, value]) => countOp(...key.split(':'), value)), 'Conteo guardado')) return;
     countDraft.clear();
     persistCountDraft();
-    finishCount();
+    finishCount(rows);
     renderStockModule(true);
     return;
   }
@@ -346,7 +360,7 @@ async function saveCount() {
       countDraft.delete(key);
       persistCountDraft();
     }
-    finishCount();
+    finishCount(rows);
     showToast('Conteo guardado');
   } finally {
     await loadStockData(null, null, { force: true });
@@ -487,6 +501,7 @@ function setupDelegation() {
 
     if (action === 'subtab') {
       catalog = null;
+      summary = null;
       lastRenderedTab = null;
       stockStore.setActiveTab(btn.dataset.tab);
       return;
@@ -537,6 +552,27 @@ function setupDelegation() {
       countStep = null;
       stockStore.setCounting(!stockStore.counting);
       renderStockModule(true);
+      return;
+    }
+
+    if (action === 'open-summary' || action === 'close-summary') {
+      summary = action === 'open-summary' ? {} : null;
+      renderStockModule(true);
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    if (action === 'apply-minimum') {
+      const only = Number(btn.dataset.id) || null;
+      const changes = getMinimumChanges(getCountSummary(summary?.day)).filter(c => !only || c.product.id === only);
+      if (changes.length === 0) return;
+      if (isDisconnected()) { showToast(NEEDS_NETWORK, true); return; }
+      runSafe(async () => {
+        try {
+          await saveMinimums(changes.map(c => ({ id: c.product.id, minimo: c.next })));
+        } finally {
+          renderStockModule(true);
+        }
+      }, changes.length === 1 ? 'Mínimo cambiado' : `${changes.length} mínimos cambiados`);
       return;
     }
 

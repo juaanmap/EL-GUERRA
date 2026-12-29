@@ -93,6 +93,8 @@ select pg_temp.apunte(13, 'mover', '{"cantidad":2}');
 select prueba.igual('de Patio a Cámara', pg_temp.lotes(), '1/-1=7 1/60=2 1/90=4 2/60=4');
 select pg_temp.apunte(14, 'conteo', '{"ubicacion_id":1,"cantidad":1}');
 select prueba.igual('el conteo respeta lo caducado', pg_temp.lotes(), '1/-1=7 1/90=1 2/60=4');
+select pg_temp.apunte(20, 'conteo', '{"ubicacion_id":1,"cantidad":1}');
+select prueba.igual('sala no ve el registro de conteos', (select count(*)::int from bebidas_operaciones), 0);
 select pg_temp.apunte(15, 'salida', '{"ubicacion_id":1,"cantidad":1}', 'b', 3600);
 select prueba.igual('un apunte de antes del conteo de otro móvil no resta', pg_temp.lotes(), '1/-1=7 1/90=1 2/60=4');
 select pg_temp.apunte(16, 'salida', '{"ubicacion_id":1,"cantidad":2,"motivo":"merma"}');
@@ -112,6 +114,8 @@ select prueba.funciona('dirección abre un día', $$insert into dias_especiales 
 select prueba.funciona('y crea una temporada', $$insert into temporadas (tenant_id, nombre, desde, hasta) values ('el-guerra-granada', 'Verano', current_date + 90, current_date + 150)$$);
 select prueba.falla('un horario del revés', $$insert into temporadas (tenant_id, nombre, desde, hasta) values ('el-guerra-granada', 'Mal', current_date, current_date - 1)$$);
 select prueba.falla('un día para otro restaurante', $$insert into dias_especiales (tenant_id, fecha) values ('otro', current_date)$$);
+select prueba.igual('dirección ve para el resumen también el conteo que coincidía',
+  (select concat_ws('/', respuesta ->> 'actual', respuesta ->> 'diferencia', respuesta ->> 'producto_id') from bebidas_operaciones where operacion = 'conteo' order by id desc limit 1), '1/0/1');
 select prueba.igual('dirección ve precios', (select count(*)::int from bebidas_costes), 1);
 select prueba.igual('dirección ve solo las copias', (select string_agg(name, ',') from storage.objects), 'copia');
 

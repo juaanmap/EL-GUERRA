@@ -3,7 +3,6 @@ import { stockStore } from '../../stores/StockStore.js';
 import { escapeHTML } from '../../utils/dom.js';
 import { drinkArt } from '../../utils/drinkArt.js';
 import { icon } from '../../utils/icons.js';
-import { calculateDaysLeft, getLocalDateString } from '../../utils/date.js';
 import { groupByFamily } from './viewApuntar.js';
 
 const SPIRITS_EVERY = 13; // días: de domingo a domingo alterno, con uno de margen
@@ -11,17 +10,9 @@ const SPIRITS_EVERY = 13; // días: de domingo a domingo alterno, con uno de mar
 const isSpirit = (p) => p?.familia === 'Destilados';
 export const countKey = (productId, locId) => `${Number(productId)}:${Number(locId)}`;
 
-/** Días desde el último conteo de las bebidas que cumplen; null si no hay en el último mes. */
-function daysSince(test) {
-  const last = stockStore.usage
-    .filter(m => m.motivo === 'cuadre_semanal' && test(stockStore.getProductById(m.producto_id)))
-    .map(m => m.created_at).sort().at(-1);
-  return last ? Math.max(0, -calculateDaysLeft(getLocalDateString(0, new Date(last)))) : null;
-}
-
 export function countDue(now = new Date()) {
-  const drinks = daysSince(p => p && !isSpirit(p));
-  const spirits = daysSince(isSpirit);
+  const drinks = stockStore.daysSinceCountOf(p => p && !isSpirit(p));
+  const spirits = stockStore.daysSinceCountOf(isSpirit);
   const hasSpirits = stockStore.getActiveProducts().some(isSpirit);
   const sunday = now.getDay() === 0;
   const spiritsDue = hasSpirits && (spirits === null || spirits >= SPIRITS_EVERY);
@@ -90,7 +81,7 @@ function renderPlaces(draft) {
                 <span class="shrink-0 tabular-nums">había ${c.before}, hay <strong>${Number(c.after)}</strong></span>
               </li>`).join('')}
           </ul>` : ''}
-        <button type="button" id="stock-count-save" data-stock-action="save-count" class="eg-btn-primary w-full min-h-[52px] text-base">${stockStore.isSuperadmin() ? 'Guardar y ver el pedido' : 'Guardar conteo'}</button>
+        <button type="button" id="stock-count-save" data-stock-action="save-count" class="eg-btn-primary w-full min-h-[52px] text-base">${stockStore.isSuperadmin() ? 'Guardar y ver el resumen' : 'Guardar conteo'}</button>
       </section>` : ''}
   `;
 }

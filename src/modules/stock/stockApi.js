@@ -62,7 +62,7 @@ async function fetchUsage() {
   for (let from = 0; ; from += 1000) {
     const { data, error } = await _db
       .from('bebidas_movimientos')
-      .select('id, producto_id, cantidad, motivo, created_at')
+      .select('id, producto_id, cantidad, motivo, detalle, created_at')
       .eq('tenant_id', TENANT_ID)
       .in('motivo', ['salida_barra', 'cuadre_semanal', 'entrada_manual'])
       .gte('created_at', since)
@@ -72,6 +72,22 @@ async function fetchUsage() {
     rows.push(...data);
     if (data.length < 1000) return { data: rows, error: null };
   }
+}
+
+/** Cada cifra contada en 28 días, coincida o no. Si falla, solo falta el resumen: el stock carga igual. */
+async function fetchCounts() {
+  const since = new Date(Date.now() - 28 * 24 * 3600 * 1000).toISOString();
+  const { data, error } = await _db
+    .from('bebidas_operaciones')
+    .select('respuesta')
+    .eq('tenant_id', TENANT_ID)
+    .eq('operacion', 'conteo')
+    .gte('created_at', since)
+    .order('id', { ascending: false })
+    .limit(1000);
+  if (error) return [];
+  return data.map(row => row.respuesta).filter(r => r && !r.omitido && Number.isFinite(r.diferencia))
+    .map(({ producto_id, ubicacion_id, actual, diferencia, hecho_en }) => ({ producto_id, ubicacion_id, actual, diferencia, hecho_en }));
 }
 
 /** Con quién se guardan los últimos datos en este móvil. */
@@ -220,6 +236,7 @@ export async function loadStockData(client, role, { force = false } = {}) {
         _db.from('bebidas_pedidos').select('*').eq('tenant_id', TENANT_ID)
           .or(`fecha_pedido.gte.${ordersSince},fecha_recepcion.gte.${ordersSince},estado.in.(Borrador,Pedido,Parcial)`)
           .order('created_at', { ascending: false }),
+        fetchCounts(),
       ]
     : [];
 
@@ -246,7 +263,7 @@ export async function loadStockData(client, role, { force = false } = {}) {
     return;
   }
 
-  const [resProd, resUbi, resLotes, resFrigos, resMovs, resEvents, resForecast, resUsage, resProv, resPedidos] = results;
+  const [resProd, resUbi, resLotes, resFrigos, resMovs, resEvents, resForecast, resUsage, resProv, resPedidos, counts] = results;
   const firstErr = [resProd, resUbi, resLotes, resFrigos, resMovs, resEvents, resUsage, resProv, resPedidos]
     .find(r => r && r.error)?.error;
 
@@ -264,6 +281,7 @@ export async function loadStockData(client, role, { force = false } = {}) {
     fridgeStock: resFrigos.data || [],
     movements: resMovs.data || [],
     usage: resUsage.data || [],
+    counts: counts || [],
     events: resEvents.data || [],
     forecast: resForecast?.error ? null : (resForecast?.data || null),
     providers: isAdmin ? (resProv?.data || []) : [],
@@ -393,6 +411,21 @@ export async function saveProduct({ id, ...fields }) {
   );
   if (error) throw new Error(error.message);
   await loadStockData(null, null, { force: true });
+}
+
+/** Cambia el mínimo de una o varias bebidas. Si alguna falla, las demás quedan cambiadas y se ve cuáles. */
+export async function saveMinimums(changes) {
+  try {
+    for (const { id, minimo } of changes) {
+      const { error } = await withTimeout(
+        _db.from('bebidas_productos').update({ stock_minimo_camara: minimo }).eq('id', id).eq('tenant_id', TENANT_ID)
+      );
+      if (error) throw error;
+      stockStore.putProduct({ ...stockStore.getProductById(id), stock_minimo_camara: minimo });
+    }
+  } finally {
+    await loadStockData(null, null, { force: true });
+  }
 }
 
 /** Alta desde el catálogo, una o varias: entran todas o ninguna, y no recarga el stock. */
