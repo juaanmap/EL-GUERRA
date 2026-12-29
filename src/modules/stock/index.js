@@ -27,7 +27,7 @@ import {
   removeFridgeGuide,
   askStockAdvisor,
 } from './stockApi.js';
-import { renderApuntarView, renderApuntarListHTML, renderSheetHTML, countSaveLabel } from './viewApuntar.js';
+import { renderSheetHTML } from './viewApuntar.js';
 import { renderAlmacenView, renderAlmacenListHTML } from './viewAlmacen.js';
 import { renderConteoView, getCountProducts, countKey } from './viewConteo.js';
 import { drinkArt } from '../../utils/drinkArt.js';
@@ -52,12 +52,7 @@ let sheetProductId = null;
 let countStep = null; // { locId, index }: por dónde va el conteo; null = eligiendo sitio
 let summary = null; // { day } mientras se mira el resumen del conteo; sin day, el último
 let catalog = null; // { query, provider, busy } mientras se añaden y quitan bebidas
-let classic = localStorageFlag(); // la pantalla de antes, mientras se prueba la nueva
 const countDraft = loadCountDraft(); // "producto:ubicación" -> cantidad escrita
-
-function localStorageFlag() {
-  try { return localStorage.getItem('elguerra_stock_clasico') === '1'; } catch { return false; }
-}
 
 function goToCount(step) {
   countStep = step;
@@ -190,7 +185,7 @@ function renderStockModule(force = false) {
     return;
   }
   if (!force && tab === lastRenderedTab && document.activeElement?.id === 'stock-almacen-search') {
-    document.getElementById('stock-almacen-list').innerHTML = classic ? renderApuntarListHTML(countDraft) : renderAlmacenListHTML();
+    document.getElementById('stock-almacen-list').innerHTML = renderAlmacenListHTML();
     return;
   }
   if (!force && tab === lastRenderedTab && isTyping(contentWrap)) return;
@@ -205,7 +200,6 @@ function renderStockModule(force = false) {
   else if (tab === 'proveedores') contentWrap.innerHTML = renderProveedoresView();
   else if (tab === 'frigos') contentWrap.innerHTML = renderFrigosView();
   else if (catalog) contentWrap.innerHTML = renderCatalogoView(catalog.query, catalog.busy);
-  else if (classic) contentWrap.innerHTML = renderApuntarView(countDraft);
   else if (stockStore.counting) {
     if (countStep && !getCountProducts(countStep.locId)[countStep.index]) countStep = null;
     contentWrap.innerHTML = renderConteoView(countDraft, countStep);
@@ -324,7 +318,7 @@ function countOp(productId, locId, cantidad) {
 function finishCount(rows) {
   countStep = null;
   stockStore.setCounting(false);
-  if (!classic && stockStore.isSuperadmin()) {
+  if (stockStore.isSuperadmin()) {
     stockStore.addCounts(rows); // hasta que el servidor devuelva los suyos
     stockStore.setActiveTab('lista');
     summary = { day: getLocalDateString() };
@@ -519,15 +513,6 @@ function setupDelegation() {
       return;
     }
 
-    if (action === 'toggle-classic') {
-      classic = !classic;
-      try { localStorage.setItem('elguerra_stock_clasico', classic ? '1' : '0'); } catch { /* solo hasta cerrar la app */ }
-      stockStore.clearAlmacenFilters();
-      renderStockModule(true);
-      window.scrollTo({ top: 0 });
-      return;
-    }
-
     if (action === 'count-place') {
       const locId = Number(btn.dataset.loc);
       const index = getCountProducts(locId).findIndex(p => !countDraft.has(countKey(p.id, locId)));
@@ -617,8 +602,7 @@ function setupDelegation() {
     if (action === 'quick-out') {
       const id = Number(btn.dataset.id);
       const prod = stockStore.getProductById(id);
-      // Sin decir de dónde, sale de Cámara y, si está a cero, del siguiente sitio que tenga
-      const loc = Number(btn.dataset.loc) || stockStore.getProductStores(prod).find(l => stockStore.getLocationValidTotal(id, l.id) > 0)?.id;
+      const loc = Number(btn.dataset.loc);
       const locName = stockStore.getPlaceName(loc);
       const batch = stockStore.getBatchesForProduct(id, loc, true)[0];
       const saved = record([{
@@ -775,10 +759,6 @@ function setupDelegation() {
       if (n >= 0) countDraft.set(e.target.dataset.key, n);
       else countDraft.delete(e.target.dataset.key);
       persistCountDraft();
-      const saveBtn = document.getElementById('stock-count-save');
-      if (!saveBtn) return; // bebida por bebida: se guarda al final
-      saveBtn.disabled = countDraft.size === 0;
-      saveBtn.textContent = countSaveLabel(countDraft.size);
     }
   });
 

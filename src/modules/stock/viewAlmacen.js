@@ -58,7 +58,6 @@ export function renderAlmacenView() {
 
     <div id="stock-almacen-list" class="space-y-3">${renderAlmacenListHTML()}</div>
     ${renderMovements()}
-    <button type="button" data-stock-action="toggle-classic" class="block mx-auto min-h-[44px] px-3 text-sm underline text-[var(--eg-ink-soft)]">Usar la pantalla de antes</button>
   `;
 }
 

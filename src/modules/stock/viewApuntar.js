@@ -1,9 +1,7 @@
-// src/modules/stock/viewApuntar.js — Apuntar salidas (−1) y contar todo de una vez
+// src/modules/stock/viewApuntar.js — Ficha de una bebida, sus botones −1 y +1, y los últimos apuntes
 import { stockStore } from '../../stores/StockStore.js';
 import { escapeHTML } from '../../utils/dom.js';
-import { emptyStateHTML } from '../../utils/emptyState.js';
 import { formatLocalDateTime } from '../../utils/date.js';
-import { matchesSearch } from '../../utils/text.js';
 import { icon } from '../../utils/icons.js';
 import { drinkArt } from '../../utils/drinkArt.js';
 
@@ -38,93 +36,6 @@ export function hasExpiryAlert(product) {
   return stockStore.getBatchesForProduct(product.id).some(b => b.daysLeft <= 45);
 }
 
-export function renderApuntarView(countDraft) {
-  const counting = stockStore.counting;
-  const products = stockStore.getActiveProducts();
-  const chip = (id, label, count) => {
-    const active = stockStore.stockFilter === id;
-    return `
-      <button type="button" data-stock-action="filter" data-filter="${id}" aria-pressed="${active}"
-        class="min-h-[44px] px-3.5 rounded-xl text-sm font-semibold border tabular-nums ${
-          active
-            ? 'bg-[var(--eg-ink)] text-[var(--eg-canvas)] border-transparent'
-            : 'bg-[var(--eg-surface)] text-[var(--eg-ink-soft)] border-[var(--eg-border)]'
-        }">${label} ${count}</button>
-    `;
-  };
-
-  return `
-    <div class="flex items-start justify-between gap-3">
-      <div>
-        <h2 class="font-display text-xl font-semibold text-[var(--eg-ink)]">${counting ? 'Contar todo' : 'Apuntar'}</h2>
-        <p class="text-sm text-[var(--eg-ink-soft)] mt-0.5">${counting
-          ? 'Escribe lo que ves. Lo que dejes vacío no cambia.'
-          : 'Pulsa −1 al sacar una caja. Toca la bebida para lo demás.'}</p>
-      </div>
-      <button type="button" data-stock-action="toggle-counting" class="eg-btn-secondary shrink-0 min-h-[44px] px-4 text-sm">
-        ${counting ? 'Salir' : 'Contar todo'}
-      </button>
-    </div>
-
-    <div class="space-y-2.5">
-      <input type="search" id="stock-almacen-search" value="${escapeHTML(stockStore.almacenSearch)}"
-        placeholder="Buscar bebida..." aria-label="Buscar bebida" class="eg-input w-full min-h-[44px] px-3.5 text-sm" />
-      <div class="flex flex-wrap gap-2">
-        ${chip('TODOS', 'Todas', products.length)}
-        ${chip('FALTAN', 'Faltan', stockStore.getLowStockProducts().length)}
-        ${chip('CADUCAN', 'Caducan', products.filter(hasExpiryAlert).length)}
-      </div>
-    </div>
-
-    <div id="stock-almacen-list" class="space-y-5">${renderApuntarListHTML(countDraft)}</div>
-
-    ${counting ? `
-      <div class="sticky bottom-20 md:bottom-4 z-10">
-        <button type="button" id="stock-count-save" data-stock-action="save-count" ${countDraft.size === 0 ? 'disabled' : ''}
-          class="eg-btn-primary w-full min-h-[52px] text-base shadow-lg disabled:opacity-60">${countSaveLabel(countDraft.size)}</button>
-      </div>
-    ` : `${renderMovements()}
-    <button type="button" data-stock-action="toggle-classic" class="block mx-auto min-h-[44px] px-3 text-sm underline text-[var(--eg-ink-soft)]">Usar la pantalla nueva, con dibujos</button>`}
-  `;
-}
-
-export function countSaveLabel(n) {
-  if (n === 0) return 'Escribe alguna cantidad';
-  return `Guardar conteo (${n} ${n === 1 ? 'cantidad' : 'cantidades'})`;
-}
-
-export function renderApuntarListHTML(countDraft) {
-  const filter = stockStore.stockFilter;
-  const all = stockStore.getActiveProducts();
-  const products = all.filter(p => {
-    if (!matchesSearch(stockStore.almacenSearch, [p.nombre, p.familia])) return false;
-    if (filter === 'FALTAN') return stockStore.getStatus(p) === 'falta';
-    if (filter === 'CADUCAN') return hasExpiryAlert(p);
-    return true;
-  });
-
-  if (all.length === 0) {
-    const isAdmin = stockStore.isSuperadmin();
-    return emptyStateHTML({
-      text: isAdmin ? 'Todavía no hay bebidas.' : 'Todavía no hay bebidas. Pide a Dirección que las dé de alta.',
-      action: isAdmin ? 'go-catalog' : '',
-      label: 'Añadir bebida',
-      iconName: 'wine',
-    });
-  }
-  if (products.length === 0) {
-    return emptyStateHTML({ text: 'Ninguna bebida coincide.', action: 'clear-stock-filters', label: 'Ver todas' });
-  }
-
-  const renderRow = stockStore.counting ? p => renderCountRow(p, countDraft) : renderQuickRow;
-  return groupByFamily(products).map(([family, list]) => `
-    <section>
-      <h3 class="text-sm font-semibold text-[var(--eg-ink-soft)] px-1 mb-1.5">${escapeHTML(family)}</h3>
-      <div class="eg-card divide-y divide-[var(--eg-border)] overflow-hidden">${list.map(renderRow).join('')}</div>
-    </section>
-  `).join('');
-}
-
 export function expiryNote(product) {
   const batches = stockStore.getBatchesForProduct(product.id);
   const expired = stockStore.getExpiredTotal(product.id);
@@ -132,58 +43,6 @@ export function expiryNote(product) {
   const next = Math.min(...batches.map(b => b.daysLeft));
   if (next === 0) return 'Caduca hoy';
   return next <= 45 ? `Caduca en ${next} día${next === 1 ? '' : 's'}` : '';
-}
-
-function renderQuickRow(p) {
-  const total = stockStore.getTotalValidStock(p.id);
-  const detail = stockStore.getProductStores(p).map(l => `${stockStore.getPlaceName(l.id)} ${stockStore.getLocationValidTotal(p.id, l.id)}`).join(' · ');
-  const status = STATUS_META[stockStore.getStatus(p)];
-  const expiry = expiryNote(p);
-
-  return `
-    <div class="flex items-stretch">
-      <button type="button" data-stock-action="open-sheet" data-id="${Number(p.id)}"
-        class="flex-1 min-w-0 flex items-center gap-3 text-left px-3.5 py-3 hover:bg-[var(--eg-surface-hover)]">
-        <span class="flex-1 min-w-0">
-          <span class="block font-semibold text-[15px] leading-snug text-[var(--eg-ink)]">${escapeHTML(p.nombre)}</span>
-          <span class="block text-xs text-[var(--eg-ink-soft)] mt-0.5 tabular-nums">${escapeHTML(detail)}</span>
-          ${expiry ? `<span class="block text-xs font-semibold text-rose-700 mt-0.5">${escapeHTML(expiry)}</span>` : ''}
-        </span>
-        <span class="shrink-0 text-right tabular-nums">
-          <span class="block text-2xl font-bold leading-none text-[var(--eg-ink)]">${total}</span>
-          <span class="inline-flex items-center gap-1 text-xs font-semibold mt-1 ${status.text}">
-            <span class="w-2 h-2 rounded-full ${status.dot}"></span>${status.label}
-          </span>
-        </span>
-      </button>
-      <button type="button" data-stock-action="quick-out" data-id="${Number(p.id)}" ${total === 0 ? 'disabled' : ''}
-        aria-label="Sacar una de ${escapeHTML(p.nombre)}"
-        class="shrink-0 w-[68px] bg-[var(--eg-accent)] hover:bg-[var(--eg-accent-hover)] text-white text-xl font-bold disabled:bg-[var(--eg-surface-muted)] disabled:text-[var(--eg-ink-muted)]">−1</button>
-    </div>
-  `;
-}
-
-function renderCountRow(p, countDraft) {
-  const field = (loc, label, current) => {
-    const key = `${Number(p.id)}:${Number(loc.id)}`;
-    return `
-      <label class="block">
-        <span class="block text-xs text-[var(--eg-ink-soft)] mb-1">${label}</span>
-        <input type="number" min="0" max="9999" inputmode="numeric" placeholder="${current}"
-          value="${escapeHTML(String(countDraft.get(key) ?? ''))}" data-stock-input="count" data-key="${key}"
-          aria-label="${escapeHTML(p.nombre)}, ${label}"
-          class="eg-input w-[72px] h-12 text-center text-lg font-bold" />
-      </label>
-    `;
-  };
-  return `
-    <div class="flex items-end justify-between gap-3 px-3.5 py-3">
-      <p class="flex-1 min-w-0 self-center font-semibold text-[15px] leading-snug text-[var(--eg-ink)]">${escapeHTML(p.nombre)}</p>
-      <div class="flex gap-2 shrink-0">
-        ${stockStore.getProductStores(p).map(l => field(l, escapeHTML(stockStore.getPlaceName(l.id)), stockStore.getLocationValidTotal(p.id, l.id))).join('')}
-      </div>
-    </div>
-  `;
 }
 
 export function renderMovements() {
