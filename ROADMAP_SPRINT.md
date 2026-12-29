@@ -80,7 +80,11 @@ El 28/12/2026 hay 1 cuenta, 20 reservas, 14 clientes y ningún frigo contado: la
 - [x] **47. Notas del turno, aparte.** Fuera de la pantalla de Servicio: un botón «Notas del turno» que se pone en rojo con las que hay sin leer (también el número en la pestaña Servicio) y se abren en su ventana, con las ya leídas plegadas.
 - [x] **48. Servicio más corto.** Siempre a la vista: día, botón «Nueva reserva», salones de dos en dos y reservas del turno. Plegado con su resumen: preparar (las alergias, en rojo), lista de espera, previsión, imprimir y próximos días. El formulario se cierra solo al guardar.
 - [ ] **43. Quitar la pantalla de stock de antes**, cuando el dueño dé por buena la nueva.
-- [ ] **37. Recordatorio automático el día antes.** "¿Seguís viniendo?", y la reserva se reconfirma o se cancela sola. Cálculo de diciembre de 2026 con 400 reservas al mes: 7-11 € de recordatorios. Las respuestas del WhatsApp son gratis hasta 1.000 al mes. Voz: unos 0,08-0,15 $ por minuto más 5,50 $ al mes del número; 200 llamadas de 2,5 minutos, 45-80 $. Poner tope de gasto y comprobar las tarifas oficiales antes de contratar.
+- [ ] **49. Resumen del domingo.** Al acabar el conteo: qué se ha gastado más, qué no se mueve y qué descuadra entre lo apuntado y lo contado. Sin coste. Aprobado.
+- [ ] **50. Mínimos que se ajustan solos.** La app propone el mínimo de cada bebida según el gasto y Dirección acepta. Sin coste; necesita unas semanas de conteos. Aprobado.
+- [ ] **37. Recordatorio automático el día antes.** "¿Seguís viniendo?", y la reserva se reconfirma o se cancela sola. Aprobado, pendiente del coste. Hace falta el número definitivo, plantilla aprobada por Meta, forma de pago y token permanente.
+- [ ] **51. Avisar a la lista de espera por WhatsApp.** Un botón cuando cae una mesa. Aprobado, con los mismos requisitos que el 37.
+- **Costes (diciembre de 2026, sin IVA, estimados).** Meta cobra desde octubre cada respuesta a partir de la 1.000 del mes y todas las plantillas, unos 0,0166 € cada una en España. IA (Gemini 3.5 Flash-Lite: 0,30 $ y 2,50 $ por millón de tokens): 1-4 € al mes. Mes normal (400 reservas, 150 por WhatsApp): 9-12 €. Mes fuerte (800 y 300): unos 40 €. Supabase Pro, si hiciera falta, 25 $ más. Google exige el plan de pago de la IA si la usan clientes del Espacio Económico Europeo. Voz aparte: 200 llamadas de 2,5 minutos, 45-80 $.
 
 ## Bloque J · Con un mes de datos reales
 
