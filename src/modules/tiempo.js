@@ -6,11 +6,11 @@ import { getLocalDateString } from '../utils/date.js';
 import { normalizeText } from '../utils/text.js';
 import { readJSON, writeJSON } from '../utils/offlineStorage.js';
 import { icon } from '../utils/icons.js';
+import { RAIN_ALERT } from '../utils/rainPlan.js';
 
 const KEY = 'elguerra_tiempo';
 const FRESH_MS = 60 * 60 * 1000;
 const RETRY_MS = 10 * 60 * 1000;
-const RAIN_ALERT = 50; // % a partir del cual la lluvia se resalta
 
 const LOOKS = {
   sol: ['sun', 'text-[var(--eg-ochre)]'],
@@ -65,6 +65,8 @@ export function sourceText({ via, aviso } = {}, isBoss = false) {
   if (via === 'api') return 'Conectado a la API de AEMET.';
   return `Por el archivo abierto de AEMET.${isBoss && NO_API[aviso] ? ` ${NO_API[aviso]}` : ''}`;
 }
+
+export const getForecastDays = () => getNextDays(weather);
 
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
 const degrees = (v) => (isNumber(v) ? `${Math.round(v)}°` : '–');
@@ -147,6 +149,7 @@ async function loadWeather({ force = false } = {}) {
     if (res.ok && getNextDays(body).length > 0) {
       weather = { municipio: fixAccents(body.municipio), via: body.via, aviso: body.aviso, dias: body.dias.map(d => ({ ...d, cielo: fixAccents(d.cielo) })), consultado: body.consultado, leido: new Date().toISOString() };
       writeJSON(KEY, weather);
+      document.dispatchEvent(new CustomEvent('weather:updated'));
     }
   } catch {
     // Sin previsión se trabaja igual: no molesta con un aviso

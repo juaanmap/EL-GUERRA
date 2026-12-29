@@ -217,6 +217,9 @@
           <button type="button" id="relevo-open" class="hidden eg-btn-secondary w-full sm:w-auto min-h-[44px] px-4 text-sm">Notas del turno</button>
         </div>
 
+        <!-- Lluvia prevista con reservas fuera -->
+        <div id="rain-card" role="status" class="hidden eg-card overflow-hidden divide-y divide-[var(--eg-border)]"></div>
+
         <!-- Nueva reserva / lista de espera: se abre con el botón -->
         <details id="new-booking" class="eg-fold-button">
           <summary class="eg-btn-primary">Nueva reserva</summary>
@@ -745,24 +748,15 @@
     </div>
   </div>
 
-  <!-- ==================== MODAL 2: PROTOCOLO LLUVIA ==================== -->
-  <div id="rain-modal" class="no-print hidden fixed inset-0 bg-[#14110f]/65 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-    <div class="bg-[var(--eg-surface)] rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-[var(--eg-border)]">
-      <div class="bg-sky-900 text-white px-5 py-3.5 flex items-center justify-between">
-        <h3 class="font-display text-lg font-semibold">Protocolo lluvia · Reubicación exterior</h3>
-        <button type="button" data-close-modal="rain" class="text-white/80 hover:text-white text-lg font-bold">&times;</button>
+  <!-- ==================== MODAL 2: RESERVAS FUERA CON LLUVIA ==================== -->
+  <div id="rain-modal" class="no-print hidden fixed inset-0 bg-[#14110f]/65 z-50 flex items-end md:items-center justify-center">
+    <div role="dialog" aria-modal="true" aria-labelledby="rain-title" class="bg-[var(--eg-surface)] w-full max-w-lg max-h-[90dvh] flex flex-col rounded-t-2xl md:rounded-2xl">
+      <div class="flex items-start justify-between gap-3 p-4 pb-2">
+        <h2 id="rain-title" class="font-display text-xl font-semibold text-[var(--eg-ink)]">Reservas fuera</h2>
+        <button type="button" data-close-modal="rain" aria-label="Cerrar" class="eg-icon-btn w-11 h-11 shrink-0 text-xl">&times;</button>
       </div>
-      <div class="p-5 space-y-4">
-        <p class="text-sm text-[var(--eg-ink-soft)]">
-          Al cerrar las zonas exteriores, tienes <strong id="rain-count" class="text-[var(--eg-ink)]">0 reservas</strong> en exterior que necesitan reubicación en interior:
-        </p>
-        <div id="rain-affected-list" class="max-h-48 overflow-y-auto divide-y divide-[var(--eg-border)] border border-[var(--eg-border)] rounded-lg text-xs"></div>
-        <div class="flex flex-wrap justify-end gap-2 pt-2">
-          <button type="button" data-close-modal="rain" class="eg-btn-secondary px-3.5 py-2 text-xs">Cancelar</button>
-          <button type="button" data-relocate-zone="La Casona" class="eg-btn-secondary px-3.5 py-2 text-xs">Mover a La Casona</button>
-          <button type="button" data-relocate-zone="Salón Andalucía" class="eg-btn-primary px-3.5 py-2 text-xs">Mover a Salón Andalucía</button>
-        </div>
-      </div>
+      <div id="rain-body" class="px-4 pb-2 overflow-y-auto"></div>
+      <div id="rain-footer" class="p-4 space-y-2 border-t border-[var(--eg-border)]"></div>
     </div>
   </div>
 

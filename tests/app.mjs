@@ -22,6 +22,7 @@ function makeDB(rol) {
     reservas: [
       { ...base, id: 1, hora: '14:30', nombre: NAME, estado: 'Confirmada', personas: 4, origen: 'WhatsApp', confirmada_wa: true },
       { ...base, id: 2, hora: '15:00', nombre: 'Peña con un nombre larguísimo de verdad', estado: 'Pendiente grupo', personas: 16, origen: 'Teléfono' },
+      ...[['Rocío <b>', 6, 'Terraza'], ['Boda civil', 50, 'Terraza'], ['Dentro', 12, 'La Casona']].map(([nombre, personas, zona], i) => ({ ...base, id: 31 + i, fecha: day(5), hora: '14:30', nombre, personas, zona, estado: 'Confirmada', origen: 'Teléfono' })),
     ],
     temporadas: [],
     reservas_impresas: [{ reserva_id: 9, fecha: day(), turno: 'Mediodía', tipo: 'papel', huella: 'x', impresa_en: new Date().toISOString(), reservas: { ...base, id: 9, hora: '14:00', nombre: 'Se <b>fue</b>', estado: 'Cancelada', personas: 5 } }],
@@ -70,7 +71,7 @@ async function openApp(browser, { rol, width }) {
     if (url.pathname.endsWith('/functions/v1/tiempo')) {
       calls.push({ name: 'tiempo', method: 'POST', body: req.postDataJSON() });
       const skies = ['Cubierto con lluvia', 'Despejado', 'Intervalos nubosos', 'Nuboso con tormenta', 'Niebla', 'Cubierto con nieve', '<b>Raro</b>'];
-      return json({ ok: true, municipio: 'HuÃ©tor Vega', via: 'api', consultado: new Date().toISOString(), dias: skies.map((cielo, i) => ({ fecha: day(i), cielo, lluvia: i ? i * 5 : 80, mediodia: i ? null : 80, noche: i ? null : 15, max: 14 + i, min: i - 2 })) });
+      return json({ ok: true, municipio: 'HuÃ©tor Vega', via: 'api', consultado: new Date().toISOString(), dias: skies.map((cielo, i) => ({ fecha: day(i), cielo, lluvia: i === 5 ? 90 : i ? i * 5 : 80, mediodia: i ? null : 80, noche: i ? null : 15, max: 14 + i, min: i - 2 })) });
     }
     const [, rpc, name] = url.pathname.match(/\/rest\/v1\/(rpc\/)?(\w+)/) || [];
     if (!name) return route.abort();
@@ -79,7 +80,9 @@ async function openApp(browser, { rol, width }) {
     if (name === 'crear_reserva_con_cliente') return json(77);
     if (rpc) return json({ ok: true });
     const phone = url.searchParams.get('telefono')?.replace('eq.', '');
-    return req.method() === 'GET' ? json((db[name] || []).filter((r) => !phone || r.telefono === phone)) : json([].concat(req.postDataJSON()).map((row, i) => ({ id: 77 + calls.length * 100 + i })));
+    const date = name === 'reservas' ? url.searchParams.get('fecha') || '' : '';
+    const onDate = (r) => !/^(eq|in)\./.test(date) || date.includes(r.fecha);
+    return req.method() === 'GET' ? json((db[name] || []).filter((r) => onDate(r) && (!phone || r.telefono === phone))) : json([].concat(req.postDataJSON()).map((row, i) => ({ id: 77 + calls.length * 100 + i })));
   });
 
   await page.goto(`http://localhost:${PORT}/EL-GUERRA/`, { waitUntil: 'domcontentloaded' });
@@ -125,6 +128,22 @@ async function boss(browser, width) {
   await checkFits(page, `el tiempo, ${width}px`);
   await page.click('[data-close-modal="weather"]');
 
+  // Dentro de 5 días llueve y hay 56 fuera, con 48 sitios dentro: la boda no cabe
+  await page.locator('#rain-card').getByText('56 personas fuera').waitFor();
+  await page.locator('#rain-card').getByText('Sin sitio dentro para 50').waitFor();
+  await page.click('[data-rain-open]');
+  await page.locator('#rain-body').getByText('Rocío <b>').waitFor();
+  await checkFits(page, `aviso de lluvia, ${width}px`);
+  assert.equal(await page.locator('[data-rain-move="32"]').isDisabled(), true, 'sin salón elegido no se mueve');
+  await page.click('[data-rain-move="31"]');
+  assert.deepEqual(await call('reservas', (b) => b.zona), { zona: 'La Casona', notas: 'Reubicado lluvia' });
+  await page.selectOption('[data-rain-target="32"]', 'La Casona');
+  await page.locator('[data-rain-action="all"]').click(); // pide confirmar: todavía no mueve nada
+  await page.locator('#rain-footer').getByText('Confirmar: pasar 2 reservas dentro').waitFor();
+  await page.click('[data-rain-action="hide"]');
+  await page.locator('#rain-card').waitFor({ state: 'hidden' });
+  await page.locator('#rain-modal').waitFor({ state: 'hidden' });
+
   // Avisos de WhatsApp: siguen hasta pulsar Visto
   await page.locator('#booking-alerts').getByText('Cancelada por WhatsApp: Se <b>fue</b>, 5 personas').waitFor();
   await page.click('[data-notice-action="seen"]');
@@ -169,7 +188,7 @@ async function boss(browser, width) {
   await page.click('#btn-submit-booking');
   const booking = await call('crear_reserva_con_cliente');
   assert.deepEqual([booking.p_nombre, booking.p_hora, booking.p_personas, booking.p_turno], ['Eva', '15:30', 3, 'Mediodía']);
-  const prep = await call('reservas');
+  const prep = await call('reservas', (b) => b.menu);
   assert.deepEqual([prep.alergias, prep.menu, prep.num_menus], ['1 celíaco', 'Navidad', 3]);
   // La alergia de la ficha del cliente avisa aunque nadie la haya escrito en la reserva
   await page.locator('#f-phone').waitFor({ state: 'hidden' }); // guardada, se cierra solo
