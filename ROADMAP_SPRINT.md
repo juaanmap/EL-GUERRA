@@ -82,8 +82,8 @@ El 28/12/2026 hay 1 cuenta, 20 reservas, 14 clientes y ningún frigo contado: la
 - [ ] **43. Quitar la pantalla de stock de antes**, cuando el dueño dé por buena la nueva.
 - [x] **49. Resumen del domingo.** Al guardar el conteo, Dirección ve lo que más se gasta, lo que no cuadra y lo que no se mueve, y de ahí pasa al pedido. También se abre desde Lista con «Ver resumen», aunque haya contado otra persona. Sale de `bebidas_operaciones`, sin SQL. El primer conteo es el punto de partida y ya no tapa el gasto de las semanas siguientes.
 - [x] **50. Mínimos que se ajustan solos.** En el mismo resumen: media semana de gasto y al menos 1. Se propone con dos semanas contadas y no cambia nada hasta aceptarlo, uno a uno o todos.
-- [ ] **37. Recordatorio automático el día antes.** "¿Seguís viniendo?", y la reserva se reconfirma o se cancela sola. Aprobado, pendiente del coste. Hace falta el número definitivo, plantilla aprobada por Meta, forma de pago y token permanente.
-- [ ] **51. Avisar a la lista de espera por WhatsApp.** Un botón cuando cae una mesa. Aprobado, con los mismos requisitos que el 37.
+- [ ] **37. Recordatorio automático el día antes.** "¿Seguís viniendo?", y la reserva se reconfirma o se cancela sola. Aprobado, en espera del número definitivo. Hace falta también, plantilla aprobada por Meta, forma de pago y token permanente.
+- **51. Avisar a la lista de espera por WhatsApp:** descartada por el dueño.
 - **Costes (diciembre de 2026, sin IVA, estimados).** Meta cobra desde octubre cada respuesta a partir de la 1.000 del mes y todas las plantillas, unos 0,0166 € cada una en España. IA (Gemini 3.5 Flash-Lite: 0,30 $ y 2,50 $ por millón de tokens): 1-4 € al mes. Mes normal (400 reservas, 150 por WhatsApp): 9-12 €. Mes fuerte (800 y 300): unos 40 €. Supabase Pro, si hiciera falta, 25 $ más. Google exige el plan de pago de la IA si la usan clientes del Espacio Económico Europeo. Voz aparte: 200 llamadas de 2,5 minutos, 45-80 $.
 
 ## Bloque J · Con un mes de datos reales
@@ -95,3 +95,4 @@ El 28/12/2026 hay 1 cuenta, 20 reservas, 14 clientes y ningún frigo contado: la
 ## Más adelante (sin empezar)
 
 - **Apuntar por voz** y **chuleta de una página** para el equipo: solo si se echan en falta.
+- **Ideas propuestas el 29 de diciembre, sin aprobar:** «¿Me cabe este grupo?», bebida para las reservas que vienen, aviso de lluvia con antelación, grupos que repiten cada año y foto del albarán.
