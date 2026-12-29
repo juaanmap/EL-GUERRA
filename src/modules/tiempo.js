@@ -22,7 +22,7 @@ const LOOKS = {
   niebla: ['cloudFog', 'text-[var(--eg-ink-soft)]'],
 };
 
-let weather = readJSON(KEY); // { municipio, dias, consultado }
+let weather = readJSON(KEY); // { municipio, via, dias, consultado }
 let triedAt = 0;
 let loading = false;
 
@@ -94,6 +94,8 @@ function render() {
   document.querySelectorAll('[data-weather-open]').forEach(btn => { btn.innerHTML = buttonHTML(days[0], today); });
   const hour = weather?.consultado ? new Date(weather.consultado).toLocaleString('es-ES', { weekday: 'long', hour: '2-digit', minute: '2-digit' }) : '';
   document.getElementById('weather-place').textContent = days.length > 0 ? `${weather.municipio || 'Granada'} · Consultado el ${hour}` : '';
+  // Para saber si la clave de la API sigue valiendo: al caducar se pasa sola al archivo abierto
+  document.getElementById('weather-via').textContent = days.length === 0 ? '' : weather.via === 'api' ? 'Conectado a la API de AEMET.' : 'Por el archivo abierto de AEMET, sin clave.';
   document.getElementById('weather-days').innerHTML = days.length > 0
     ? daysHTML(days, today)
     : `<p class="py-4 text-sm text-[var(--eg-ink-soft)]">${loading ? 'Consultando a AEMET...' : 'Ahora mismo no hay previsión. La app lo vuelve a intentar sola.'}</p>`;
@@ -116,7 +118,7 @@ async function loadWeather() {
     });
     const body = await res.json();
     if (res.ok && getNextDays(body).length > 0) {
-      weather = { municipio: body.municipio, dias: body.dias, consultado: body.consultado, leido: new Date().toISOString() };
+      weather = { municipio: body.municipio, via: body.via, dias: body.dias, consultado: body.consultado, leido: new Date().toISOString() };
       writeJSON(KEY, weather);
     }
   } catch {
