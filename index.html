@@ -137,6 +137,7 @@
             <h1 id="topbar-page-title" class="font-display text-lg md:text-xl font-semibold leading-tight text-[var(--eg-ink)] truncate"><span class="md:hidden">Servicio</span><span class="hidden md:inline">Servicio y Salas</span></h1>
             <p id="topbar-page-subtitle" class="hidden sm:block text-[11px] text-[var(--eg-ink-muted)] truncate">Cuadrante diario, salones y lista de espera</p>
           </div>
+          <button type="button" data-weather-open title="Ver el tiempo de los próximos 7 días" class="hidden xl:flex items-center gap-2 text-left text-xs text-[var(--eg-ink)] h-11 px-3 ml-1 rounded-xl border border-[var(--eg-border)] bg-[var(--eg-surface)] hover:bg-[var(--eg-surface-hover)] shrink-0"></button>
         </div>
 
         <!-- Derecha: Herramientas limpias y estado Realtime -->
@@ -184,6 +185,9 @@
 
       <!-- ==================== VISTA 1: SERVICIO & SALAS ==================== -->
       <section id="view-servicio" class="space-y-4">
+
+        <!-- El día y el tiempo (en PC ancho van en la cabecera) -->
+        <button type="button" data-weather-open aria-label="Ver el tiempo de los próximos 7 días" class="xl:hidden w-full min-h-[52px] px-4 py-2 flex items-center gap-3 text-left text-sm text-[var(--eg-ink)] eg-card hover:bg-[var(--eg-surface-hover)]"></button>
 
         <!-- Barra de fecha, turno y clima -->
         <div class="eg-card p-4 flex flex-wrap items-center justify-between gap-4">
@@ -785,6 +789,20 @@
   </div>
 
   <!-- Notas de un turno para el siguiente -->
+  <div id="weather-modal" class="no-print hidden fixed inset-0 bg-[#14110f]/65 z-50 flex items-end md:items-center justify-center">
+    <div role="dialog" aria-modal="true" aria-labelledby="weather-title" class="bg-[var(--eg-surface)] w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-t-2xl md:rounded-2xl p-4 pb-8">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h2 id="weather-title" class="font-display text-xl font-semibold text-[var(--eg-ink)]">El tiempo, a 7 días</h2>
+          <p id="weather-place" class="text-sm text-[var(--eg-ink-soft)] mt-0.5"></p>
+        </div>
+        <button type="button" data-close-modal="weather" aria-label="Cerrar" class="eg-icon-btn w-11 h-11 shrink-0 text-xl">&times;</button>
+      </div>
+      <div id="weather-days" class="mt-1"></div>
+      <p class="pt-3 text-xs text-[var(--eg-ink-soft)] border-t border-[var(--eg-border)]">Información elaborada por la Agencia Estatal de Meteorología (AEMET).</p>
+    </div>
+  </div>
+
   <div id="relevo-modal" class="no-print hidden fixed inset-0 bg-[#14110f]/65 z-50 flex items-end md:items-center justify-center">
     <div role="dialog" aria-modal="true" aria-labelledby="relevo-title" class="bg-[var(--eg-surface)] w-full max-w-lg max-h-[90dvh] overflow-y-auto rounded-t-2xl md:rounded-2xl p-4 pb-8 space-y-3">
       <div class="flex items-start justify-between gap-3">

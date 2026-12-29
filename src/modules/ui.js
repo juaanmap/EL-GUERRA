@@ -8,6 +8,7 @@ const MODAL_IDS = {
   'stock-sheet': 'stock-sheet-modal',
   shortcuts: 'shortcuts-modal',
   relevo: 'relevo-modal',
+  weather: 'weather-modal',
 };
 
 const TAB_META = {
@@ -82,6 +83,7 @@ export function initGlobalUI() {
       closeModal('stock-sheet');
       closeModal('shortcuts');
       closeModal('relevo');
+      closeModal('weather');
     }
   });
 }

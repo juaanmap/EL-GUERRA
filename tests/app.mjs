@@ -67,6 +67,10 @@ async function openApp(browser, { rol, width }) {
       calls.push({ name: 'equipo', method: 'POST', body: req.postDataJSON() });
       return json({ ok: true, clave: 'abcd-efgh-jkmn' });
     }
+    if (url.pathname.endsWith('/functions/v1/tiempo')) {
+      const skies = ['Cubierto con lluvia', 'Despejado', 'Intervalos nubosos', 'Nuboso con tormenta', 'Niebla', 'Cubierto con nieve', '<b>Raro</b>'];
+      return json({ ok: true, municipio: 'Huétor Vega', consultado: new Date().toISOString(), dias: skies.map((cielo, i) => ({ fecha: day(i), cielo, lluvia: i ? i * 5 : 80, mediodia: i ? null : 80, noche: i ? null : 15, max: 14 + i, min: i - 2 })) });
+    }
     const [, rpc, name] = url.pathname.match(/\/rest\/v1\/(rpc\/)?(\w+)/) || [];
     if (!name) return route.abort();
     if (req.method() !== 'GET' && req.method() !== 'HEAD') calls.push({ name, method: req.method(), body: req.postDataJSON() });
@@ -105,6 +109,16 @@ async function boss(browser, width) {
   await page.click('#btn-mediodia');
   const list = page.locator(width < 768 ? '#bookings-mobile-list' : '#bookings-tbody');
   await list.getByText('Peña con un nombre').waitFor();
+
+  // El día y el tiempo, y los 7 días al pulsar
+  const weather = page.locator('[data-weather-open]').filter({ visible: true });
+  await weather.getByText('Lluvia 80 %').waitFor();
+  assert.match(await weather.textContent(), /14°[\s\S]*-2°/);
+  await weather.click();
+  assert.equal(await page.locator('#weather-days li').count(), 7);
+  await page.locator('#weather-days').getByText('<b>Raro</b>').waitFor();
+  await checkFits(page, `el tiempo, ${width}px`);
+  await page.click('[data-close-modal="weather"]');
 
   // Avisos de WhatsApp: siguen hasta pulsar Visto
   await page.locator('#booking-alerts').getByText('Cancelada por WhatsApp: Se <b>fue</b>, 5 personas').waitFor();

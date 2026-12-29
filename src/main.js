@@ -31,6 +31,7 @@ import { initAdminNav } from './modules/adminNav.js';
 import { initRain } from './modules/rain.js';
 import { initPrint } from './modules/print.js';
 import { initAvisos } from './modules/avisos.js';
+import { initTiempo } from './modules/tiempo.js';
 import { initVoiceDemo } from './modules/voiceDemo.js';
 import { initGlobalUI } from './modules/ui.js';
 
@@ -63,6 +64,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initTeam();
   initRelevo();
   initHealth();
+  initTiempo();
   initShortcuts();
   initServiceClock();
 

@@ -1,0 +1,142 @@
+// src/modules/tiempo.js — El día que es y el tiempo de los próximos 7 días (AEMET, a través de la función "tiempo")
+import { getDB } from './auth.js';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
+import { escapeHTML } from '../utils/dom.js';
+import { getLocalDateString } from '../utils/date.js';
+import { normalizeText } from '../utils/text.js';
+import { readJSON, writeJSON } from '../utils/offlineStorage.js';
+import { icon } from '../utils/icons.js';
+
+const KEY = 'elguerra_tiempo';
+const FRESH_MS = 60 * 60 * 1000;
+const RETRY_MS = 10 * 60 * 1000;
+const RAIN_ALERT = 50; // % a partir del cual la lluvia se resalta
+
+const LOOKS = {
+  sol: ['sun', 'text-[var(--eg-ochre)]'],
+  claros: ['cloudSun', 'text-[var(--eg-ochre)]'],
+  nubes: ['cloud', 'text-[var(--eg-ink-soft)]'],
+  lluvia: ['cloudRain', 'text-sky-700'],
+  tormenta: ['cloudLightning', 'text-sky-700'],
+  nieve: ['snowflake', 'text-sky-700'],
+  niebla: ['cloudFog', 'text-[var(--eg-ink-soft)]'],
+};
+
+let weather = readJSON(KEY); // { municipio, dias, consultado }
+let triedAt = 0;
+let loading = false;
+
+/** El dibujo sale de la descripción de AEMET: "Intervalos nubosos con lluvia escasa" → lluvia. */
+export function getLook(sky) {
+  const s = normalizeText(sky);
+  if (!s) return '';
+  if (/torment/.test(s)) return 'tormenta';
+  if (/niev|nevad/.test(s)) return 'nieve';
+  if (/lluvi|chubasc|llovizn/.test(s)) return 'lluvia';
+  if (/niebla|bruma|calima|polvo/.test(s)) return 'niebla';
+  if (/despejado|soleado/.test(s)) return 'sol';
+  return /poco nuboso|intervalos|nubes altas/.test(s) ? 'claros' : 'nubes';
+}
+
+/** De hoy en adelante, como mucho 7. Lo que se guardó ayer sigue valiendo para hoy. */
+export function getNextDays(data, today = getLocalDateString()) {
+  return (Array.isArray(data?.dias) ? data.dias : []).filter(d => d?.fecha >= today).sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(0, 7);
+}
+
+const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
+const degrees = (v) => (isNumber(v) ? `${Math.round(v)}°` : '–');
+const percent = (v) => (isNumber(v) ? `${Math.round(v)} %` : '–');
+const formatDay = (iso, options) => new Intl.DateTimeFormat('es-ES', options).format(new Date(`${iso}T12:00:00`));
+const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+function picture(sky, cls) {
+  const look = LOOKS[getLook(sky)];
+  return look ? icon(look[0], `${cls} shrink-0 ${look[1]}`) : '';
+}
+
+export function buttonHTML(day, today = getLocalDateString()) {
+  const date = capital(formatDay(today, { weekday: 'long', day: 'numeric', month: 'long' }));
+  if (day?.fecha !== today) return `<span class="font-semibold">${escapeHTML(date)}</span>`;
+  const rainy = day.lluvia >= RAIN_ALERT;
+  return `
+    ${picture(day.cielo, 'w-7 h-7')}
+    <span class="min-w-0">
+      <span class="block font-semibold truncate">${escapeHTML(date)}</span>
+      <span class="block text-[var(--eg-ink-soft)] tabular-nums whitespace-nowrap"><strong class="text-[var(--eg-ink)]">${degrees(day.max)}</strong> / ${degrees(day.min)}${isNumber(day.lluvia) ? ` · <span class="${rainy ? 'font-semibold text-sky-700' : ''}">Lluvia ${percent(day.lluvia)}</span>` : ''}</span>
+    </span>`;
+}
+
+export function daysHTML(days, today = getLocalDateString()) {
+  return `<ul class="divide-y divide-[var(--eg-border)]">${days.map(d => {
+    const name = d.fecha === today ? 'Hoy' : capital(formatDay(d.fecha, { weekday: 'long' }));
+    const rainy = d.lluvia >= RAIN_ALERT;
+    // Por turnos solo si cambia algo respecto al día entero (AEMET lo da para los primeros días)
+    const shifts = d.lluvia > 0 ? [['Mediodía', d.mediodia], ['Noche', d.noche]].filter(([, v]) => isNumber(v)).map(([t, v]) => `${t} ${percent(v)}`).join(' · ') : '';
+    return `
+      <li class="py-3 flex items-center gap-3 text-[var(--eg-ink)]">
+        ${picture(d.cielo, 'w-9 h-9') || '<span class="w-9 shrink-0"></span>'}
+        <span class="flex-1 min-w-0">
+          <span class="block font-semibold">${escapeHTML(name)} <span class="font-normal text-[var(--eg-ink-soft)]">${escapeHTML(formatDay(d.fecha, { day: 'numeric', month: 'short' }))}</span></span>
+          <span class="block text-sm text-[var(--eg-ink-soft)]">${escapeHTML(d.cielo || 'Sin datos del cielo')}</span>
+          ${shifts ? `<span class="block text-sm text-[var(--eg-ink-soft)] tabular-nums">Lluvia: ${shifts}</span>` : ''}
+        </span>
+        <span class="shrink-0 text-right tabular-nums">
+          <span class="block"><strong class="text-lg">${degrees(d.max)}</strong> <span class="text-[var(--eg-ink-soft)]">/ ${degrees(d.min)}</span></span>
+          <span class="block text-sm ${rainy ? 'font-semibold text-sky-700' : 'text-[var(--eg-ink-soft)]'}">Lluvia ${percent(d.lluvia)}</span>
+        </span>
+      </li>`;
+  }).join('')}</ul>`;
+}
+
+function render() {
+  const today = getLocalDateString();
+  const days = getNextDays(weather, today);
+  document.querySelectorAll('[data-weather-open]').forEach(btn => { btn.innerHTML = buttonHTML(days[0], today); });
+  const hour = weather?.consultado ? new Date(weather.consultado).toLocaleString('es-ES', { weekday: 'long', hour: '2-digit', minute: '2-digit' }) : '';
+  document.getElementById('weather-place').textContent = days.length > 0 ? `${weather.municipio || 'Granada'} · Consultado el ${hour}` : '';
+  document.getElementById('weather-days').innerHTML = days.length > 0
+    ? daysHTML(days, today)
+    : `<p class="py-4 text-sm text-[var(--eg-ink-soft)]">${loading ? 'Consultando a AEMET...' : 'Ahora mismo no hay previsión. La app lo vuelve a intentar sola.'}</p>`;
+}
+
+/** Como mucho una consulta por hora; si falla, se queda la última y se prueba a los 10 minutos. */
+async function loadWeather() {
+  const age = Date.now() - new Date(weather?.leido || 0).getTime();
+  if (loading || age < FRESH_MS || Date.now() - triedAt < RETRY_MS || !navigator.onLine) return;
+  const { data: { session } = {} } = await (getDB()?.auth.getSession() ?? { data: {} });
+  if (!session || loading) return;
+  loading = true;
+  triedAt = Date.now();
+  render();
+  try {
+    const res = await fetch(`${SUPABASE_URL}/functions/v1/tiempo`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${session.access_token}`, apikey: SUPABASE_ANON_KEY },
+      signal: AbortSignal.timeout(20_000),
+    });
+    const body = await res.json();
+    if (res.ok && getNextDays(body).length > 0) {
+      weather = { municipio: body.municipio, dias: body.dias, consultado: body.consultado, leido: new Date().toISOString() };
+      writeJSON(KEY, weather);
+    }
+  } catch {
+    // Sin previsión se trabaja igual: no molesta con un aviso
+  } finally {
+    loading = false;
+    render();
+  }
+}
+
+export function initTiempo() {
+  render();
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-weather-open]')) return;
+    document.getElementById('weather-modal').classList.remove('hidden');
+    loadWeather();
+  });
+  document.addEventListener('stores:updated', loadWeather);
+  setInterval(() => { render(); loadWeather(); }, 60_000); // a medianoche cambia el día
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') { render(); loadWeather(); }
+  });
+}
