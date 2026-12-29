@@ -1,6 +1,6 @@
 // El tiempo: lo que se lee de AEMET por sus dos vías y cómo se enseña
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getLook, getNextDays, buttonHTML, daysHTML } from '../src/modules/tiempo.js';
+import { getLook, getNextDays, buttonHTML, daysHTML, fixAccents, sourceText } from '../src/modules/tiempo.js';
 
 let handler;
 let secrets;
@@ -22,7 +22,7 @@ const JSON_DAY = [{ nombre: 'Huétor Vega', prediccion: { dia: [{
   estadoCielo: [{ value: '14', periodo: '00-24', descripcion: 'Nuboso' }],
   temperatura: { maxima: 15, minima: 0, dato: [] },
 }] } }];
-const ask = async () => { const res = await handler(new Request('https://x/tiempo', { method: 'POST' })); return { status: res.status, ...(await res.json()) }; };
+const ask = async (body) => { const res = await handler(new Request('https://x/tiempo', { method: 'POST', body: body && JSON.stringify(body) })); return { status: res.status, ...(await res.json()) }; };
 
 beforeAll(() => {
   vi.stubGlobal('Deno', { env: { get: (k) => secrets[k] }, serve: (fn) => { handler = fn; } });
@@ -59,7 +59,36 @@ describe('función tiempo', () => {
   it('si la clave ha caducado, sigue con el archivo abierto', async () => {
     secrets = { AEMET_API_KEY: 'vieja' };
     web = (url) => (url.hostname === 'opendata.aemet.es' ? new Response('{}', { status: 401 }) : latin(XML));
-    expect((await ask()).via).toBe('archivo');
+    expect(await ask()).toMatchObject({ via: 'archivo', aviso: 'clave_rechazada' });
+  });
+  it('dice por qué no usa la API: sin clave, clave mala por dentro de un 200, o caída', async () => {
+    const why = async (key, answer) => {
+      secrets = { AEMET_API_KEY: key };
+      web = (url) => (url.hostname === 'opendata.aemet.es' ? answer() : latin(XML));
+      vi.resetModules();
+      await import('../supabase/functions/tiempo/index.ts');
+      return (await ask()).aviso;
+    };
+    expect(await why('', null)).toBe('sin_clave');
+    expect(await why('mala', () => latin('{"descripcion":"API key invalido","estado":401}'))).toBe('clave_rechazada');
+    expect(await why('buena', () => new Response('', { status: 500 }))).toBe('api_no_contesta');
+    await why(' "cla\nve" ', () => new Response('', { status: 500 }));
+    expect(calls.find(([, key]) => key === 'clave')).toBeTruthy(); // pegada con comillas o saltos
+  });
+  it('«Actualizar» no espera a la hora, pero tampoco machaca a AEMET', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      await ask();
+      await ask({ forzar: true });
+      expect(calls).toHaveLength(1);
+      vi.advanceTimersByTime(61_000);
+      await ask();
+      expect(calls).toHaveLength(1);
+      await ask({ forzar: true });
+      expect(calls).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('pregunta a AEMET una vez por hora, y si no contesta lo dice', async () => {
     await ask();
@@ -73,6 +102,15 @@ describe('función tiempo', () => {
 });
 
 describe('en la app', () => {
+  it('arregla las tildes rotas y no toca las buenas', () => {
+    expect(['HuÃ©tor Vega', 'Huétor Vega', 'CÃ¡diar', 'Â', 'Ã', undefined].map(fixAccents)).toEqual(['Huétor Vega', 'Huétor Vega', 'Cádiar', 'Â', 'Ã', '']);
+  });
+  it('el motivo de no usar la API solo lo ve Dirección', () => {
+    expect(sourceText({ via: 'api' }, true)).toContain('Conectado');
+    expect(sourceText({ via: 'archivo', aviso: 'sin_clave' }, true)).toContain('AEMET_API_KEY');
+    expect(sourceText({ via: 'archivo', aviso: 'sin_clave' }, false)).not.toContain('AEMET_API_KEY');
+    expect(sourceText({ via: 'archivo' }, true)).toBe('Por el archivo abierto de AEMET.');
+  });
   it('cada cielo con su dibujo', () => {
     expect(['Despejado', 'Poco nuboso', 'Intervalos nubosos', 'Cubierto', 'Muy nuboso con lluvia escasa', 'Nuboso con tormenta y lluvia escasa', 'Cubierto con nieve', 'Calima', ''].map(getLook))
       .toEqual(['sol', 'claros', 'claros', 'nubes', 'lluvia', 'tormenta', 'nieve', 'niebla', '']);

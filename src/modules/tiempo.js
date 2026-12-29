@@ -1,5 +1,5 @@
 // src/modules/tiempo.js — El día que es y el tiempo de los próximos 7 días (AEMET, a través de la función "tiempo")
-import { getDB } from './auth.js';
+import { getDB, getCurrentUserRole } from './auth.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '../config.js';
 import { escapeHTML } from '../utils/dom.js';
 import { getLocalDateString } from '../utils/date.js';
@@ -22,7 +22,7 @@ const LOOKS = {
   niebla: ['cloudFog', 'text-[var(--eg-ink-soft)]'],
 };
 
-let weather = readJSON(KEY); // { municipio, via, dias, consultado }
+let weather = readJSON(KEY); // { municipio, via, aviso, dias, consultado }
 let triedAt = 0;
 let loading = false;
 
@@ -41,6 +41,29 @@ export function getLook(sky) {
 /** De hoy en adelante, como mucho 7. Lo que se guardó ayer sigue valiendo para hoy. */
 export function getNextDays(data, today = getLocalDateString()) {
   return (Array.isArray(data?.dias) ? data.dias : []).filter(d => d?.fecha >= today).sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(0, 7);
+}
+
+/** AEMET manda a veces las tildes mal ("HuÃ©tor"): son letras UTF-8 leídas de una en una. */
+export function fixAccents(text) {
+  const s = String(text ?? '');
+  if (!/[ÃÂ][\u0080-\u00bf]/.test(s) || /[^\u0000-\u00ff]/.test(s)) return s;
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(s, c => c.charCodeAt(0)));
+  } catch {
+    return s;
+  }
+}
+
+const NO_API = {
+  sin_clave: 'La función no encuentra la clave: en Supabase, el secreto tiene que llamarse AEMET_API_KEY.',
+  clave_rechazada: 'AEMET no acepta la clave: puede estar caducada o mal copiada.',
+  api_no_contesta: 'La API de AEMET no ha contestado; se volverá a probar.',
+};
+
+/** Por dónde han entrado los datos. El motivo de no usar la API solo le sirve a Dirección. */
+export function sourceText({ via, aviso } = {}, isBoss = false) {
+  if (via === 'api') return 'Conectado a la API de AEMET.';
+  return `Por el archivo abierto de AEMET.${isBoss && NO_API[aviso] ? ` ${NO_API[aviso]}` : ''}`;
 }
 
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -93,18 +116,21 @@ function render() {
   const days = getNextDays(weather, today);
   document.querySelectorAll('[data-weather-open]').forEach(btn => { btn.innerHTML = buttonHTML(days[0], today); });
   const hour = weather?.consultado ? new Date(weather.consultado).toLocaleString('es-ES', { weekday: 'long', hour: '2-digit', minute: '2-digit' }) : '';
-  document.getElementById('weather-place').textContent = days.length > 0 ? `${weather.municipio || 'Granada'} · Consultado el ${hour}` : '';
+  document.getElementById('weather-place').textContent = days.length > 0 ? `${fixAccents(weather.municipio) || 'Granada'} · Consultado el ${hour}` : '';
   // Para saber si la clave de la API sigue valiendo: al caducar se pasa sola al archivo abierto
-  document.getElementById('weather-via').textContent = days.length === 0 ? '' : weather.via === 'api' ? 'Conectado a la API de AEMET.' : 'Por el archivo abierto de AEMET, sin clave.';
+  document.getElementById('weather-via').textContent = days.length === 0 ? '' : sourceText(weather, getCurrentUserRole() === 'superadmin');
+  const refresh = document.getElementById('weather-refresh');
+  refresh.disabled = loading;
+  refresh.textContent = loading ? 'Consultando...' : 'Actualizar';
   document.getElementById('weather-days').innerHTML = days.length > 0
     ? daysHTML(days, today)
     : `<p class="py-4 text-sm text-[var(--eg-ink-soft)]">${loading ? 'Consultando a AEMET...' : 'Ahora mismo no hay previsión. La app lo vuelve a intentar sola.'}</p>`;
 }
 
 /** Como mucho una consulta por hora; si falla, se queda la última y se prueba a los 10 minutos. */
-async function loadWeather() {
+async function loadWeather({ force = false } = {}) {
   const age = Date.now() - new Date(weather?.leido || 0).getTime();
-  if (loading || age < FRESH_MS || Date.now() - triedAt < RETRY_MS || !navigator.onLine) return;
+  if (loading || !navigator.onLine || (!force && (age < FRESH_MS || Date.now() - triedAt < RETRY_MS))) return;
   const { data: { session } = {} } = await (getDB()?.auth.getSession() ?? { data: {} });
   if (!session || loading) return;
   loading = true;
@@ -113,12 +139,13 @@ async function loadWeather() {
   try {
     const res = await fetch(`${SUPABASE_URL}/functions/v1/tiempo`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${session.access_token}`, apikey: SUPABASE_ANON_KEY },
-      signal: AbortSignal.timeout(20_000),
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, apikey: SUPABASE_ANON_KEY },
+      body: JSON.stringify({ forzar: force }),
+      signal: AbortSignal.timeout(40_000),
     });
     const body = await res.json();
     if (res.ok && getNextDays(body).length > 0) {
-      weather = { municipio: body.municipio, via: body.via, dias: body.dias, consultado: body.consultado, leido: new Date().toISOString() };
+      weather = { municipio: fixAccents(body.municipio), via: body.via, aviso: body.aviso, dias: body.dias.map(d => ({ ...d, cielo: fixAccents(d.cielo) })), consultado: body.consultado, leido: new Date().toISOString() };
       writeJSON(KEY, weather);
     }
   } catch {
@@ -136,7 +163,8 @@ export function initTiempo() {
     document.getElementById('weather-modal').classList.remove('hidden');
     loadWeather();
   });
-  document.addEventListener('stores:updated', loadWeather);
+  document.getElementById('weather-refresh').addEventListener('click', () => loadWeather({ force: true }));
+  document.addEventListener('stores:updated', () => loadWeather());
   setInterval(() => { render(); loadWeather(); }, 60_000); // a medianoche cambia el día
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') { render(); loadWeather(); }

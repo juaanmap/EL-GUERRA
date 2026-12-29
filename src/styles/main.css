@@ -485,3 +485,6 @@ html.dark-mode body {
 }
 .eg-fold-button[open] > summary { font-size: 0; }
 .eg-fold-button[open] > summary::after { content: 'Cerrar'; font-size: 1.125rem; }
+
+/* De noche, barras de desplazamiento oscuras también en Windows */
+html:has(body.dark-mode), .dark-mode, .dark-mode * { scrollbar-color: #5a4f46 #1a1613; }

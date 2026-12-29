@@ -68,8 +68,9 @@ async function openApp(browser, { rol, width }) {
       return json({ ok: true, clave: 'abcd-efgh-jkmn' });
     }
     if (url.pathname.endsWith('/functions/v1/tiempo')) {
+      calls.push({ name: 'tiempo', method: 'POST', body: req.postDataJSON() });
       const skies = ['Cubierto con lluvia', 'Despejado', 'Intervalos nubosos', 'Nuboso con tormenta', 'Niebla', 'Cubierto con nieve', '<b>Raro</b>'];
-      return json({ ok: true, municipio: 'Huétor Vega', via: 'api', consultado: new Date().toISOString(), dias: skies.map((cielo, i) => ({ fecha: day(i), cielo, lluvia: i ? i * 5 : 80, mediodia: i ? null : 80, noche: i ? null : 15, max: 14 + i, min: i - 2 })) });
+      return json({ ok: true, municipio: 'HuÃ©tor Vega', via: 'api', consultado: new Date().toISOString(), dias: skies.map((cielo, i) => ({ fecha: day(i), cielo, lluvia: i ? i * 5 : 80, mediodia: i ? null : 80, noche: i ? null : 15, max: 14 + i, min: i - 2 })) });
     }
     const [, rpc, name] = url.pathname.match(/\/rest\/v1\/(rpc\/)?(\w+)/) || [];
     if (!name) return route.abort();
@@ -118,6 +119,9 @@ async function boss(browser, width) {
   assert.equal(await page.locator('#weather-days li').count(), 7);
   await page.locator('#weather-days').getByText('<b>Raro</b>').waitFor();
   await page.locator('#weather-via').getByText('Conectado a la API de AEMET').waitFor();
+  await page.locator('#weather-place').getByText('Huétor Vega').waitFor();
+  await page.click('#weather-refresh');
+  await call('tiempo', (b) => b.forzar === true);
   await checkFits(page, `el tiempo, ${width}px`);
   await page.click('[data-close-modal="weather"]');
 

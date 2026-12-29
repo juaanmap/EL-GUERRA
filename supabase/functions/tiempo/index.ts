@@ -12,7 +12,7 @@ const FRESH_MS = 60 * 60 * 1000; // AEMET cambia la previsión unas pocas veces 
 
 type Slot = { periodo: string; valor: string };
 type RawDay = { fecha: string; cielo: Slot[]; lluvia: Slot[]; max: string; min: string };
-type Forecast = { municipio: string; via: string; dias: unknown[] };
+type Forecast = { municipio: string; via: string; aviso?: string; dias: unknown[] };
 let saved: { at: number; forecast: Forecast } | null = null;
 
 const reply = (body: unknown, status = 200) =>
@@ -20,7 +20,7 @@ const reply = (body: unknown, status = 200) =>
 
 /** AEMET suele mandar los textos en ISO-8859-15, no en UTF-8. */
 async function getText(url: string, headers: Record<string, string> = {}): Promise<string> {
-  const res = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
+  const res = await fetch(url, { headers, signal: AbortSignal.timeout(12_000) });
   if (!res.ok) throw new Error(`AEMET responde ${res.status}`);
   const bytes = await res.arrayBuffer();
   try {
@@ -57,8 +57,10 @@ const fromJson = (list: any[] = [], field: string): Slot[] => list.map((s) => ({
 
 async function fromApi(town: string, key: string): Promise<Forecast> {
   const first = JSON.parse(await getText(`https://opendata.aemet.es/opendata/api/prediccion/especifica/municipio/diaria/${town}`, { api_key: key }));
-  const link = new URL(String(first.datos ?? '')); // AEMET contesta primero con la dirección de los datos
-  if (link.hostname !== 'opendata.aemet.es') throw new Error(`AEMET no ha dado los datos (${first.estado ?? 'sin estado'})`);
+  // AEMET contesta primero con la dirección de los datos. Con una clave mala puede mandar un 200 y el 401 por dentro
+  if (!first.datos) throw new Error(`AEMET responde ${first.estado ?? 'sin datos'}`);
+  const link = new URL(String(first.datos));
+  if (link.hostname !== 'opendata.aemet.es') throw new Error('AEMET da una dirección desconocida');
   const [data] = JSON.parse(await getText(link.href));
   return {
     municipio: String(data.nombre ?? ''),
@@ -96,15 +98,19 @@ async function fromFile(town: string): Promise<Forecast> {
 
 async function getForecast(): Promise<Forecast> {
   const town = /^\d{5}$/.test(env('AEMET_MUNICIPIO')) ? env('AEMET_MUNICIPIO') : '18101';
-  const key = env('AEMET_API_KEY');
+  const key = env('AEMET_API_KEY').replace(/[\s"']/g, ''); // por si se ha pegado con comillas o saltos de línea
+  let aviso = key ? '' : 'sin_clave';
   const ways = [...(key ? [() => fromApi(town, key)] : []), () => fromFile(town)];
   for (const way of ways) {
     try {
       const forecast = await way();
-      if (forecast.dias.length > 0) return forecast;
+      if (forecast.dias.length > 0) return { ...forecast, aviso: forecast.via === 'api' ? '' : aviso };
       console.error('AEMET: la previsión ha llegado vacía');
+      aviso ||= 'api_no_contesta';
     } catch (err) {
-      console.error('AEMET:', err instanceof Error ? err.message : err);
+      const why = err instanceof Error ? err.message : String(err);
+      console.error('AEMET:', why);
+      aviso ||= /\b40[13]\b/.test(why) ? 'clave_rechazada' : 'api_no_contesta';
     }
   }
   throw new Error('sin previsión');
@@ -112,7 +118,9 @@ async function getForecast(): Promise<Forecast> {
 
 Deno.serve(async (req: Request) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
-  if (!saved || Date.now() - saved.at > FRESH_MS) {
+  // «Actualizar» pregunta otra vez, como mucho una por minuto
+  const { forzar } = await req.json().catch(() => ({}));
+  if (!saved || Date.now() - saved.at > (forzar === true ? 60_000 : FRESH_MS)) {
     try {
       saved = { at: Date.now(), forecast: await getForecast() };
     } catch {
