@@ -15,6 +15,7 @@ export const BACKUP_TABLES = [
   'reservas_avisos',
   'lista_espera',
   'notas_relevo',
+  'avisos_equipo',
   'bebidas_proveedores',
   'bebidas_ubicaciones',
   'bebidas_productos',
@@ -30,9 +31,10 @@ export const BACKUP_TABLES = [
 ];
 
 // Pueden no existir todavía (falta ejecutar su SQL)
-export const OPTIONAL_TABLES = ['notas_relevo', 'temporadas', 'dias_especiales', 'asistente_respuestas', 'asistente_pendientes', 'reservas_impresas', 'reservas_avisos'];
+export const OPTIONAL_TABLES = ['notas_relevo', 'temporadas', 'dias_especiales', 'asistente_respuestas', 'asistente_pendientes', 'reservas_impresas', 'reservas_avisos', 'avisos_equipo'];
 
-// Solo sirven un rato: conversaciones de WhatsApp a medias y claves contra apuntes repetidos
-export const SKIPPED_TABLES = ['whatsapp_mensajes', 'whatsapp_sesiones', 'bebidas_operaciones'];
+// Solo sirven un rato: conversaciones de WhatsApp a medias y claves contra apuntes repetidos.
+// Las notificaciones se vuelven a activar en cada móvil, y su clave privada no debe salir en una copia.
+export const SKIPPED_TABLES = ['whatsapp_mensajes', 'whatsapp_sesiones', 'bebidas_operaciones', 'avisos_dispositivos', 'avisos_claves'];
 
 export const keyOf = (table) => (table === 'bebidas_costes' ? 'producto_id' : 'id');

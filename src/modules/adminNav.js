@@ -12,8 +12,12 @@ export function showAdminSection(name) {
   });
 }
 
+const counts = {}; // por apartado, lo que suma cada módulo
+
 /** Cuántas cosas hay por mirar en un apartado. */
-export function setAdminBadge(name, count) {
+export function setAdminBadge(name, value, source = 'general') {
+  counts[name] = { ...counts[name], [source]: value };
+  const count = Object.values(counts[name]).reduce((a, b) => a + b, 0);
   const badge = document.getElementById(`admin-badge-${name}`);
   if (!badge) return;
   badge.textContent = count > 99 ? '99+' : String(count);
@@ -27,6 +31,6 @@ export function initAdminNav() {
   });
   document.addEventListener('session:closed', () => {
     showAdminSection('restaurante');
-    SECTIONS.forEach(s => setAdminBadge(s, 0));
+    SECTIONS.forEach((s) => { delete counts[s]; setAdminBadge(s, 0); });
   });
 }

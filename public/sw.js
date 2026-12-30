@@ -84,3 +84,27 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(cacheFirst(FONTS, new Request(request.url, { mode: 'cors', credentials: 'omit' })).catch(() => Response.error()));
   }
 });
+
+// ==================== NOTIFICACIONES ====================
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data.json(); } catch { /* llega sin texto: se avisa igual */ }
+  event.waitUntil((async () => {
+    await self.registration.showNotification(data.title || 'Algo no va bien', {
+      body: data.body || 'Míralo en Superadmin, en Fallos y mejoras.',
+      icon: 'icon-192.png',
+      lang: 'es',
+    });
+    for (const client of await self.clients.matchAll({ type: 'window' })) client.postMessage({ tipo: 'avisos' });
+  })());
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const open = (await self.clients.matchAll({ type: 'window' })).find(c => c.url.startsWith(HOME));
+    if (!open) return self.clients.openWindow(`${HOME}?ir=avisos`);
+    open.postMessage({ tipo: 'ir-avisos' });
+    return open.focus();
+  })());
+});

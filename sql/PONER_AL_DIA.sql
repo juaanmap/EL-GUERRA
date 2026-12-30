@@ -1,4 +1,4 @@
--- El Guerra · PONER AL DÍA. Junta los archivos 02c, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12 y 13: con este no hace falta ninguno de los otros.
+-- El Guerra · PONER AL DÍA. Junta los archivos 02c, 03, 04, 05, 06, 07, 08, 09, 10, 11, 12, 13 y 14: con este no hace falta ninguno de los otros.
 -- Se puede ejecutar varias veces. No borra datos. Si algo falla, no se aplica nada.
 begin;
 
@@ -856,11 +856,61 @@ update public.bebidas_camara_lotes l set caducidad = date '2099-12-31'
 from public.bebidas_productos p
 where p.id = l.producto_id and p.familia = 'Destilados' and l.caducidad <> date '2099-12-31';
 
+-- ==================== 14_algo_no_va_bien ====================
+-- Lo que escribe el equipo. Quién lo escribe lo pone la base de datos, no la app
+create table if not exists public.avisos_equipo (
+  id bigint generated always as identity primary key,
+  tenant_id text not null,
+  texto text not null check (length(trim(texto)) between 1 and 500),
+  vista text not null default '' check (length(vista) <= 40),
+  dispositivo text not null default '' check (length(dispositivo) <= 80),
+  autor text not null default coalesce(auth.jwt() ->> 'email', ''),
+  ocurrido_en timestamptz not null default now(), -- sin cobertura se escribe antes de poder mandarse
+  notificado boolean not null default false,
+  resuelto boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create index if not exists avisos_equipo_idx on public.avisos_equipo (tenant_id, resuelto, ocurrido_en);
+alter table public.avisos_equipo enable row level security;
+drop policy if exists avisos_equipo_escribir on public.avisos_equipo;
+create policy avisos_equipo_escribir on public.avisos_equipo for insert to authenticated
+  with check (tenant_id = public.current_tenant_id());
+drop policy if exists avisos_equipo_leer on public.avisos_equipo;
+create policy avisos_equipo_leer on public.avisos_equipo for select to authenticated
+  using (tenant_id = public.current_tenant_id() and public.current_user_role() = 'superadmin');
+drop policy if exists avisos_equipo_resolver on public.avisos_equipo;
+create policy avisos_equipo_resolver on public.avisos_equipo for update to authenticated
+  using (tenant_id = public.current_tenant_id() and public.current_user_role() = 'superadmin')
+  with check (tenant_id = public.current_tenant_id() and public.current_user_role() = 'superadmin');
+revoke all on public.avisos_equipo from anon, authenticated;
+grant select on public.avisos_equipo to authenticated;
+grant insert (tenant_id, texto, vista, dispositivo, ocurrido_en) on public.avisos_equipo to authenticated;
+grant update (resuelto) on public.avisos_equipo to authenticated;
+
+-- Móviles que reciben notificaciones y la clave con la que se firman. Solo los toca la función "avisos"
+create table if not exists public.avisos_dispositivos (
+  endpoint text primary key,
+  tenant_id text not null,
+  user_id uuid not null references auth.users (id) on delete cascade,
+  p256dh text not null,
+  auth text not null,
+  created_at timestamptz not null default now()
+);
+alter table public.avisos_dispositivos enable row level security;
+revoke all on public.avisos_dispositivos from anon, authenticated;
+create table if not exists public.avisos_claves (
+  tenant_id text primary key,
+  publica text not null,
+  privada jsonb not null
+);
+alter table public.avisos_claves enable row level security;
+revoke all on public.avisos_claves from anon, authenticated;
+
 commit;
 
 notify pgrst, 'reload schema';
 
--- Deben salir seis filas con "listo" y la última con 0
+-- Deben salir varias filas con "listo" y la última con 0
 select 'Permisos de stock' as que, case when not has_table_privilege('authenticated', 'public.bebidas_camara_lotes', 'delete')
   and not has_table_privilege('anon', 'public.reservas', 'select') then 'listo' else 'FALTA' end as resultado
 union all
@@ -882,6 +932,8 @@ union all
 select 'Impresión y avisos', case when to_regclass('public.reservas_avisos') is not null then 'listo' else 'FALTA' end
 union all
 select 'Enfermería y dibujos', case when exists (select 1 from pg_trigger where tgname = 'trg_destilado_sin_caducidad') then 'listo' else 'FALTA' end
+union all
+select 'Algo no va bien', case when to_regclass('public.avisos_equipo') is not null then 'listo' else 'FALTA' end
 union all
 select 'Reservas futuras fuera de horario', count(*)::text
 from public.reservas r cross join lateral public.horario_turno(r.tenant_id, r.fecha, r.turno) h

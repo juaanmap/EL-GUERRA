@@ -9,6 +9,7 @@ const MODAL_IDS = {
   shortcuts: 'shortcuts-modal',
   relevo: 'relevo-modal',
   weather: 'weather-modal',
+  problem: 'problem-modal',
 };
 
 const TAB_META = {
@@ -84,6 +85,7 @@ export function initGlobalUI() {
       closeModal('shortcuts');
       closeModal('relevo');
       closeModal('weather');
+      closeModal('problem');
     }
   });
 }

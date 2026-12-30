@@ -206,18 +206,31 @@ select prueba.falla('ni en otro restaurante', $$insert into reservas_impresas (t
 select prueba.igual('sala no ve los pendientes del asistente', (select count(*)::int from asistente_pendientes), 0);
 select prueba.falla('sala no las escribe', $$insert into asistente_respuestas (tenant_id, tema, respuesta) values ('el-guerra-granada', 'Mascotas', 'No')$$);
 
+select prueba.funciona('sala avisa de que algo no va bien', $$insert into avisos_equipo (tenant_id, texto, vista) values ('el-guerra-granada', 'No guarda', 'servicio')$$);
+select prueba.igual('pero no lee los avisos', (select count(*)::int from avisos_equipo), 0);
+select prueba.falla('ni firma por otro', $$insert into avisos_equipo (tenant_id, texto, autor) values ('el-guerra-granada', 'x', 'jefe@x.es')$$);
+select prueba.falla('ni avisa a otro restaurante', $$insert into avisos_equipo (tenant_id, texto) values ('otro', 'x')$$);
+select prueba.falla('ni manda uno vacío', $$insert into avisos_equipo (tenant_id, texto) values ('el-guerra-granada', '  ')$$);
+select prueba.entrar(2);
+select prueba.igual('dirección lo ve con su autor', (select texto || autor || notificado from avisos_equipo), 'No guardau1@x.esfalse');
+select prueba.falla('dirección no toca el texto', $$update avisos_equipo set texto = 'x'$$);
+select prueba.falla('nadie lee la clave de firmar', $$select * from avisos_claves$$);
+select prueba.falla('ni los móviles', $$select * from avisos_dispositivos$$);
+select prueba.funciona('y lo da por hecho', $$update avisos_equipo set resuelto = true$$);
+
 -- ========== OTRO RESTAURANTE Y SIN SESIÓN ==========
 select prueba.entrar(3);
 select prueba.igual('otro restaurante no ve reservas', (select count(*)::int from reservas), 0);
 select prueba.igual('ni clientes', (select count(*)::int from clientes), 0);
 select prueba.igual('ni stock', (select count(*)::int from bebidas_camara_lotes), 0);
 select prueba.igual('ni horarios', (select count(*)::int from dias_especiales), 0);
+select prueba.igual('ni avisos del equipo', (select count(*)::int from avisos_equipo), 0);
 select prueba.igual('ni copias', (select count(*)::int from storage.objects), 0);
 reset role;
 select set_config('request.jwt.claims', '', false);
 set role anon;
 do $$ declare t text; begin
-  foreach t in array array['reservas', 'clientes', 'perfiles', 'bebidas_camara_lotes', 'notas_relevo', 'daily_reports', 'dias_especiales', 'temporadas', 'asistente_respuestas', 'asistente_pendientes', 'reservas_impresas', 'reservas_avisos'] loop
+  foreach t in array array['reservas', 'clientes', 'perfiles', 'bebidas_camara_lotes', 'notas_relevo', 'daily_reports', 'dias_especiales', 'temporadas', 'asistente_respuestas', 'asistente_pendientes', 'reservas_impresas', 'reservas_avisos', 'avisos_equipo', 'avisos_claves', 'avisos_dispositivos'] loop
     perform prueba.falla('leer ' || t || ' sin sesión', 'select * from ' || t);
   end loop;
 end $$;

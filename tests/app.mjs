@@ -29,6 +29,8 @@ function makeDB(rol) {
     reservas_impresas: [{ reserva_id: 9, fecha: day(), turno: 'Mediodía', tipo: 'papel', huella: 'x', impresa_en: new Date().toISOString(), reservas: { ...base, id: 9, hora: '14:00', nombre: 'Se <b>fue</b>', estado: 'Cancelada', personas: 5 } }],
     reservas_avisos: [{ id: 3, tipo: 'cancelada', detalle: '', created_at: new Date().toISOString(), reservas: { ...base, hora: '14:00', nombre: 'Se <b>fue</b>', personas: 5 } }],
     asistente_pendientes: [{ id: 4, tipo: 'pregunta', texto: '¿Ponen el fútbol? <b>', telefono: '', veces: 3, ultima: new Date().toISOString() }, { id: 5, tipo: 'sin_atender', texto: 'Token', telefono: '34600111222', veces: 1, ultima: new Date().toISOString() }],
+    avisos_equipo: [{ id: 8, texto: 'No guarda <b>', vista: 'stock', dispositivo: 'Movil', autor: 'ana@x.es', ocurrido_en: new Date().toISOString() }],
+    app_logs: [['Error 500 <b>', 'ana@x.es'], ['De otra persona', 'luis@x.es']].map(([mensaje, usuario_email], i) => ({ id: i + 1, nivel: 'error', origen: 'x', mensaje, usuario_email, resuelto: false, vista: 'stock', dispositivo: 'Movil', created_at: new Date().toISOString() })),
     asistente_respuestas: [{ id: 1, tema: 'Mascotas <b>', respuesta: 'Sí, en la terraza' }],
     dias_especiales: [{ id: 1, fecha: day(3), nombre: 'Fiesta <b>local</b>', mediodia: false, noche: true, mediodia_desde: '13:30:00', mediodia_hasta: '16:00:00', noche_desde: '19:30:00', noche_hasta: '22:00:00' }],
     lista_espera: [{ ...base, id: 1, hora: '14:00', nombre: 'Lola', personas: 2 }],
@@ -65,6 +67,10 @@ async function openApp(browser, { rol, width }) {
       const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
       const exp = Math.floor(Date.now() / 1000) + 3600;
       return json({ access_token: `${b64({ alg: 'HS256' })}.${b64({ sub: 'u1', exp, role: 'authenticated' })}.x`, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: 'r', user });
+    }
+    if (url.pathname.endsWith('/functions/v1/avisos')) {
+      calls.push({ name: 'avisos', method: 'POST', body: req.postDataJSON() });
+      return json({ ok: true, enviados: 1 });
     }
     if (url.pathname.endsWith('/functions/v1/equipo')) {
       calls.push({ name: 'equipo', method: 'POST', body: req.postDataJSON() });
@@ -327,6 +333,18 @@ async function boss(browser, width) {
     assert.equal(await page.locator('[id^="admin-section-"]:visible').count(), 1, 'en Superadmin solo se ve un apartado');
     await checkFits(page, `Superadmin, ${name}, ${width}px`);
   }
+  // Algo no va bien: lo que contó el equipo, con los fallos de esa persona y sin los de otras
+  await page.click('[data-admin-section="fallos"]');
+  const problems = page.locator('#admin-problems-card');
+  await problems.getByText('No guarda <b>').waitFor();
+  assert.match(await problems.locator('#problems-list').innerText(), /Stock · Movil · ana@x\.es[\s\S]*Error 500 <b>/);
+  assert.equal(await problems.getByText('De otra persona').count(), 0);
+  assert.equal(await page.locator(width < 768 ? '#mobile-badge-avisos' : '#badge-avisos').textContent(), '1');
+  await problems.locator('[data-push-action="on"]').waitFor();
+  await checkFits(page, `avisos del equipo, ${width}px`);
+  await problems.locator('[data-problem-action="done"]').click();
+  assert.deepEqual(await call('avisos_equipo'), { resuelto: true });
+  await page.click('[data-admin-section="restaurante"]');
   await page.fill('#team-email', 'eva@x.es');
   await page.click('#team-save');
   assert.deepEqual(await call('equipo'), { accion: 'crear', email: 'eva@x.es', rol: 'sala' });
@@ -452,12 +470,21 @@ async function boss(browser, width) {
 }
 
 async function staff(browser) {
-  const { page, errors, tab, context } = await openApp(browser, { rol: 'sala', width: 390 });
+  const { page, errors, call, tab, context } = await openApp(browser, { rol: 'sala', width: 390 });
   await tab('stock');
   await page.click('[data-stock-action="toggle-family"][data-family="Cervezas"]');
   await page.locator('#view-stock').getByText('Alhambra Especial').filter({ visible: true }).first().waitFor();
   assert.equal(await page.locator('#mobile-tab-admin').isVisible(), false, 'sala no debe ver Dirección');
   assert.equal(await page.locator('#view-stock').getByText('Proveedores').filter({ visible: true }).count(), 0, 'sala no debe ver Proveedores');
+  // Algo no va bien: siempre a mano, se guarda y avisa a Dirección
+  await page.click('#mobile-bottom-nav [data-problem-open]');
+  await page.fill('#problem-text', 'No me deja contar');
+  await checkFits(page, 'Algo no va bien');
+  await page.click('#problem-send');
+  const problem = await call('avisos_equipo');
+  assert.deepEqual([problem.texto, problem.vista, problem.tenant_id, 'autor' in problem], ['No me deja contar', 'stock', TENANT, false]);
+  assert.deepEqual(await call('avisos'), { accion: 'avisar' });
+  assert.equal(await page.locator('#problem-modal').isVisible(), false);
   assert.deepEqual(errors, []);
   await context.close();
 }

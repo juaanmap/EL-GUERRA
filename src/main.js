@@ -22,6 +22,8 @@ import { initTeam } from './modules/equipo.js';
 import { initHorarios } from './modules/horarios.js';
 import { initPreparar } from './modules/preparar.js';
 import { initRelevo } from './modules/relevo.js';
+import { initNotificaciones } from './modules/notificaciones.js';
+import { initProblemas } from './modules/problemas.js';
 import { initHealth } from './modules/health.js';
 import { initServiceClock } from './modules/serviceClock.js';
 import { initShortcuts } from './modules/shortcuts.js';
@@ -68,6 +70,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   initTeam();
   initRelevo();
   initHealth();
+  initNotificaciones();
+  initProblemas();
   initTiempo();
   initShortcuts();
   initServiceClock();

@@ -12,7 +12,7 @@ let initialized = false;
 let flushing = false;
 const recentFingerprints = new Map();
 
-function getActiveViewName() {
+export function getActiveViewName() {
   for (const name of ['servicio', 'stock', 'crm', 'admin']) {
     const el = document.getElementById('view-' + name);
     if (el && !el.classList.contains('hidden')) return name;
@@ -20,7 +20,7 @@ function getActiveViewName() {
   return 'login';
 }
 
-function getDeviceTag() {
+export function getDeviceTag() {
   const isMobile = window.innerWidth < 768;
   const standalone = window.matchMedia?.('(display-mode: standalone)').matches ? 'PWA' : 'Web';
   return `${isMobile ? 'Movil' : 'PC'} · ${standalone} (${window.innerWidth}px)`;

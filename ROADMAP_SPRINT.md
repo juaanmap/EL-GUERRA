@@ -58,7 +58,7 @@ Tareas sacadas de la revisión del código. Se hacen en orden, salvo que Direcci
 El 28/12/2026 hay 1 cuenta, 20 reservas, 14 clientes y ningún frigo contado: la app está lista, pero el equipo todavía no trabaja con ella. Esto va antes que cualquier otra mejora.
 
 - [x] **29. Dar de alta al equipo desde Dirección. [función]** Alta con clave provisional que se cambia al entrar, clave nueva, cambio de permiso y quitar el acceso. Nadie puede tocar su propia cuenta, así siempre queda alguien de Dirección. **Hay que crear la función `equipo` en Supabase** con `supabase/functions/equipo/index.ts`. *(`equipo.js`)*
-- [ ] **30. Botón "Algo no va bien".** Pendiente de que el dueño lo apruebe. Cualquiera escribe una línea desde el móvil y Dirección la ve con la pantalla en la que estaba.
+- [x] **30. Botón «Algo no va bien», con notificación al móvil. [SQL] [función]** «Avisar» en la barra del móvil y en el lateral del PC. Se escribe una línea y Dirección la ve en Superadmin > Fallos y mejoras con hora, pantalla, aparato, cuenta y los fallos técnicos de esa persona en esos minutos. Sin cobertura se guarda y se manda después. Dirección activa las notificaciones en cada aparato (en iPhone, con la app en la pantalla de inicio); van cifradas y sin teléfonos. **Hay que ejecutar `sql/14_algo_no_va_bien.sql` y crear la función `avisos`.** *(`src/modules/problemas.js`, `src/modules/notificaciones.js`, `supabase/functions/avisos`)*
 - [ ] **31. Puesta en marcha (dueño y equipo).** El primer conteo de cámara y frigos se hace a mano, y de ahí sale cómo mejorarlo. Pasar las reservas apuntadas en papel y hacer una semana con papel y app a la vez.
 
 ## Bloque H · Reservas más cómodas
