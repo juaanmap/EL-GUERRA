@@ -181,7 +181,7 @@ function renderStockModule(force = false) {
   if (tab !== 'apuntar' || !stockStore.isSuperadmin()) catalog = null;
   if (catalog && document.getElementById('stock-catalog-list')) {
     // Solo la lista: así no se pierde lo escrito ni el proveedor elegido
-    document.getElementById('stock-catalog-list').innerHTML = renderCatalogListHTML(catalog.query, catalog.busy);
+    document.getElementById('stock-catalog-list').innerHTML = renderCatalogListHTML(catalog);
     return;
   }
   if (!force && tab === lastRenderedTab && document.activeElement?.id === 'stock-almacen-search') {
@@ -199,7 +199,7 @@ function renderStockModule(force = false) {
   else if (tab === 'lista') contentWrap.innerHTML = renderListaView();
   else if (tab === 'proveedores') contentWrap.innerHTML = renderProveedoresView();
   else if (tab === 'frigos') contentWrap.innerHTML = renderFrigosView();
-  else if (catalog) contentWrap.innerHTML = renderCatalogoView(catalog.query, catalog.busy);
+  else if (catalog) contentWrap.innerHTML = renderCatalogoView(catalog);
   else if (stockStore.counting) {
     if (countStep && !getCountProducts(countStep.locId)[countStep.index]) countStep = null;
     contentWrap.innerHTML = renderConteoView(countDraft, countStep);
@@ -763,6 +763,8 @@ function setupDelegation() {
   });
 
   root.addEventListener('change', (e) => {
+    // Si la lista se refresca a medias, el tipo elegido no vuelve a "Cervezas"
+    if (catalog && e.target.closest('form[data-stock-form="catalog-new"]')) catalog.family = e.target.value;
     const receiveForm = e.target.closest('form[data-stock-form="receive-order"]');
     if (receiveForm) delete receiveForm.dataset.idemKey;
     if (e.target.dataset?.stockInput === 'draft-qty') renderStockModule(true);

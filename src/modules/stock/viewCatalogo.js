@@ -31,7 +31,7 @@ export function getMissing(family) {
   return CATALOG.filter(c => c.familia === family && !mine.has(drinkKey(c.nombre)));
 }
 
-export function renderCatalogoView(query, busyNames) {
+export function renderCatalogoView({ query, busy: busyNames, family }) {
   return `
     <div class="flex items-start justify-between gap-3">
       <div>
@@ -47,11 +47,11 @@ export function renderCatalogoView(query, busyNames) {
           <select id="stock-catalog-provider" class="eg-input flex-1 min-w-0 min-h-[48px] px-2">${providerOptions()}</select>
         </label>` : ''}
     </div>
-    <div id="stock-catalog-list" class="space-y-3">${renderCatalogListHTML(query, busyNames)}</div>
+    <div id="stock-catalog-list" class="space-y-3">${renderCatalogListHTML({ query, busy: busyNames, family })}</div>
   `;
 }
 
-export function renderCatalogListHTML(query, busyNames) {
+export function renderCatalogListHTML({ query, busy: busyNames, family: chosen }) {
   const items = getCatalogItems(query);
   const name = query.trim();
   const exists = !name || items.some(i => normalizeText(i.nombre) === normalizeText(name));
@@ -60,7 +60,7 @@ export function renderCatalogListHTML(query, busyNames) {
       <form data-stock-form="catalog-new" data-name="${escapeHTML(name)}" class="eg-card p-4 space-y-3">
         <p class="text-sm font-semibold text-[var(--eg-ink)] break-words">Añadir «${escapeHTML(name)}» como bebida nueva</p>
         <div class="flex gap-2">
-          <select name="familia" aria-label="Tipo de bebida" class="eg-input flex-1 min-w-0 min-h-[48px] px-2">${FAMILIAS.map(f => `<option value="${f}">${f}</option>`).join('')}</select>
+          <select name="familia" aria-label="Tipo de bebida" class="eg-input flex-1 min-w-0 min-h-[48px] px-2">${FAMILIAS.map(f => `<option value="${f}" ${f === chosen ? 'selected' : ''}>${f}</option>`).join('')}</select>
           <button type="submit" class="eg-btn-primary min-h-[48px] px-5 text-sm">Añadir</button>
         </div>
       </form>`}

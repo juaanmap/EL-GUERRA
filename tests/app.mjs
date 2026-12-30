@@ -433,6 +433,7 @@ async function boss(browser, width) {
   assert.equal((await call('bebidas_productos', (b) => b.length > 1)).length, 7);
   await page.fill('#stock-catalog-search', 'Vino <i>propio');
   await page.selectOption('[data-stock-form="catalog-new"] [name="familia"]', 'Vinos');
+  await page.dispatchEvent('#stock-catalog-search', 'input'); // la lista se refresca con el tipo ya elegido
   await page.click('[data-stock-form="catalog-new"] button');
   assert.equal((await call('bebidas_productos', (b) => b[0]?.nombre === 'Vino <i>propio'))[0].unidad, 'botellas');
   await page.fill('#stock-catalog-search', 'alhambra especial');
