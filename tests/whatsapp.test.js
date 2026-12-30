@@ -140,6 +140,14 @@ describe('entrada', () => {
 });
 
 describe('reservar', () => {
+  it('el primer mensaje enlaza el aviso de privacidad, si está puesto', async () => {
+    expect((await says('hola')).text).not.toMatch(/Más información/);
+    session = { paso: 'INICIO', memoria: {}, textos: [] };
+    secrets.AVISO_PRIVACIDAD = 'https://guerra.es/privacidad';
+    expect((await says('hola')).text).toMatch(/gestionar la reserva\. Más información: https:\/\/guerra\.es\/privacidad/);
+    delete secrets.AVISO_PRIVACIDAD;
+  });
+
   it('de una vez: resume, y solo reserva al confirmar', async () => {
     const reply = await says('mesa para 4 el sábado a las 2 y media, Eva', FULL);
     expect(reply.text).toMatch(/asistente virtual/);

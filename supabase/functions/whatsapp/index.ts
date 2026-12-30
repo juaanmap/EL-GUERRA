@@ -2,6 +2,7 @@
 // Meta no manda sesión. En su lugar se comprueba la firma de cada mensaje con WHATSAPP_APP_SECRET.
 // Secretos: WHATSAPP_TOKEN, WHATSAPP_APP_SECRET, WHATSAPP_VERIFY_TOKEN y GEMINI_API_KEY.
 // Opcionales: TELEFONO_RESTAURANTE (para derivar) y WHATSAPP_TOPE_MES (mensajes recibidos al mes; 2000 si no se pone).
+// AVISO_PRIVACIDAD, también opcional: la dirección (https://…) del aviso para clientes. Se enlaza en el primer mensaje.
 // En prueba: con OPENAI_API_KEY se puede probar GPT-6 Luna desde la app. A los clientes les sigue leyendo Gemini
 // hasta que se ponga WHATSAPP_IA con el valor "luna"; Gemini queda entonces de recambio. Para volver, se borra WHATSAPP_IA.
 // La IA solo entiende el mensaje. Qué se puede reservar y qué se contesta lo deciden este código y la base de datos.
@@ -422,7 +423,7 @@ const MORE = '¿Puedo ayudarle en algo más?';
 function greeting(): string {
   const { time } = madrid();
   const hello = time >= '06:00' && time < '14:00' ? 'Buenos días' : time >= '14:00' && time < '21:00' ? 'Buenas tardes' : 'Buenas noches';
-  return `${hello}. Soy el asistente virtual del *Restaurante El Guerra*. Puedo gestionar sus reservas y resolver sus dudas. Si prefiere hablar con nuestro equipo, escriba "persona".\n\nUsamos sus datos solo para gestionar la reserva.`;
+  return `${hello}. Soy el asistente virtual del *Restaurante El Guerra*. Puedo gestionar sus reservas y resolver sus dudas. Si prefiere hablar con nuestro equipo, escriba "persona".\n\nUsamos sus datos solo para gestionar la reserva.${/^https:\/\/\S+$/.test(env('AVISO_PRIVACIDAD')) ? ` Más información: ${env('AVISO_PRIVACIDAD')}` : ''}`;
 }
 
 const people = (n?: number) => `${n} ${n === 1 ? 'persona' : 'personas'}`;

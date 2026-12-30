@@ -1,0 +1,35 @@
+name: Vigia de la app
+
+on:
+  schedule:
+    # Cada media hora, fuera de las horas en punto, que es cuando GitHub se retrasa
+    - cron: '11,41 * * * *'
+  workflow_dispatch:
+    inputs:
+      probar:
+        description: Mandar un aviso de prueba
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: vigia-app
+  cancel-in-progress: false
+
+jobs:
+  mirar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - name: ¿Responde todo?
+        run: node scripts/vigia-app.mjs
+        env:
+          APP_URL: https://juaanmap.github.io/EL-GUERRA/
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          PROBAR: ${{ inputs.probar }}

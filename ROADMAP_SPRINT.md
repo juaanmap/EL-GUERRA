@@ -97,8 +97,8 @@ El 28/12/2026 hay 1 cuenta, 20 reservas, 14 clientes y ningún frigo contado: la
 ## Repaso antes del arranque (30 de diciembre)
 
 - [x] **60. Velocidad y lectura.** Lighthouse: 99 en móvil y 100 en PC, accesibilidad 100. Letra con contraste suficiente de día y de noche, todos los campos con nombre, foco visible con el teclado, respeto a «reducir movimiento», página 404 y la app fuera de los buscadores (por eso la nota de SEO es baja a propósito). `npm run test:app` revisa contraste y nombres en cada pestaña.
-- [ ] **61. Aviso de privacidad para clientes.** Hay teléfonos, alergias y una IA que lee los WhatsApp. Falta el texto, revisado por la gestoría, y enlazarlo en el primer mensaje del asistente.
-- [ ] **62. Aviso si la app o la base de datos se caen.** Hoy solo se nota de noche, con la copia, o cuando alguien se queja.
+- [ ] **61. Aviso de privacidad para clientes. [función]** Borrador escrito con lo que la app guarda de verdad; falta que el dueño ponga los datos de la empresa y lo revise la gestoría. Después se publica y se pone su dirección en el secreto `AVISO_PRIVACIDAD`: el asistente lo enlaza en el primer mensaje. Según los plazos que decidan, borrar solas las reservas antiguas y las alergias (hoy no se borran nunca).
+- [x] **62. Aviso si algo se cae.** Cada media hora se mira la app, la base de datos, la entrada con contraseña y el asistente. Si algo falla tres veces seguidas se abre una incidencia en GitHub, que llega por correo, y se cierra sola al volver. *(`vigia-app.yml`, `scripts/vigia-app.mjs`)*
 
 ## Bloque J · Con un mes de datos reales
 
