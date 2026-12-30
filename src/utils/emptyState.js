@@ -1,5 +1,5 @@
 // src/utils/emptyState.js — Estado vacío con botón de acción
-import { escapeHTML } from './dom.js';
+import { escapeHTML, scrollMode } from './dom.js';
 import { icon } from './icons.js';
 
 /** El botón lleva data-empty-action; cada módulo decide qué hacer al pulsarlo. */
@@ -22,6 +22,6 @@ export function toggleBookingForm(open) {
 export function focusBookingForm() {
   toggleBookingForm(true);
   const input = document.getElementById('f-phone');
-  document.getElementById('booking-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  document.getElementById('booking-form')?.scrollIntoView({ behavior: scrollMode(), block: 'center' });
   input?.focus({ preventScroll: true });
 }

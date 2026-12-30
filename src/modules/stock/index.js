@@ -117,7 +117,7 @@ function renderTabs() {
         return `
           <button type="button" data-stock-action="subtab" data-tab="${id}" aria-pressed="${active}"
             class="flex-auto min-h-[44px] px-2 rounded-lg text-sm font-semibold ${
-              active ? 'bg-[var(--eg-accent)] text-white' : 'text-[var(--eg-ink-soft)] hover:bg-[var(--eg-surface-hover)]'
+              active ? 'bg-[var(--eg-accent-fill)] text-white' : 'text-[var(--eg-ink-soft)] hover:bg-[var(--eg-surface-hover)]'
             }">${label}</button>
         `;
       }).join('')}

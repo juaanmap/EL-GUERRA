@@ -31,13 +31,15 @@
   --eg-border-strong: #d4c7b3;
   --eg-ink: #1f1a17;
   --eg-ink-soft: #5c524a;
-  --eg-ink-muted: #8a7e73;
+  --eg-ink-muted: #6f645a;
   --eg-accent: #a44b3f;
+  --eg-accent-fill: #a44b3f; /* fondo con letra blanca encima */
   --eg-accent-hover: #8c3b30;
   --eg-accent-soft: #f5e2de;
   --eg-olive: #2f6b4f;
   --eg-olive-soft: #e8f3ed;
-  --eg-ochre: #b2671d;
+  --eg-ochre: #96540f;
+  --eg-ochre-fill: #96540f;
   --eg-ochre-soft: #fdf3e6;
 }
 
@@ -53,13 +55,15 @@ body.dark-mode {
   --eg-border-strong: #473e36;
   --eg-ink: #f5efe8;
   --eg-ink-soft: #c5bab0;
-  --eg-ink-muted: #8e8277;
-  --eg-accent: #c96a5b;
-  --eg-accent-hover: #db7e6f;
+  --eg-ink-muted: #a59a8f;
+  --eg-accent: #e08a7b;
+  --eg-accent-fill: #b3574a;
+  --eg-accent-hover: #a44b3f;
   --eg-accent-soft: rgba(201, 106, 91, 0.16);
   --eg-olive: #4ea37a;
   --eg-olive-soft: rgba(78, 163, 122, 0.14);
   --eg-ochre: #e09a4e;
+  --eg-ochre-fill: #a05c14;
   --eg-ochre-soft: rgba(224, 154, 78, 0.14);
 }
 
@@ -150,7 +154,7 @@ input[type="date"],
 }
 
 .eg-btn-primary {
-  background-color: var(--eg-accent);
+  background-color: var(--eg-accent-fill);
   color: #ffffff;
   font-weight: 600;
   border-radius: 0.625rem;
@@ -488,3 +492,13 @@ html.dark-mode body {
 
 /* De noche, barras de desplazamiento oscuras también en Windows */
 html:has(body.dark-mode), .dark-mode, .dark-mode * { scrollbar-color: #5a4f46 #1a1613; }
+
+/* Con la pantalla de entrada puesta, lo de detrás ni se ve ni se alcanza con el tabulador */
+body:has(#auth-screen:not(.hidden)) > :is(aside, nav, #app-shell-main) { visibility: hidden; }
+
+/* Al moverse con el teclado se ve dónde se está */
+:is(button, a, summary, [tabindex]):focus-visible { outline: 2px solid var(--eg-accent); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}

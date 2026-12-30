@@ -1,5 +1,6 @@
 // src/modules/ui.js — Navegación Sidebar PC + Barra Móvil y cierre de modales
 import { getCurrentUserRole } from './auth.js';
+import { scrollMode } from '../utils/dom.js';
 
 const MODAL_IDS = {
   wa: 'wa-modal',
@@ -51,7 +52,7 @@ export function switchTab(tab) {
   }
   if (meta && subEl) subEl.textContent = meta.subtitle;
 
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo({ top: 0, behavior: scrollMode() });
   document.dispatchEvent(new CustomEvent('tab:changed', { detail: { tab: safeTab } }));
 }
 

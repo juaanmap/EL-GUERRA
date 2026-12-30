@@ -3,7 +3,7 @@ import { switchTab } from './ui.js';
 import { bookingStore } from '../stores/BookingStore.js';
 import { getDB, mapBookings } from './auth.js';
 import { setTurno } from './bookings.js';
-import { showError, escapeHTML } from '../utils/dom.js';
+import { showError, escapeHTML, scrollMode } from '../utils/dom.js';
 import { isNetworkError } from '../utils/offlineStorage.js';
 import { getLocalDateString } from '../utils/date.js';
 import { getPreparation, summarizePreparation } from '../utils/preparation.js';
@@ -111,7 +111,7 @@ function goTo({ agendaDate, agendaTurno, agendaName }) {
     search.dispatchEvent(new Event('input'));
   }
   card().open = false;
-  document.getElementById(agendaName ? 'booking-search' : 'view-servicio')?.scrollIntoView({ behavior: 'smooth', block: agendaName ? 'center' : 'start' });
+  document.getElementById(agendaName ? 'booking-search' : 'view-servicio')?.scrollIntoView({ behavior: scrollMode(), block: agendaName ? 'center' : 'start' });
 }
 
 export function goToDay(date, turno) {

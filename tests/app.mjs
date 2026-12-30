@@ -1,5 +1,6 @@
 // Abre la app ya construida en un navegador, con un Supabase de mentira, y hace un servicio completo.
 // Antes: npm run build. Navegador: CHROME_PATH, o el Chrome instalado.
+import axe from 'axe-core';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright-core';
 import { preview } from 'vite';
@@ -129,6 +130,22 @@ async function openApp(browser, { rol, width }) {
   };
   const tab = (name) => page.click(`${width < 768 ? '#mobile-tab-' : '#tab-'}${name}`);
   return { page, errors, call, tab, context, ai };
+}
+
+/** Letra que se lee (contraste) y campos con nombre, en cada pestaña, de día y de noche. */
+async function checkReadable(page, tab, where) {
+  await page.evaluate(axe.source);
+  const found = [];
+  for (const theme of ['día', 'noche']) {
+    for (const name of ['servicio', 'stock', 'crm', 'admin']) {
+      await tab(name);
+      await page.waitForTimeout(300); // los colores cambian con una transición
+      found.push(...await page.evaluate(async ([t, n]) => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'], resultTypes: ['violations'] }))
+        .violations.flatMap((v) => v.nodes.map((x) => `${n}, ${t}: ${v.id} en ${x.html.slice(0, 140)}`)), [theme, name]));
+    }
+    await page.click('#btn-header-theme');
+  }
+  assert.deepEqual(found, [], `accesibilidad, ${where}`);
 }
 
 async function checkFits(page, where) {
@@ -465,6 +482,8 @@ async function boss(browser, width) {
   assert.notEqual(await page.inputValue('#f-phone'), '');
 
   assert.equal(await page.evaluate(() => window.__xss), undefined, 'se ha ejecutado código escrito en un nombre');
+  await tab('servicio');
+  await checkReadable(page, tab, `${width}px`);
   assert.deepEqual(errors, []);
   await context.close();
 }

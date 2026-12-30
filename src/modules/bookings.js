@@ -118,7 +118,7 @@ function syncZoneFilterUI() {
   const activeZone = zoneStore.currentZoneFilter;
   document.querySelectorAll('#zone-filter-bar .filter-btn').forEach(btn => {
     btn.className = btn.dataset.zone === activeZone
-      ? 'filter-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-[var(--eg-accent)] text-white shadow-xs transition'
+      ? 'filter-btn px-2.5 py-1 rounded-lg text-xs font-bold bg-[var(--eg-accent-fill)] text-white shadow-xs transition'
       : 'filter-btn px-2.5 py-1 rounded-lg text-xs font-semibold bg-[var(--eg-surface-muted)] text-[var(--eg-ink-soft)] hover:bg-[var(--eg-surface-hover)] border border-[var(--eg-border)] transition';
   });
 }
@@ -420,7 +420,7 @@ function renderZones() {
     const pct = Math.min(100, Math.round((pax / Math.max(1, z.capacity)) * 100));
 
     return `
-      <div class="eg-card p-3 sm:p-4 transition ${!z.active ? 'opacity-60' : over ? 'border-[var(--eg-ochre)]' : ''}">
+      <div class="eg-card p-3 sm:p-4 transition ${!z.active ? 'border-dashed !bg-[var(--eg-surface-muted)]' : over ? 'border-[var(--eg-ochre)]' : ''}">
         <div class="flex items-start justify-between gap-2">
           <div>
             <span class="eg-label inline-block px-1.5 py-0.5 rounded bg-[var(--eg-surface-muted)]">${escapeHTML(z.env)}</span>
@@ -442,7 +442,7 @@ function renderZones() {
           ${over ? '<span class="text-[10px] font-bold bg-[var(--eg-ochre-soft)] text-[var(--eg-ochre)] px-1.5 py-0.5 rounded">Aforo flexible</span>' : ''}
         </div>
         <div class="w-full bg-[var(--eg-surface-muted)] h-1.5 rounded-full mt-2.5 overflow-hidden">
-          <div class="h-full rounded-full transition-all duration-300 ${over ? 'bg-[var(--eg-ochre)]' : 'bg-[var(--eg-olive)]'}" style="width: ${pct}%"></div>
+          <div class="h-full rounded-full transition-all duration-300 ${over ? 'bg-[var(--eg-ochre-fill)]' : 'bg-[var(--eg-olive)]'}" style="width: ${pct}%"></div>
         </div>
       </div>
     `;
@@ -566,7 +566,7 @@ function renderBookings() {
           : 'bg-[var(--eg-olive-soft)] text-[var(--eg-olive)]';
 
       const tags = preparationTagsHTML(b, customerNotes(b));
-      const rowClass = `transition ${isCancelled ? 'bg-rose-50/40 opacity-70' : isPending ? 'bg-amber-50/60' : 'hover:bg-[var(--eg-surface-muted)]/70'}`;
+      const rowClass = `transition ${isCancelled ? 'bg-rose-50/40' : isPending ? 'bg-amber-50/60' : 'hover:bg-[var(--eg-surface-muted)]/70'}`;
 
       return `
         <tr class="${rowClass} ${tags ? 'border-b-0!' : ''}">
@@ -579,7 +579,7 @@ function renderBookings() {
             <span class="inline-block font-bold text-xs px-2 py-0.5 rounded-md bg-[var(--eg-surface-muted)] border border-[var(--eg-border)] text-[var(--eg-ink)]">${Number(b.pax)}</span>
           </td>
           <td class="py-2.5 px-3">
-            <select ${isCancelled ? 'disabled' : ''} data-action="move-zone" data-id="${Number(b.id)}" class="eg-input px-2 py-1 text-xs font-medium">
+            <select ${isCancelled ? 'disabled' : ''} data-action="move-zone" aria-label="Cambiar de salón a ${escapeHTML(b.nombre)}" data-id="${Number(b.id)}" class="eg-input px-2 py-1 text-xs font-medium">
               ${zoneOptions(b.zone)}
             </select>
           </td>
@@ -595,7 +595,7 @@ function renderBookings() {
           <td class="py-2.5 px-3 text-right whitespace-nowrap space-x-1">
             ${isCancelled
               ? `<button type="button" data-action="restore" data-id="${Number(b.id)}" class="eg-btn-primary text-[11px] px-2.5 py-1">Reactivar</button>`
-              : `${isPending ? `<button type="button" data-action="approve" data-id="${Number(b.id)}" class="bg-[var(--eg-ochre)] hover:opacity-90 text-white text-[11px] font-semibold px-2.5 py-1 rounded-md">Aprobar</button>` : ''}
+              : `${isPending ? `<button type="button" data-action="approve" data-id="${Number(b.id)}" class="bg-[var(--eg-ochre-fill)] hover:opacity-90 text-white text-[11px] font-semibold px-2.5 py-1 rounded-md">Aprobar</button>` : ''}
                  <button type="button" data-action="edit" data-id="${Number(b.id)}" class="eg-btn-secondary text-xs px-2.5 py-1">Editar</button>
                  <button type="button" data-action="cancel" data-id="${Number(b.id)}" title="Cancelar reserva" class="text-[var(--eg-ink-muted)] hover:text-rose-700 text-xs font-bold px-1.5 py-1">&times;</button>`}
           </td>
@@ -622,7 +622,7 @@ function renderBookings() {
           : 'bg-[var(--eg-olive-soft)] text-[var(--eg-olive)]';
 
       return `
-        <div class="p-3.5 space-y-2.5 ${isCancelled ? 'bg-rose-50/40 opacity-75' : isPending ? 'bg-amber-50/60' : ''}">
+        <div class="p-3.5 space-y-2.5 ${isCancelled ? 'bg-rose-50/40' : isPending ? 'bg-amber-50/60' : ''}">
           <div class="flex items-start justify-between gap-2">
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 flex-wrap">
@@ -641,7 +641,7 @@ function renderBookings() {
           ${preparationTagsHTML(b, customerNotes(b))}
 
           <div class="flex items-center justify-between gap-2">
-            <select ${isCancelled ? 'disabled' : ''} data-action="move-zone" data-id="${Number(b.id)}" class="eg-input flex-1 px-2.5 py-1.5 text-xs font-medium">
+            <select ${isCancelled ? 'disabled' : ''} data-action="move-zone" aria-label="Cambiar de salón a ${escapeHTML(b.nombre)}" data-id="${Number(b.id)}" class="eg-input flex-1 px-2.5 py-1.5 text-xs font-medium">
               ${zoneOptions(b.zone)}
             </select>
             <span class="shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-full ${statusBadgeClass}">${escapeHTML(b.status)}</span>

@@ -94,6 +94,12 @@ El 28/12/2026 hay 1 cuenta, 20 reservas, 14 clientes y ningún frigo contado: la
 - **51. Avisar a la lista de espera por WhatsApp:** descartada por el dueño.
 - **Costes (diciembre de 2026, sin IVA, estimados).** Meta cobra desde octubre cada respuesta a partir de la 1.000 del mes y todas las plantillas, unos 0,0166 € cada una en España. IA (Gemini 3.5 Flash-Lite: 0,30 $ y 2,50 $ por millón de tokens): 1-4 € al mes. Mes normal (400 reservas, 150 por WhatsApp): 9-12 €. Mes fuerte (800 y 300): unos 40 €. Supabase Pro, si hiciera falta, 25 $ más. Google exige el plan de pago de la IA si la usan clientes del Espacio Económico Europeo. Voz aparte: 200 llamadas de 2,5 minutos, 45-80 $.
 
+## Repaso antes del arranque (30 de diciembre)
+
+- [x] **60. Velocidad y lectura.** Lighthouse: 99 en móvil y 100 en PC, accesibilidad 100. Letra con contraste suficiente de día y de noche, todos los campos con nombre, foco visible con el teclado, respeto a «reducir movimiento», página 404 y la app fuera de los buscadores (por eso la nota de SEO es baja a propósito). `npm run test:app` revisa contraste y nombres en cada pestaña.
+- [ ] **61. Aviso de privacidad para clientes.** Hay teléfonos, alergias y una IA que lee los WhatsApp. Falta el texto, revisado por la gestoría, y enlazarlo en el primer mensaje del asistente.
+- [ ] **62. Aviso si la app o la base de datos se caen.** Hoy solo se nota de noche, con la copia, o cuando alguien se queja.
+
 ## Bloque J · Con un mes de datos reales
 
 - [ ] **38. Resumen del mes.** Personas por día y turno, salones, de dónde vienen las reservas y cuántas fallan.

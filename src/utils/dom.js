@@ -117,3 +117,6 @@ export function createRateLimiter() {
 
   return { checkRateLimit, recordFailedAttempt, clearRateLimit };
 }
+
+/** Desplazamiento suave, salvo para quien ha pedido menos movimiento en su aparato. */
+export const scrollMode = () => (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth');

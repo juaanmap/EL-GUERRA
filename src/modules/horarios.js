@@ -1,7 +1,7 @@
 // src/modules/horarios.js — Carga el horario (temporadas y días especiales) y lo edita desde Dirección
 import { getDB, getCurrentUserEmail, getCurrentUserRole } from './auth.js';
 import { setPreparationReady } from './preparar.js';
-import { showToast, showError, escapeHTML } from '../utils/dom.js';
+import { showToast, showError, escapeHTML, scrollMode } from '../utils/dom.js';
 import { isNetworkError } from '../utils/offlineStorage.js';
 import { getLocalDateString, normalizeTime } from '../utils/date.js';
 import { getDaySchedule, getHoliday, getScheduleConfig, getScheduleError, openingLabel, setScheduleConfig } from '../utils/schedule.js';
@@ -209,7 +209,7 @@ function openForm(kind, row) {
       <button type="button" data-schedule-action="close" class="eg-btn-secondary min-h-[44px] px-4 text-sm">Volver</button>
     </div>`;
   form.classList.remove('hidden');
-  form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  form.scrollIntoView({ behavior: scrollMode(), block: 'center' });
 }
 
 function closeForm() {

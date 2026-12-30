@@ -1,6 +1,6 @@
 // src/modules/equipo.js — Altas, claves y permisos del equipo (Dirección). Las hace la función "equipo" de Supabase.
 import { getDB, getCurrentUserEmail, getCurrentUserRole } from './auth.js';
-import { showToast, showError, escapeHTML } from '../utils/dom.js';
+import { showToast, showError, escapeHTML, scrollMode } from '../utils/dom.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, TENANT_ID } from '../config.js';
 
 const ROLE_NAMES = { sala: 'Sala', superadmin: 'Dirección' };
@@ -74,7 +74,7 @@ function showPassword(email, clave) {
     }
   });
   box.classList.remove('hidden');
-  box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  box.scrollIntoView({ behavior: scrollMode(), block: 'center' });
 }
 
 function hidePassword() {

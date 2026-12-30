@@ -494,7 +494,7 @@ function renderAdminZones() {
         <span class="eg-label px-1.5 py-0.5 rounded bg-[var(--eg-surface)] border border-[var(--eg-border)]">${escapeHTML(z.env)}</span>
       </div>
       <div class="flex items-center gap-2">
-        <input type="number" id="cap-zone-${Number(z.id)}" value="${Number(z.capacity)}" min="1" max="2000" class="eg-input w-full px-2.5 py-1.5 text-xs font-bold tabular-nums" />
+        <input type="number" id="cap-zone-${Number(z.id)}" aria-label="Aforo de ${escapeHTML(z.name)}" value="${Number(z.capacity)}" min="1" max="2000" class="eg-input w-full px-2.5 py-1.5 text-xs font-bold tabular-nums" />
         <button type="button" data-save-zone-id="${Number(z.id)}" data-save-zone-name="${escapeHTML(z.name)}" class="eg-btn-primary text-xs px-3 py-1.5 whitespace-nowrap">Guardar</button>
       </div>
     </div>

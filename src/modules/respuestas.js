@@ -1,7 +1,7 @@
 // src/modules/respuestas.js — Lo que el asistente de WhatsApp puede contar del restaurante (lo escribe Dirección)
 import { getDB, getCurrentUserRole } from './auth.js';
 import { setAdminBadge } from './adminNav.js';
-import { showToast, showError, escapeHTML } from '../utils/dom.js';
+import { showToast, showError, escapeHTML, scrollMode } from '../utils/dom.js';
 import { formatLocalDateTime } from '../utils/date.js';
 import { TENANT_ID } from '../config.js';
 
@@ -100,7 +100,7 @@ function handlePending(e) {
   if (btn.dataset.pendingAction === 'done') { btn.disabled = true; resolvePending(row.id); return; }
   fill({ tema: row.texto.slice(0, 60) });
   answering = row.id;
-  byId('answers-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  byId('answers-form').scrollIntoView({ behavior: scrollMode(), block: 'center' });
   byId('answer-text').focus({ preventScroll: true });
 }
 

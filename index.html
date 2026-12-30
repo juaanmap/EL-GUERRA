@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Gestión Restaurante El Guerra</title>
+  <meta name="description" content="App interna del equipo de Restaurante El Guerra, en Granada." />
+  <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" type="image/png" sizes="64x64" href="/EL-GUERRA/favicon.png?v=5" />
   <link rel="apple-touch-icon" sizes="180x180" href="/EL-GUERRA/apple-touch-icon.png?v=5" />
   <link rel="manifest" href="/EL-GUERRA/manifest.json?v=6" />
@@ -30,11 +32,11 @@
       </div>
       <form id="login-form" class="space-y-4">
         <div>
-          <label class="block text-xs font-semibold text-[#473e37] mb-1.5">Correo electrónico</label>
+          <label for="login-email" class="block text-xs font-semibold text-[#473e37] mb-1.5">Correo electrónico</label>
           <input type="email" id="login-email" autocomplete="username" required placeholder="recepcion@elguerra.es" class="eg-input w-full px-3.5 py-2.5 text-sm" />
         </div>
         <div>
-          <label class="block text-xs font-semibold text-[#473e37] mb-1.5">Contraseña</label>
+          <label for="login-password" class="block text-xs font-semibold text-[#473e37] mb-1.5">Contraseña</label>
           <input type="password" id="login-password" autocomplete="current-password" required placeholder="••••••••" class="eg-input w-full px-3.5 py-2.5 text-sm" />
         </div>
         <p id="login-error" class="hidden text-xs text-rose-700 font-semibold text-center"></p>
@@ -55,11 +57,11 @@
       </div>
       <form id="force-password-form" class="space-y-3">
         <div>
-          <label class="block text-xs font-semibold mb-1">Nueva contraseña (mín. 8 caracteres) *</label>
+          <label for="new-pass-1" class="block text-xs font-semibold mb-1">Nueva contraseña (mín. 8 caracteres) *</label>
           <input type="password" id="new-pass-1" autocomplete="new-password" minlength="8" required placeholder="Nueva clave segura" class="eg-input w-full px-3 py-2 text-sm" />
         </div>
         <div>
-          <label class="block text-xs font-semibold mb-1">Repite la nueva contraseña *</label>
+          <label for="new-pass-2" class="block text-xs font-semibold mb-1">Repite la nueva contraseña *</label>
           <input type="password" id="new-pass-2" autocomplete="new-password" minlength="8" required placeholder="Repite la clave" class="eg-input w-full px-3 py-2 text-sm" />
         </div>
         <p id="new-pass-error" class="hidden text-xs text-rose-700 font-semibold text-center"></p>
@@ -239,29 +241,29 @@
             </div>
             <form id="booking-form" class="space-y-3">
               <div>
-                <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Teléfono del cliente *</label>
+                <label for="f-phone" class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Teléfono del cliente *</label>
                 <input type="tel" id="f-phone" required placeholder="Ej: 611222333" class="eg-input w-full px-3 py-2 text-sm font-mono" />
                 <div id="crm-alert" class="hidden mt-1.5 p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-xs text-amber-900"></div>
               </div>
 
               <div>
-                <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Nombre *</label>
+                <label for="f-name" class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Nombre *</label>
                 <input type="text" id="f-name" maxlength="80" required placeholder="Nombre y apellido" class="eg-input w-full px-3 py-2 text-sm" />
               </div>
 
               <div class="grid grid-cols-2 gap-2.5">
                 <div>
-                  <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Hora *</label>
+                  <label for="f-time" class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Hora *</label>
                   <select id="f-time" required class="eg-input w-full px-3 py-2 text-sm"></select>
                 </div>
                 <div>
-                  <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Personas *</label>
+                  <label for="f-pax" class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Personas *</label>
                   <input type="number" id="f-pax" min="1" max="200" value="4" required class="eg-input w-full px-3 py-2 text-sm" />
                 </div>
               </div>
 
               <div>
-                <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Salón / Zona *</label>
+                <label for="f-zone" class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Salón / Zona *</label>
                 <select id="f-zone" class="eg-input w-full px-3 py-2 text-sm">
                   <option value="La Casona">La Casona (Interior)</option>
                   <option value="Salón Andalucía">Salón Andalucía (Interior)</option>
@@ -272,7 +274,7 @@
 
               <div>
                 <div class="flex items-center justify-between mb-1">
-                  <label class="block text-xs font-semibold text-[var(--eg-ink-soft)]">Notas de servicio (hoy)</label>
+                  <label for="f-notes" class="block text-xs font-semibold text-[var(--eg-ink-soft)]">Notas de servicio (hoy)</label>
                   <span class="text-[10px] text-[var(--eg-ink-muted)]">Etiquetas rápidas</span>
                 </div>
                 <div id="quick-tags" class="flex flex-wrap gap-1 mb-1.5">
@@ -290,7 +292,7 @@
               </details>
 
               <div>
-                <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Notas permanentes CRM / Alergias</label>
+                <label for="f-crm-notes" class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Notas permanentes CRM / Alergias</label>
                 <input type="text" id="f-crm-notes" maxlength="200" placeholder="Ej: Alérgico a frutos secos, prefiere ventana..." class="eg-input w-full px-3 py-2 text-sm" />
               </div>
 
@@ -332,7 +334,7 @@
                 <h2 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Reservas del turno (<span id="list-turno-label">Mediodía</span>)</h2>
                 <p class="text-xs text-[var(--eg-ink-muted)]">Filtra, edita, reconfirma asistencia o reubica de salón al instante.</p>
               </div>
-              <input type="text" id="booking-search" placeholder="Buscar nombre o teléfono..." class="eg-input px-3 py-1.5 text-xs w-full sm:w-56" />
+              <input aria-label="Buscar reservas" type="text" id="booking-search" placeholder="Buscar nombre o teléfono..." class="eg-input px-3 py-1.5 text-xs w-full sm:w-56" />
             </div>
 
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -344,7 +346,7 @@
                 <button type="button" data-zone="Los Toneles" class="filter-btn px-2.5 py-1 rounded-md text-xs font-semibold bg-stone-100 text-stone-700 hover:bg-stone-200">Toneles</button>
               </div>
 
-              <select id="status-filter" class="eg-input px-2.5 py-1 text-xs font-medium">
+              <select aria-label="Filtrar por estado" id="status-filter" class="eg-input px-2.5 py-1 text-xs font-medium">
                 <option value="TODOS">Todos los estados</option>
                 <option value="PENDIENTE">Pendientes de confirmar</option>
                 <option value="ANTI_NO_SHOW">Reconfirmadas</option>
@@ -436,7 +438,7 @@
             <h2 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Fichero de clientes habituales</h2>
             <p class="text-xs text-[var(--eg-ink-muted)]">Memoria compartida entre recepción telefónica, sala y WhatsApp.</p>
           </div>
-          <input type="text" id="crm-search" placeholder="Buscar por nombre o teléfono..." class="eg-input px-3.5 py-2 text-sm w-full sm:w-64" />
+          <input aria-label="Buscar clientes" type="text" id="crm-search" placeholder="Buscar por nombre o teléfono..." class="eg-input px-3.5 py-2 text-sm w-full sm:w-64" />
         </div>
 
         <div class="eg-card overflow-hidden">
@@ -646,7 +648,7 @@
           <div class="p-4 border-y border-[var(--eg-border)] flex flex-wrap items-center justify-between gap-3">
             <span id="admin-logs-pending-badge" class="hidden text-xs font-bold px-2.5 py-1 rounded-full bg-[var(--eg-accent-soft)] text-[var(--eg-accent)] tabular-nums">0 pendientes</span>
             <div class="flex flex-wrap items-center gap-2">
-              <select id="logs-status-filter" class="eg-input px-2.5 min-h-[44px] text-sm font-medium">
+              <select aria-label="Filtrar fallos" id="logs-status-filter" class="eg-input px-2.5 min-h-[44px] text-sm font-medium">
                 <option value="PENDIENTES">Solo pendientes</option>
                 <option value="TODOS">Todos</option>
                 <option value="RESUELTOS">Solo resueltos</option>
@@ -689,7 +691,7 @@
           </summary>
           <div class="p-4 border-y border-[var(--eg-border)] flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
-              <select id="audit-action-filter" class="eg-input px-2.5 min-h-[44px] text-sm font-medium">
+              <select aria-label="Filtrar cambios" id="audit-action-filter" class="eg-input px-2.5 min-h-[44px] text-sm font-medium">
                 <option value="TODOS">Todas las acciones</option>
                 <option value="INSERT">Altas nuevas</option>
                 <option value="UPDATE">Modificaciones / Cancelaciones</option>
@@ -747,7 +749,7 @@
           <div class="eg-card p-4 space-y-2.5">
             <h3 class="font-display text-base font-semibold text-[var(--eg-ink)]">Cambiar mi contraseña</h3>
             <form id="admin-password-form" class="space-y-2">
-              <input type="password" id="admin-new-pass" autocomplete="new-password" minlength="8" required placeholder="Nueva contraseña (mín. 8 car.)" class="eg-input w-full px-3 min-h-[44px] text-sm" />
+              <input aria-label="Nueva contraseña" type="password" id="admin-new-pass" autocomplete="new-password" minlength="8" required placeholder="Nueva contraseña (mín. 8 car.)" class="eg-input w-full px-3 min-h-[44px] text-sm" />
               <button type="submit" class="eg-btn-primary w-full min-h-[44px] px-3 text-sm">
                 Actualizar contraseña
               </button>
@@ -900,7 +902,7 @@
       <form id="edit-booking-form" class="p-5 space-y-3 text-sm max-h-[78vh] overflow-y-auto">
         <input type="hidden" id="edit-id" />
         <div>
-          <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Nombre del cliente</label>
+          <label for="edit-name" class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Nombre del cliente</label>
           <input type="text" id="edit-name" maxlength="80" required class="eg-input w-full px-3 py-2 text-sm" />
         </div>
         <div class="grid grid-cols-2 gap-3">
@@ -916,16 +918,16 @@
         <p id="edit-day-info" class="text-sm text-[var(--eg-ink-soft)]"></p>
         <div class="grid grid-cols-2 gap-3">
           <div>
-            <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Hora</label>
+            <label for="edit-time" class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Hora</label>
             <select id="edit-time" required class="eg-input w-full px-3 py-2 text-sm"></select>
           </div>
           <div>
-            <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Comensales (Pax)</label>
+            <label for="edit-pax" class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Comensales (Pax)</label>
             <input type="number" id="edit-pax" min="1" max="200" required class="eg-input w-full px-3 py-2 text-sm" />
           </div>
         </div>
         <div>
-          <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Salón / Zona</label>
+          <label for="edit-zone" class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Salón / Zona</label>
           <select id="edit-zone" class="eg-input w-full px-3 py-2 text-sm">
             <option value="La Casona">La Casona</option>
             <option value="Salón Andalucía">Salón Andalucía</option>
@@ -934,7 +936,7 @@
           </select>
         </div>
         <div>
-          <label class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Notas de sala</label>
+          <label for="edit-notes" class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">Notas de sala</label>
           <input type="text" id="edit-notes" maxlength="200" class="eg-input w-full px-3 py-2 text-sm" />
         </div>
         <div id="edit-prep-fields" data-needs-prep class="hidden space-y-3 pt-3 border-t border-[var(--eg-border)]"></div>
@@ -975,7 +977,7 @@
       <div id="voice-demo-chat" class="p-4 h-80 overflow-y-auto space-y-2.5 bg-[var(--eg-canvas)] text-xs"></div>
 
       <form id="voice-demo-form" class="p-3 bg-[var(--eg-surface)] border-t border-[var(--eg-border)] flex gap-2">
-        <input type="text" id="voice-demo-input" placeholder="O escribe aquí como si hablaras por teléfono..." class="eg-input flex-1 px-3 py-2 text-xs" />
+        <input aria-label="Lo que dice el cliente" type="text" id="voice-demo-input" placeholder="O escribe aquí como si hablaras por teléfono..." class="eg-input flex-1 px-3 py-2 text-xs" />
         <button type="submit" class="eg-btn-primary text-xs px-3.5 py-2">Enviar</button>
       </form>
     </div>

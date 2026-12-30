@@ -31,7 +31,7 @@ export function renderAlmacenView() {
     const active = stockStore.stockFilter === id;
     return `<button type="button" data-stock-action="filter" data-filter="${active ? 'TODOS' : id}" aria-pressed="${active}"
       class="shrink-0 min-h-[44px] px-3 rounded-xl text-sm font-semibold border tabular-nums ${active
-        ? 'bg-[var(--eg-accent)] text-white border-transparent'
+        ? 'bg-[var(--eg-accent-fill)] text-white border-transparent'
         : 'bg-[var(--eg-surface)] text-[var(--eg-ink)] border-[var(--eg-border)]'}">${label} ${count}</button>`;
   };
   const due = countDue();
