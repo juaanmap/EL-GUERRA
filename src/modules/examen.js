@@ -53,7 +53,7 @@ async function start() {
           return;
         }
         // Sin clave o sin saldo van a fallar todos: no se insiste
-        if (/OPENAI_API_KEY|saldo/.test(answers[a][i].fallo || '')) next = cases.length;
+        if (/OPENAI_API_KEY|saldo|error 402/.test(answers[a][i].fallo || '')) next = cases.length;
         run.done++;
         status.textContent = `${run.done} de ${total}`;
       }

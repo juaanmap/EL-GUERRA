@@ -48,6 +48,7 @@ async function openApp(browser, { rol, width }) {
   page.setDefaultTimeout(10_000);
   const errors = [];
   const calls = [];
+  const ai = { noCredit: false, asked: 0 };
   const db = makeDB(rol);
   page.on('pageerror', (e) => errors.push(e.message));
 
@@ -72,6 +73,7 @@ async function openApp(browser, { rol, width }) {
     if (url.pathname.endsWith('/functions/v1/whatsapp')) {
       const body = req.postDataJSON();
       if (body.accion !== 'examen') return json({ ok: true, texto: '', botones: [], reaccion: true, paso: 'INICIO', memoria: {}, leido: null, con: '' });
+      if (ai.noCredit) { ai.asked++; return json({ ok: true, fallo: 'error 402', ms: 5 }); }
       if (body.ia === 'luna' && /alhambra/.test(body.texto)) return json({ ok: true, fallo: 'error <b>503', ms: 5 });
       return json({ ok: true, ms: 900, entrada: 1500, salida: 90, leido: { intencion: 'reservar', fecha: '', turno: '', hora: '', personas: 0, nombre: '<b>Eva', ambiente: '', alergias: '', celebracion: '', notas: '', respuesta: '', reserva_fecha: '', temas: [] } });
     }
@@ -120,7 +122,7 @@ async function openApp(browser, { rol, width }) {
     throw new Error(`No se ha enviado ${name}`);
   };
   const tab = (name) => page.click(`${width < 768 ? '#mobile-tab-' : '#tab-'}${name}`);
-  return { page, errors, call, tab, context };
+  return { page, errors, call, tab, context, ai };
 }
 
 async function checkFits(page, where) {
@@ -129,7 +131,7 @@ async function checkFits(page, where) {
 }
 
 async function boss(browser, width) {
-  const { page, errors, call, tab, context } = await openApp(browser, { rol: 'superadmin', width });
+  const { page, errors, call, tab, context, ai } = await openApp(browser, { rol: 'superadmin', width });
   // Mediodía de hoy, para que la prueba valga a cualquier hora
   await page.click('#btn-mediodia');
   const list = page.locator(width < 768 ? '#bookings-mobile-list' : '#bookings-tbody');
@@ -363,6 +365,11 @@ async function boss(browser, width) {
   assert.equal(await page.locator('#exam-result').getByText(/de 60$|de 59$/).count(), 2);
   await page.locator('#exam-result summary').first().click();
   await checkFits(page, `comparar las IA, ${width}px`);
+  ai.noCredit = true;
+  await page.click('#exam-start');
+  await page.locator('#exam-result').getByText(/error 402/).first().waitFor();
+  assert.ok(ai.asked <= 4, 'sin saldo no insiste con los 60');
+  ai.noCredit = false;
 
   // Simulador: una despedida se queda en un pulgar arriba
   await page.evaluate(() => document.getElementById('btn-wa-simulator').click());

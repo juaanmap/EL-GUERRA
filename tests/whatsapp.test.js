@@ -85,7 +85,7 @@ beforeAll(async () => {
       return json({ choices: [{ message: { content: JSON.stringify(reading) } }], usage: { prompt_tokens: 1500, completion_tokens: 90 } });
     }
     if (url.hostname.startsWith('generativelanguage')) { asksAI++; asked2AI = JSON.parse(body.contents[0].parts[0].text); }
-    if (url.hostname.startsWith('generativelanguage')) return reading === 'caída' ? json({}, 503) : json({ candidates: [{ content: { parts: [{ text: JSON.stringify(reading) }] } }] });
+    if (url.hostname.startsWith('generativelanguage')) return reading === 'caída' ? json({}, 503) : reading === 'sin saldo' ? json({}, 402) : json({ candidates: [{ content: { parts: [{ text: JSON.stringify(reading) }] } }] });
     const name = url.pathname.split('/').pop();
     calls.push({ name, args: body });
     if (name === 'bot_recibir') { session.textos = [body.p_texto]; return json(inbox); }
@@ -522,6 +522,14 @@ describe('GPT-6 Luna a prueba', () => {
     expect(asksAI).toBe(0);
     role = 'sala';
     expect((await app({ accion: 'examen', ia: 'luna', texto: 'x' })).status).toBe(403);
+  });
+
+  it('sin saldo lo dice claro, en las dos', async () => {
+    reading = 'sin saldo';
+    expect((await app({ accion: 'examen', ia: 'gemini', texto: 'x' })).fallo).toBe('Gemini no tiene saldo (402)');
+    for (lunaFails of ['insufficient_quota', 'credit_balance_exhausted']) {
+      expect((await app({ accion: 'examen', ia: 'luna', texto: 'x' })).fallo).toBe('OpenAI no tiene saldo');
+    }
   });
 
   it('en el simulador se elige con cuál hablar', async () => {

@@ -226,7 +226,7 @@ async function askGemini(model: string, question: string): Promise<Raw> {
       generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: SCHEMA },
     }),
   });
-  if (!res.ok) throw new Error(res.status === 429 ? 'ha llegado a su límite de uso (429)' : `error ${res.status}`);
+  if (!res.ok) throw new Error(res.status === 402 ? 'Gemini no tiene saldo (402)' : res.status === 429 ? 'ha llegado a su límite de uso (429)' : `error ${res.status}`);
   const body = await res.json();
   const used = body.usageMetadata ?? {};
   return {
@@ -252,7 +252,7 @@ async function askOpenAI(model: string, question: string): Promise<Raw> {
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     throw new Error(res.status === 401 ? 'OPENAI_API_KEY no vale (401)'
-      : body.error?.code === 'insufficient_quota' ? 'OpenAI no tiene saldo (429)'
+      : res.status === 402 || ['insufficient_quota', 'credit_balance_exhausted'].includes(body.error?.code) ? 'OpenAI no tiene saldo'
       : res.status === 429 ? 'ha llegado a su límite de uso (429)' : `error ${res.status}`);
   }
   return {
