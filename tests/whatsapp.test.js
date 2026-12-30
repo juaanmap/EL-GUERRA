@@ -26,6 +26,9 @@ let graphCalls;
 let graphFails;
 let topics;
 let asked2AI;
+let lunaAsks; // lo que se manda a OpenAI
+let lunaFails;
+const secrets = {};
 
 const EMPTY = { intencion: 'reservar', fecha: '', turno: '', hora: '', personas: 0, nombre: '', ambiente: '', alergias: '', celebracion: '', notas: '', respuesta: '', reserva_fecha: '', temas: [] };
 const inDays = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
@@ -53,7 +56,7 @@ const taps = async (id) => {
 const asked = (name) => calls.filter((c) => c.name === name).map((c) => c.args);
 
 beforeAll(async () => {
-  const secrets = { SUPABASE_URL: 'https://db', SUPABASE_SERVICE_ROLE_KEY: 'todo', WHATSAPP_TOKEN: 't', WHATSAPP_APP_SECRET: SECRET, WHATSAPP_VERIFY_TOKEN: 'palabra', GEMINI_API_KEY: 'g', WHATSAPP_ESPERA_MS: '1', WHATSAPP_REINTENTO_MS: '1', SUPABASE_ANON_KEY: 'anon' };
+  Object.assign(secrets, { SUPABASE_URL: 'https://db', SUPABASE_SERVICE_ROLE_KEY: 'todo', WHATSAPP_TOKEN: 't', WHATSAPP_APP_SECRET: SECRET, WHATSAPP_VERIFY_TOKEN: 'palabra', GEMINI_API_KEY: 'g', WHATSAPP_ESPERA_MS: '1', WHATSAPP_REINTENTO_MS: '1', SUPABASE_ANON_KEY: 'anon' });
   vi.stubGlobal('Deno', { env: { get: (k) => secrets[k] }, serve: (fn) => { handler = fn; } });
   vi.stubGlobal('EdgeRuntime', { waitUntil: (p) => { work = p; } });
   vi.stubGlobal('fetch', async (input, init) => {
@@ -72,8 +75,14 @@ beforeAll(async () => {
     const body = JSON.parse(init.body);
     if (url.hostname === 'graph.facebook.com') {
       if (sendStatus !== 200) return json({ error: { code: sendCode, error_subcode: sendSubcode } }, sendStatus);
+      if (body.type === 'reaction') { sent.push({ reaction: body.reaction }); return json({}); }
       sent.push({ text: body.text?.body ?? body.interactive.body.text, buttons: body.interactive?.action.buttons.map((b) => b.reply), to: body.to });
       return json({});
+    }
+    if (url.hostname === 'api.openai.com') {
+      lunaAsks.push(body);
+      if (lunaFails) return json({ error: { code: lunaFails } }, 429);
+      return json({ choices: [{ message: { content: JSON.stringify(reading) } }], usage: { prompt_tokens: 1500, completion_tokens: 90 } });
     }
     if (url.hostname.startsWith('generativelanguage')) { asksAI++; asked2AI = JSON.parse(body.contents[0].parts[0].text); }
     if (url.hostname.startsWith('generativelanguage')) return reading === 'caída' ? json({}, 503) : json({ candidates: [{ content: { parts: [{ text: JSON.stringify(reading) }] } }] });
@@ -94,6 +103,7 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
+  delete secrets.WHATSAPP_IA; secrets.OPENAI_API_KEY = 'o'; lunaAsks = []; lunaFails = '';
   work = null; sent = []; calls = []; mine = []; sendStatus = 200; sendCode = 190; busyTurns = 0; asksAI = 0; role = 'superadmin'; inbox = 'nuevo'; sendSubcode = undefined; graphCalls = []; graphFails = ''; topics = [];
   group = [{ fecha: inDays(5), hora: '14:30:00', personas: 16, zona: 'La Casona', telefono: '655000111' }];
   chatRow = [{ telefono: '34655000111', updated_at: new Date().toISOString(), datos: { memoria: { linea: '99' } } }];
@@ -144,14 +154,42 @@ describe('reservar', () => {
     expect(asked('bot_crear_reserva')).toHaveLength(1);
   });
 
-  it('pregunta lo que falta, de uno en uno', async () => {
-    expect((await says('quiero reservar')).text).toMatch(/qué día/);
-    expect((await says('el viernes', { fecha: inDays(5) })).text).toMatch(/comidas de 13:30 a 16:00 y cenas de 20:00 a 23:00/);
-    expect((await says('a las 9', { hora: '21:00' })).text).toMatch(/Cuántas personas/i);
-    expect((await says('4', { personas: 4 })).text).toMatch(/nombre/);
-    expect((await says('Eva', { nombre: 'Eva' })).text).toMatch(/21:00/);
+  it('pide junto todo lo que falta: tres mensajes por reserva', async () => {
+    const first = (await says('quiero mesa el viernes', { fecha: inDays(5) })).text;
+    expect(first).toMatch(/comidas de 13:30 a 16:00 y cenas de 20:00 a 23:00\. Indíqueme, por favor, la hora, cuántas personas serán y a nombre de quién va la reserva\. Si hay alguna alergia/);
+    expect((await says('a las 9, 4, Eva', { hora: '21:00', personas: 4, nombre: 'Eva' })).text).toMatch(/resumen[\s\S]*21:00/);
     expect((await says('sí', { intencion: 'otro', respuesta: 'si' })).text).toMatch(/confirmada/);
     expect(asked('bot_crear_reserva')[0].p_turno).toBe('Noche');
+    expect(sent).toHaveLength(3);
+  });
+
+  it('si solo falta una cosa, pregunta solo esa', async () => {
+    expect((await says('quiero reservar')).text).toMatch(/el día, la hora, cuántas personas serán y a nombre de quién/);
+    expect((await says('el viernes a las 9, 4', { fecha: inDays(5), hora: '21:00', personas: 4 })).text).toBe('¿A nombre de quién hago la reserva?');
+  });
+
+  it('lleno en un turno: ofrece el otro sin que lo pidan', async () => {
+    slots.Noche.zona = null;
+    expect((await says('cena para 4', { ...FULL, hora: '21:00' })).text).toMatch(/no queda sitio para 4 personas en ese turno\. Sí queda en comidas de 13:30 a 16:00/);
+    session = { paso: 'INICIO', memoria: {}, textos: [] };
+    // Sin turno, solo ofrece donde caben
+    const reply = await says('mesa para 4', { ...FULL, hora: '' });
+    expect(reply.text).toMatch(/aceptamos reservas de 13:30 a 16:00/);
+    expect(reply.text).not.toMatch(/cenas/);
+  });
+
+  it('a un "gracias" o "vale" de despedida, un pulgar arriba, que no se cobra', async () => {
+    await says('mesa', FULL);
+    await taps('confirmar');
+    for (const bye of ['Gracias!', 'vale, muchas gracias', 'ok']) {
+      expect(await says(bye, {})).toEqual({ reaction: { message_id: `m${count}`, emoji: '\u{1F44D}' } });
+    }
+    expect(asksAI).toBe(1);
+    // Con una pregunta en el aire, un "vale" sí necesita respuesta; y con el resumen delante, confirma
+    session = { paso: 'INICIO', memoria: { saludado: true, pregunta: '¿Desea reservar mesa?' }, textos: [] };
+    expect((await says('vale', {})).text).toMatch(/indíqueme día/);
+    await says('mesa', FULL);
+    expect((await says('vale', {})).text).toMatch(/confirmada/);
   });
 
   it('un "sí" con un cambio no confirma: vuelve a resumir', async () => {
@@ -188,7 +226,7 @@ describe('reservar', () => {
   });
 
   it('si la IA se inventa el formato, se pregunta en vez de reservar mal', async () => {
-    expect((await says('x', { fecha: 'el sábado', hora: '25:99', personas: -3 })).text).toMatch(/qué día/);
+    expect((await says('x', { fecha: 'el sábado', hora: '25:99', personas: -3 })).text).toMatch(/el día, la hora, cuántas personas/);
     expect((await says('x', { fecha: '2020-01-01' })).text).toMatch(/tres meses/);
   });
 });
@@ -271,6 +309,10 @@ describe('lo demás', () => {
     expect(asked('bot_avisar')).toEqual([]);
     expect((await taps('persona')).text).toMatch(/He trasladado su mensaje/);
     expect(asked('bot_avisar')[0].p_texto).toMatch(/34655000111.*fútbol/);
+    // Y también si contesta "sí" en vez de tocar el botón
+    await says('¿hay karaoke?', { intencion: 'pregunta' });
+    expect((await says('sí, gracias', {})).text).toMatch(/He trasladado su mensaje/);
+    expect(asked('bot_avisar')[1].p_texto).toMatch(/karaoke/);
   });
 
   it('lo que no va con el restaurante no molesta a nadie', async () => {
@@ -280,7 +322,7 @@ describe('lo demás', () => {
 
   it('una duda a mitad de reserva no la corta', async () => {
     await says('mesa para 4', { personas: 4 });
-    expect((await says('ponen el fútbol?', { intencion: 'pregunta' })).text).toMatch(/No dispongo[\s\S]*Para qué día/);
+    expect((await says('ponen el fútbol?', { intencion: 'pregunta' })).text).toMatch(/No dispongo[\s\S]*el día, la hora y a nombre/);
   });
 
   it('quien pide una persona sí sale en las notas, todas las veces', async () => {
@@ -343,6 +385,13 @@ describe('si la IA no responde, el cliente no se queda colgado', () => {
     expect((await reads('Eva Ruiz', { ...FULL, nombre: '', pregunta: '¿A nombre de quién la pongo?' })).nombre).toBe('Eva Ruiz');
   });
 
+  it('con varias cosas preguntadas a la vez, un número suelto no se adivina', async () => {
+    const pregunta = 'Indíqueme, por favor, la hora, cuántas personas serán y a nombre de quién va la reserva.';
+    expect((await reads('3', { fecha: inDays(5), pregunta })).personas).toBeFalsy();
+    expect(await reads('a las 3, 4', { fecha: inDays(5), pregunta })).toMatchObject({ hora: '15:00', personas: 4 });
+    expect((await reads('no lo se', { fecha: inDays(5), pregunta })).nombre).toBeFalsy();
+  });
+
   it('una alergia nunca se pierde', async () => {
     expect((await reads('uno es celiaco', FULL)).alergias).toBe('uno es celiaco');
   });
@@ -363,7 +412,7 @@ describe('conversaciones que se quedaban calladas', () => {
   it('otra reserva después de la primera', async () => {
     await says('mesa', FULL);
     await taps('confirmar');
-    expect((await says('me gustaria hacer otra reserva')).text).toMatch(/qué día/);
+    expect((await says('me gustaria hacer otra reserva')).text).toMatch(/Indíqueme, por favor, el día/);
   });
 
   it('los botones de un resumen antiguo no engañan', async () => {
@@ -431,6 +480,54 @@ describe('simulador de la app', () => {
   it('solo Dirección', async () => {
     role = 'sala';
     expect((await simulate({ texto: 'hola' })).status).toBe(403);
+  });
+});
+
+describe('GPT-6 Luna a prueba', () => {
+  const app = async (body) => {
+    const res = await handler(new Request('https://x/whatsapp', { method: 'POST', headers: { authorization: 'Bearer x' }, body: JSON.stringify(body) }));
+    return { status: res.status, ...(await res.json()) };
+  };
+
+  it('mientras no se active, a los clientes los lee Gemini aunque haya clave', async () => {
+    await says('mesa', FULL);
+    reading = 'caída';
+    await post(message({ type: 'text', text: { body: 'para 4' } }));
+    expect(lunaAsks).toEqual([]);
+  });
+
+  it('activada, lee ella; si falla, contesta Gemini y queda apuntado', async () => {
+    secrets.WHATSAPP_IA = 'luna';
+    expect((await says('mesa', FULL)).text).toMatch(/resumen/);
+    expect(asksAI).toBe(0);
+    lunaFails = 'insufficient_quota';
+    expect((await says('mejor 5', { personas: 5 })).text).toMatch(/5 personas/);
+    expect(asksAI).toBe(1);
+    expect(asked('app_logs')[0].mensaje).toMatch(/OpenAI no tiene saldo/);
+  });
+
+  it('pide a OpenAI el formato cerrado, sin pensar y sin guardar', async () => {
+    reading = { ...EMPTY, personas: 4 };
+    expect(await app({ accion: 'examen', ia: 'luna', texto: 'semos 4' })).toMatchObject({ ok: true, leido: { personas: 4 }, entrada: 1500, salida: 90 });
+    const { model, store, reasoning_effort, response_format: { json_schema: { strict, schema } } } = lunaAsks[0];
+    expect({ model, store, reasoning_effort, strict }).toEqual({ model: 'gpt-6-luna', store: false, reasoning_effort: 'none', strict: true });
+    expect(schema).toMatchObject({ type: 'object', additionalProperties: false, properties: { personas: { type: 'integer' }, temas: { type: 'array', items: { type: 'integer' } } } });
+    expect(Object.keys(schema.properties).sort()).toEqual([...schema.required].sort());
+    expect(calls).toEqual([]);
+  });
+
+  it('el examen no usa recambio y dice qué falla; solo Dirección', async () => {
+    delete secrets.OPENAI_API_KEY;
+    expect(await app({ accion: 'examen', ia: 'luna', texto: 'x' })).toMatchObject({ ok: true, fallo: expect.stringMatching(/falta el secreto OPENAI_API_KEY/) });
+    expect(asksAI).toBe(0);
+    role = 'sala';
+    expect((await app({ accion: 'examen', ia: 'luna', texto: 'x' })).status).toBe(403);
+  });
+
+  it('en el simulador se elige con cuál hablar', async () => {
+    reading = { ...EMPTY, ...FULL };
+    expect(await app({ texto: 'mesa', ia: 'luna' })).toMatchObject({ con: 'gpt-6-luna' });
+    expect(await app({ texto: 'mesa', ia: 'gemini' })).toMatchObject({ con: 'gemini-3.5-flash-lite' });
   });
 });
 

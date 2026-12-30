@@ -26,6 +26,7 @@ import { initHealth } from './modules/health.js';
 import { initServiceClock } from './modules/serviceClock.js';
 import { initShortcuts } from './modules/shortcuts.js';
 import { initWA } from './modules/wa.js';
+import { initExamen } from './modules/examen.js';
 import { initRespuestas } from './modules/respuestas.js';
 import { initAdminNav } from './modules/adminNav.js';
 import { initExterior } from './modules/exterior.js';
@@ -52,6 +53,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initCRM();
   initAdmin();
   initWA();
+  initExamen();
   initRespuestas();
   initAdminNav();
   initRain();

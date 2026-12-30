@@ -595,6 +595,21 @@
           </form>
           <ul id="wa-connect-result" role="status" class="hidden px-4 pb-4 space-y-2"></ul>
         </div>
+
+        <div id="admin-exam-card" class="eg-card overflow-hidden">
+          <div class="p-4 border-b border-[var(--eg-border)]">
+            <h3 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Comparar las IA</h3>
+            <p class="text-sm text-[var(--eg-ink-soft)]">Gemini y GPT-6 Luna leen los mismos 60 mensajes inventados. No escribe a nadie ni guarda nada.</p>
+          </div>
+          <div class="p-4">
+            <div class="flex flex-wrap items-center gap-3">
+              <button type="button" id="exam-start" class="eg-btn-primary min-h-[44px] px-4 text-sm">Empezar la prueba</button>
+              <button type="button" id="exam-copy" class="hidden eg-btn-secondary min-h-[44px] px-4 text-sm">Copiar resultado</button>
+              <p id="exam-status" role="status" class="text-sm text-[var(--eg-ink-soft)] tabular-nums min-w-0 break-words"></p>
+            </div>
+            <div id="exam-result" class="mt-3"></div>
+          </div>
+        </div>
         </div>
 
         <div id="admin-section-fallos" class="hidden space-y-6">
@@ -767,6 +782,13 @@
         <input id="wa-input" type="text" maxlength="600" autocomplete="off" aria-label="Mensaje del cliente" placeholder="Escribe un mensaje" class="eg-input flex-1 min-w-0 min-h-[44px] px-3 text-base" />
         <button type="submit" class="eg-btn-primary min-h-[44px] px-4 text-sm">Enviar</button>
       </form>
+      <label class="px-3 pb-3 flex items-center gap-2 text-sm text-[var(--eg-ink-soft)]">Lo lee
+        <select id="wa-ai" class="eg-input flex-1 min-w-0 min-h-[44px] px-3 text-base">
+          <option value="">La IA de los clientes</option>
+          <option value="luna">GPT-6 Luna</option>
+          <option value="gemini">Gemini</option>
+        </select>
+      </label>
       <div class="px-3 pb-3 flex gap-2">
         <button type="button" id="wa-restart" class="eg-btn-secondary flex-1 min-h-[44px] px-3 text-sm">Empezar de nuevo</button>
         <button type="button" id="wa-copy" class="eg-btn-secondary flex-1 min-h-[44px] px-3 text-sm">Copiar conversación</button>

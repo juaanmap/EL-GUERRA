@@ -75,11 +75,13 @@ async function say(text, button = '') {
   current.buttons = [];
   render();
   try {
-    const data = await askWhatsApp({ texto: text, boton: button, paso: current.paso, memoria: current.memoria });
+    const data = await askWhatsApp({ texto: text, boton: button, paso: current.paso, memoria: current.memoria, ia: document.getElementById('wa-ai').value });
     current.paso = data.paso;
     current.memoria = data.memoria;
     current.buttons = data.botones;
-    current.lines.push({ who: 'asistente', text: data.texto, note: describe(data) });
+    current.lines.push(data.reaccion
+      ? { who: 'gesto', text: 'Pone un pulgar arriba al mensaje, sin contestar. Meta no lo cobra.' }
+      : { who: 'asistente', text: data.texto, note: describe(data) });
   } catch (err) {
     current.lines.push({ who: 'fallo', text: err.message });
   } finally {
@@ -111,7 +113,7 @@ export async function askWhatsApp(body) {
 function describe({ leido, con, fallo }) {
   if (!leido) return '';
   const read = Object.entries(FIELD_NAMES).filter(([key]) => leido[key]).map(([key, name]) => `${name}: ${leido[key]}`).join(' · ');
-  return `Ha entendido: ${read}${con === 'reglas' ? ' (sin IA)' : ''}${fallo ? `. La IA ha fallado: ${fallo}` : ''}`;
+  return `Ha entendido: ${read}${con === 'reglas' ? ' (sin IA)' : con === 'gpt-6-luna' ? ' (GPT-6 Luna)' : con ? ' (Gemini)' : ''}${fallo ? `. La IA ha fallado: ${fallo}` : ''}`;
 }
 
 function render() {
@@ -120,6 +122,7 @@ function render() {
   if (!body || !area) return;
   const bubbles = chat.lines.map(({ who, text, note }) => {
     if (who === 'fallo') return `<p class="text-xs font-semibold text-rose-800 bg-rose-100 rounded-lg px-3 py-2">${escapeHTML(text)}</p>`;
+    if (who === 'gesto') return `<p class="text-xs text-[#54483f] text-center px-3 py-1">${escapeHTML(text)}</p>`;
     const mine = who === 'cliente';
     return `
       <div class="flex ${mine ? 'justify-end' : 'justify-start'}">

@@ -69,6 +69,12 @@ async function openApp(browser, { rol, width }) {
       calls.push({ name: 'equipo', method: 'POST', body: req.postDataJSON() });
       return json({ ok: true, clave: 'abcd-efgh-jkmn' });
     }
+    if (url.pathname.endsWith('/functions/v1/whatsapp')) {
+      const body = req.postDataJSON();
+      if (body.accion !== 'examen') return json({ ok: true, texto: '', botones: [], reaccion: true, paso: 'INICIO', memoria: {}, leido: null, con: '' });
+      if (body.ia === 'luna' && /alhambra/.test(body.texto)) return json({ ok: true, fallo: 'error <b>503', ms: 5 });
+      return json({ ok: true, ms: 900, entrada: 1500, salida: 90, leido: { intencion: 'reservar', fecha: '', turno: '', hora: '', personas: 0, nombre: '<b>Eva', ambiente: '', alergias: '', celebracion: '', notas: '', respuesta: '', reserva_fecha: '', temas: [] } });
+    }
     if (url.pathname.endsWith('/functions/v1/tiempo')) {
       calls.push({ name: 'tiempo', method: 'POST', body: req.postDataJSON() });
       const skies = ['Cubierto con lluvia', 'Despejado', 'Intervalos nubosos', 'Nuboso con tormenta', 'Niebla', 'Cubierto con nieve', '<b>Raro</b>'];
@@ -350,6 +356,21 @@ async function boss(browser, width) {
   const known = await call('asistente_respuestas');
   assert.deepEqual([known.tema, known.respuesta, known.tenant_id], ['Fútbol', 'Sí, en el salón', TENANT]);
   assert.deepEqual(await call('asistente_pendientes'), { resuelto: true });
+
+  // Comparar las IA: las dos notas, lo que falla y lo que no contesta
+  await page.click('#exam-start');
+  await page.locator('#exam-result').getByText('Sin contestar 1: error <b>503').waitFor();
+  assert.equal(await page.locator('#exam-result').getByText(/de 60$|de 59$/).count(), 2);
+  await page.locator('#exam-result summary').first().click();
+  await checkFits(page, `comparar las IA, ${width}px`);
+
+  // Simulador: una despedida se queda en un pulgar arriba
+  await page.evaluate(() => document.getElementById('btn-wa-simulator').click());
+  await page.fill('#wa-input', 'gracias');
+  await page.press('#wa-input', 'Enter');
+  await page.locator('#wa-chat-body').getByText('Pone un pulgar arriba').waitFor();
+  await checkFits(page, `simulador, ${width}px`);
+  await page.click('[data-close-modal="wa"]');
 
   await tab('stock');
   await page.click('[data-stock-action="toggle-family"][data-family="Cervezas"]');
