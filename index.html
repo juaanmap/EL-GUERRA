@@ -211,15 +211,19 @@
 
           <div id="shift-summary-bar" class="flex flex-wrap items-center gap-2 text-xs"></div>
 
-          <div class="flex items-center gap-2 bg-[var(--eg-surface-muted)] border border-[var(--eg-border)] px-3 py-1.5 rounded-xl">
+          <div class="flex flex-wrap items-center gap-2 bg-[var(--eg-surface-muted)] border border-[var(--eg-border)] px-3 py-1.5 rounded-xl">
             <svg class="w-4 h-4 text-sky-700 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/></svg>
             <button type="button" id="btn-lluvia" class="px-2.5 py-1 rounded-lg text-xs font-bold bg-sky-100 text-sky-900 border border-sky-300 hover:bg-sky-200 transition">
-              Modo Lluvia (Cerrar Exterior)
+              Cerrar exterior (solo este día)
             </button>
+            <p id="exterior-note" class="hidden text-xs font-semibold text-sky-700"></p>
           </div>
 
           <button type="button" id="relevo-open" class="hidden eg-btn-secondary w-full sm:w-auto min-h-[44px] px-4 text-sm">Notas del turno</button>
         </div>
+
+        <!-- Exterior cerrado por lluvia y la previsión ha mejorado -->
+        <div id="exterior-card" role="status" class="hidden eg-card overflow-hidden divide-y divide-[var(--eg-border)]"></div>
 
         <!-- Lluvia prevista con reservas fuera -->
         <div id="rain-card" role="status" class="hidden eg-card overflow-hidden divide-y divide-[var(--eg-border)]"></div>
@@ -488,6 +492,24 @@
           </div>
           <div id="schedule-list"></div>
           <form id="schedule-form" class="hidden p-4 border-t border-[var(--eg-border)] space-y-4 bg-[var(--eg-surface-muted)]"></form>
+        </div>
+
+        <!-- EXTERIOR POR TEMPORADA -->
+        <div id="admin-season-card" class="eg-card overflow-hidden">
+          <div class="p-4 border-b border-[var(--eg-border)]">
+            <h3 class="font-display text-lg font-semibold text-[var(--eg-ink)]">Exterior cerrado por temporada</h3>
+            <p class="text-sm text-[var(--eg-ink-soft)] mt-0.5">Esos días no se ofrece fuera, tampoco por WhatsApp. Si uno hace bueno, se abre desde Servicio.</p>
+          </div>
+          <form id="season-form" class="p-4 grid grid-cols-2 sm:grid-cols-[1fr_1fr_auto] gap-2.5 items-end border-b border-[var(--eg-border)]">
+            <label class="text-xs font-semibold text-[var(--eg-ink-soft)] min-w-0">Desde
+              <input type="date" id="season-from" required class="eg-input block w-full min-w-0 min-h-[44px] px-2 mt-1 text-sm" />
+            </label>
+            <label class="text-xs font-semibold text-[var(--eg-ink-soft)] min-w-0">Hasta
+              <input type="date" id="season-to" required class="eg-input block w-full min-w-0 min-h-[44px] px-2 mt-1 text-sm" />
+            </label>
+            <button type="submit" id="season-save" class="eg-btn-primary col-span-2 sm:col-span-1 min-h-[44px] px-4 text-sm">Cerrar esos días</button>
+          </form>
+          <ul id="season-list" class="divide-y divide-[var(--eg-border)] max-h-96 overflow-y-auto"></ul>
         </div>
 
         <div class="eg-card overflow-hidden">

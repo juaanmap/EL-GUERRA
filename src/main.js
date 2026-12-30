@@ -28,6 +28,7 @@ import { initShortcuts } from './modules/shortcuts.js';
 import { initWA } from './modules/wa.js';
 import { initRespuestas } from './modules/respuestas.js';
 import { initAdminNav } from './modules/adminNav.js';
+import { initExterior } from './modules/exterior.js';
 import { initRain } from './modules/rain.js';
 import { initPrint } from './modules/print.js';
 import { initAvisos } from './modules/avisos.js';
@@ -54,6 +55,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initRespuestas();
   initAdminNav();
   initRain();
+  initExterior();
   initPrint();
   initAvisos();
   initVoiceDemo();

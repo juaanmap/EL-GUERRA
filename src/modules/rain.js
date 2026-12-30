@@ -1,10 +1,10 @@
-// src/modules/rain.js — Aviso de lluvia con reservas fuera, ventana para pasarlas dentro y Modo Lluvia
+// src/modules/rain.js — Aviso de lluvia con reservas fuera y ventana para pasarlas dentro
 import { zoneStore } from '../stores/ZoneStore.js';
 import { bookingStore } from '../stores/BookingStore.js';
 import { getDB, mapBookings, reloadBookingsAndCustomers } from './auth.js';
 import { closeRainModal } from './ui.js';
 import { getForecastDays } from './tiempo.js';
-import { showToast, showError, escapeHTML, syncZoneSelects } from '../utils/dom.js';
+import { showToast, showError, escapeHTML } from '../utils/dom.js';
 import { getLocalDateString } from '../utils/date.js';
 import { getCurrentService, TURNOS } from '../utils/schedule.js';
 import { debounce } from '../utils/text.js';
@@ -217,57 +217,17 @@ function handlePanelClick(e) {
   moveInside(one ? all.filter(m => m.booking.id === Number(one.dataset.rainMove)) : all);
 }
 
-// ==================== MODO LLUVIA ====================
-function updateRainButton() {
-  const rainBtn = byId('btn-lluvia');
-  if (!rainBtn) return;
-  if (zoneStore.getExteriorZones().some(z => z.active)) {
-    rainBtn.textContent = 'Modo Lluvia (Cerrar Exterior)';
-    rainBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-100 text-sky-800 border border-sky-300 hover:bg-sky-200 transition';
-  } else {
-    rainBtn.textContent = 'Reactivar Exterior (Solo este día)';
-    rainBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-100 text-amber-900 border border-amber-300 hover:bg-amber-200 transition';
-  }
-}
-
-async function handleRainToggle() {
-  const rainBtn = byId('btn-lluvia');
-  if (rainBtn?.disabled) return;
-  const date = byId('service-date').value;
-  const exteriorZones = zoneStore.getExteriorZones();
-  if (exteriorZones.length === 0) return;
-  const newActive = !exteriorZones.some(z => z.active);
-
-  rainBtn.disabled = true;
-  try {
-    const { error } = await getDB().from('cierres_zona').upsert(
-      exteriorZones.map(z => ({ tenant_id: TENANT_ID, fecha: date, zona_nombre: z.name, cerrada: !newActive })),
-      { onConflict: 'tenant_id,fecha,zona_nombre' });
-    if (error) {
-      showError('Error actualizando estado de exterior', error, 'rain');
-      return;
-    }
-    zoneStore.setExteriorActive(newActive);
-    syncZoneSelects(zoneStore.zones);
-    if (newActive) {
-      showToast(`Zonas exteriores reactivadas para el ${date}`);
-      return;
-    }
-    // El cierre es de todo el día: se miran los dos turnos, menos la comida si ya ha pasado
-    const now = getCurrentService();
-    const turnos = date === now.date && now.turno === 'Noche' ? ['Noche'] : TURNOS;
-    const outdoor = new Set(exteriorZones.map(z => z.name));
-    const affected = turnos.filter(t => bookingStore.getActiveByTurno(t).some(b => outdoor.has(b.zone)));
-    if (affected.length > 0) openPanel(date, affected);
-    else showToast(`Exterior cerrado para el ${date}. No había reservas fuera.`);
-  } finally {
-    rainBtn.disabled = false;
-  }
+/** El cierre es de todo el día: se miran los dos turnos, menos la comida si ya ha pasado. */
+function showAffected({ date, names }) {
+  if (date !== byId('service-date').value) return;
+  const now = getCurrentService();
+  const turnos = date === now.date && now.turno === 'Noche' ? ['Noche'] : TURNOS;
+  const affected = turnos.filter(t => bookingStore.getActiveByTurno(t).some(b => names.includes(b.zone)));
+  if (affected.length > 0) openPanel(date, affected);
 }
 
 export function initRain() {
-  zoneStore.subscribe(updateRainButton);
-  byId('btn-lluvia')?.addEventListener('click', handleRainToggle);
+  document.addEventListener('exterior:closed', (e) => showAffected(e.detail));
   byId('rain-card').addEventListener('click', (e) => {
     const btn = e.target.closest('[data-rain-open]');
     if (btn) openPanel(btn.dataset.rainOpen, [btn.dataset.rainTurno]);
@@ -297,5 +257,4 @@ export function initRain() {
     byId('rain-footer').innerHTML = '';
     renderCard();
   });
-  updateRainButton();
 }

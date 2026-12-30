@@ -25,6 +25,7 @@ function makeDB(rol) {
       ...[['Rocío <b>', 6, 'Terraza'], ['Boda civil', 50, 'Terraza'], ['Dentro', 12, 'La Casona']].map(([nombre, personas, zona], i) => ({ ...base, id: 31 + i, fecha: day(5), hora: '14:30', nombre, personas, zona, estado: 'Confirmada', origen: 'Teléfono' })),
     ],
     temporadas: [],
+    cierres_zona: [],
     reservas_impresas: [{ reserva_id: 9, fecha: day(), turno: 'Mediodía', tipo: 'papel', huella: 'x', impresa_en: new Date().toISOString(), reservas: { ...base, id: 9, hora: '14:00', nombre: 'Se <b>fue</b>', estado: 'Cancelada', personas: 5 } }],
     reservas_avisos: [{ id: 3, tipo: 'cancelada', detalle: '', created_at: new Date().toISOString(), reservas: { ...base, hora: '14:00', nombre: 'Se <b>fue</b>', personas: 5 } }],
     asistente_pendientes: [{ id: 4, tipo: 'pregunta', texto: '¿Ponen el fútbol? <b>', telefono: '', veces: 3, ultima: new Date().toISOString() }, { id: 5, tipo: 'sin_atender', texto: 'Token', telefono: '34600111222', veces: 1, ultima: new Date().toISOString() }],
@@ -80,7 +81,20 @@ async function openApp(browser, { rol, width }) {
     if (name === 'crear_reserva_con_cliente') return json(77);
     if (rpc) return json({ ok: true });
     const phone = url.searchParams.get('telefono')?.replace('eq.', '');
-    const date = name === 'reservas' ? url.searchParams.get('fecha') || '' : '';
+    if (name === 'cierres_zona' && req.method() !== 'GET') { // con memoria: lo cerrado sigue cerrado al volver a cargar
+      const value = (key, op) => url.searchParams.get(key)?.replace(op, '');
+      const zones = url.searchParams.get('zona_nombre') || '';
+      const has = (r, row) => r.fecha === row.fecha && r.zona_nombre === row.zona_nombre;
+      const rows = req.method() === 'POST' ? [].concat(req.postDataJSON()) : [];
+      const keep = (req.headers().prefer || '').includes('ignore-duplicates');
+      const fresh = keep ? rows.filter((row) => !db.cierres_zona.some((r) => has(r, row))) : rows;
+      if (req.method() === 'DELETE') {
+        const [from, to] = url.searchParams.getAll('fecha').length > 1 ? url.searchParams.getAll('fecha').map((v) => v.slice(4)) : [value('fecha', 'eq.'), value('fecha', 'eq.')];
+        db.cierres_zona = db.cierres_zona.filter((r) => !(r.fecha >= from && r.fecha <= to && zones.includes(r.zona_nombre)));
+      } else db.cierres_zona = [...db.cierres_zona.filter((r) => !fresh.some((row) => has(r, row))), ...fresh];
+      return json(fresh);
+    }
+    const date = ['reservas', 'cierres_zona'].includes(name) ? url.searchParams.get('fecha') || '' : '';
     if (date === `eq.${day(4)}`) await new Promise((done) => setTimeout(done, 1000)); // un día que contesta tarde
     const onDate = (r) => !/^(eq|in)\./.test(date) || date.includes(r.fecha);
     return req.method() === 'GET' ? json((db[name] || []).filter((r) => onDate(r) && (!phone || r.telefono === phone))) : json([].concat(req.postDataJSON()).map((row, i) => ({ id: 77 + calls.length * 100 + i })));
@@ -154,6 +168,31 @@ async function boss(browser, width) {
   await page.click('[data-day-step="-1"]');
   assert.equal(await weather.getByText('Previsión no disponible').count(), 0);
   await page.click('[data-day-step="1"]');
+  await page.click('#btn-mediodia');
+
+  // Exterior: con 90 % de lluvia ya se ha cerrado solo, y Dirección puede abrirlo confirmando
+  await call('cierres_zona', (b) => b?.some?.((r) => r.fecha === day(5) && r.cerrada));
+  const ask = async (text, accept, action) => {
+    page.once('dialog', (d) => { assert.match(d.message(), text); return accept ? d.accept() : d.dismiss(); });
+    await action();
+  };
+  const outdoor = page.locator('#btn-lluvia');
+  await page.fill('#service-date', day(5));
+  await page.locator('#exterior-note').getByText('Dan un 90 % de lluvia').waitFor();
+  await outdoor.getByText('Abrir exterior').waitFor();
+  await ask(/90 %.*de todas formas/, true, () => outdoor.click());
+  await call('cierres_zona', (b) => b?.[0]?.fecha === day(5) && b[0].cerrada === false);
+  await page.locator('#exterior-note').getByText('Abierto aunque dan un 90 %').waitFor();
+  // Con 10 % pregunta al abrir; el botón del salón sigue la misma regla
+  await page.fill('#service-date', day(2));
+  await outdoor.getByText('Cerrar exterior').waitFor();
+  await outdoor.click();
+  await outdoor.getByText('Abrir exterior').waitFor();
+  await ask(/Dan un 10 % de lluvia/, false, () => page.click('[data-toggle-zone="Terraza"]'));
+  await outdoor.getByText('Abrir exterior').waitFor();
+  await ask(/Dan un 10 % de lluvia/, true, () => page.click('[data-toggle-zone="Terraza"]'));
+  await outdoor.getByText('Cerrar exterior').waitFor();
+  await page.fill('#service-date', day());
   await page.click('#btn-mediodia');
 
   // Dentro de 5 días llueve y hay 56 fuera, con 48 sitios dentro: la boda no cabe
@@ -284,6 +323,15 @@ async function boss(browser, width) {
   await page.click('#team-save');
   assert.deepEqual(await call('equipo'), { accion: 'crear', email: 'eva@x.es', rol: 'sala' });
   await page.locator('#team-password').getByText('abcd-efgh-jkmn').waitFor();
+  // Exterior cerrado por temporada, y vuelta a abrir
+  await page.fill('#season-from', day(20));
+  await page.fill('#season-to', day(60));
+  await ask(/Hay 1 reserva fuera/, true, () => page.click('#season-save'));
+  assert.equal((await call('cierres_zona', (b) => b?.length === 41)).every((r) => r.zona_nombre === 'Terraza' && r.cerrada), true);
+  await page.locator('#season-list li').nth(0).waitFor();
+  await checkFits(page, `temporada, ${width}px`);
+  await ask(/Volver a abrir|volver a abrir/i, true, () => page.locator('#season-list [data-season-open]').last().click());
+  await page.waitForFunction((d) => !document.querySelector(`[data-season-open="${d}"]`), day(20));
   await page.click('[data-schedule-action="new"][data-kind="dia"]:not([data-date])');
   await page.fill('#sch-fecha', day(40));
   await page.check('#sch-noche');

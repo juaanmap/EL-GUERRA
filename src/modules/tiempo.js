@@ -67,6 +67,8 @@ export function sourceText({ via, aviso } = {}, isBoss = false) {
 }
 
 export const getForecastDays = () => getNextDays(weather);
+/** Con una previsión guardada de hace horas no se cierra nada solo. */
+export const isForecastFresh = () => Date.now() - new Date(weather?.leido || 0).getTime() < 3 * FRESH_MS;
 
 const isNumber = (v) => typeof v === 'number' && Number.isFinite(v);
 const degrees = (v) => (isNumber(v) ? `${Math.round(v)}°` : '–');

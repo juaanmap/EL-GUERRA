@@ -16,6 +16,7 @@ import { emptyStateHTML, focusBookingForm, toggleBookingForm } from '../utils/em
 import { icon } from '../utils/icons.js';
 import { TENANT_ID } from '../config.js';
 import { askWhatsApp } from './wa.js';
+import { setOutdoor } from './exterior.js';
 
 const lookupCustomerDebounced = debounce((phone) => lookupCustomer(phone), 250);
 let lookupSeq = 0;
@@ -349,8 +350,9 @@ async function toggleZoneActive(zoneName) {
   const zone = zoneStore.getZoneByName(zoneName);
   if (!zone) return;
 
-  const selectedDate = document.getElementById('service-date').value;
   const newActive = !zone.active;
+  if (zone.env === 'Exterior') { await setOutdoor([zoneName], newActive); return; } // manda la lluvia
+  const selectedDate = document.getElementById('service-date').value;
 
   zoneStore.setZoneActive(zoneName, newActive);
   syncZoneSelects(zoneStore.zones);

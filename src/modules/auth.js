@@ -407,6 +407,7 @@ function mapZones(zonesData, closuresData) {
         name: z.nombre,
         env: z.ambiente,
         capacity: z.aforo_orientativo,
+        base: z.activa, // cómo está si nadie ha dicho nada de ese día
         active: !closedToday
       };
     });
@@ -602,6 +603,8 @@ function subscribeRealtime() {
       { event: '*', schema: 'public', table: 'cierres_zona', filter: `tenant_id=eq.${TENANT_ID}` },
       () => scheduleReload('zonas', reloadZonesAndClosuresOnly)
     )
+    // Los borrados no llevan tenant_id: con filtro no llegan
+    .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'cierres_zona' }, () => scheduleReload('zonas', reloadZonesAndClosuresOnly))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'bebidas_camara_lotes', filter: `tenant_id=eq.${TENANT_ID}` }, reloadStock)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'bebidas_frigo_stock', filter: `tenant_id=eq.${TENANT_ID}` }, reloadStock)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'bebidas_pedidos', filter: `tenant_id=eq.${TENANT_ID}` }, reloadStock)
