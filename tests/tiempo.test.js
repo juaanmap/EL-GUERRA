@@ -125,7 +125,8 @@ describe('en la app', () => {
     const data = { dias: [day, { ...day, fecha: '2027-01-02', cielo: 'Cubierto con lluvia', max: 12, lluvia: 80 }] };
     expect(buttonHTML(data, '2026-12-29')).toMatch(/Martes, 29 de diciembre[\s\S]*0°<\/strong> \/ -3°.*Lluvia 0 %/); // un 0 no es «no se sabe»
     expect(buttonHTML(data, '2027-01-02')).toMatch(/Sábado, 2 de enero[\s\S]*12°[\s\S]*Lluvia 80 %/);
-    for (const none of [data, null]) expect(buttonHTML(none, '2027-01-16')).toMatch(/Sábado, 16 de enero[\s\S]*Previsión no disponible/);
+    for (const none of [data, null]) expect(buttonHTML(none, '2027-01-16', '2026-12-29')).toMatch(/Sábado, 16 de enero[\s\S]*Previsión no disponible/);
+    expect(buttonHTML(data, '2026-12-20', '2026-12-29')).not.toContain('Previsión'); // de un día pasado no hace falta
     expect(daysHTML([{ ...day, max: null, lluvia: null }], '2026-12-29')).toMatch(/Hoy[\s\S]*–<\/strong>[\s\S]*Lluvia –/);
     expect(daysHTML([{ ...day, cielo: '<img src=x>' }], '2026-12-29')).not.toContain('<img');
   });

@@ -439,14 +439,19 @@ async function fetchAllCustomers() {
   return { data: [...byId.values()], error: null };
 }
 
+const getSelectedDate = () => document.getElementById('service-date')?.value || getLocalDateString();
+/** Lo que llega tarde de un día que ya no está elegido no se pinta: mezclaría reservas de dos fechas. */
+const isStale = (date) => date !== getSelectedDate();
+
 async function reloadBookingsOnly() {
-  const selectedDate = document.getElementById('service-date')?.value || getLocalDateString();
+  const selectedDate = getSelectedDate();
   const { data, error } = await db
     .from('reservas')
     .select('*')
     .eq('tenant_id', TENANT_ID)
     .eq('fecha', selectedDate);
 
+  if (isStale(selectedDate)) return;
   if (error) {
     if (isNetworkError(error)) setConnection({ failing: true });
     else showError('Error actualizando reservas', error, 'auth');
@@ -456,13 +461,14 @@ async function reloadBookingsOnly() {
 }
 
 async function reloadWaitlistOnly() {
-  const selectedDate = document.getElementById('service-date')?.value || getLocalDateString();
+  const selectedDate = getSelectedDate();
   const { data, error } = await db
     .from('lista_espera')
     .select('*')
     .eq('tenant_id', TENANT_ID)
     .eq('fecha', selectedDate);
 
+  if (isStale(selectedDate)) return;
   if (error) {
     if (isNetworkError(error)) setConnection({ failing: true });
     else showError('Error actualizando lista de espera', error, 'auth');
@@ -472,13 +478,13 @@ async function reloadWaitlistOnly() {
 }
 
 async function reloadZonesAndClosuresOnly() {
-  const selectedDate = document.getElementById('service-date')?.value || getLocalDateString();
+  const selectedDate = getSelectedDate();
   const [resZonas, resCierres] = await Promise.all([
     db.from('zonas').select('*').eq('tenant_id', TENANT_ID).order('id'),
     db.from('cierres_zona').select('zona_nombre, cerrada').eq('tenant_id', TENANT_ID).eq('fecha', selectedDate)
   ]);
 
-  if (resZonas.error || resCierres.error) return;
+  if (isStale(selectedDate) || resZonas.error || resCierres.error) return;
   const zones = mapZones(resZonas.data, resCierres.data);
   zoneStore.setZones(zones);
   syncZoneSelects(zones);
@@ -493,13 +499,14 @@ function scheduleReload(key, fn) {
 }
 
 export async function reloadBookingsAndCustomers() {
-  const selectedDate = document.getElementById('service-date')?.value || getLocalDateString();
+  const selectedDate = getSelectedDate();
 
   const [resReservas, resClientes] = await Promise.all([
     db.from('reservas').select('*').eq('tenant_id', TENANT_ID).eq('fecha', selectedDate),
     fetchAllCustomers()
   ]);
 
+  if (isStale(selectedDate)) return;
   if (resReservas.error || resClientes.error) {
     showError('Error actualizando reservas', (resReservas.error || resClientes.error), 'auth');
     return;
@@ -510,7 +517,7 @@ export async function reloadBookingsAndCustomers() {
 }
 
 async function loadInitialData() {
-  const selectedDate = document.getElementById('service-date')?.value || getLocalDateString();
+  const selectedDate = getSelectedDate();
 
   const [resZonas, resCierres, resClientes, resReservas, resEspera] = await Promise.all([
     db.from('zonas').select('*').eq('tenant_id', TENANT_ID).order('id'),
@@ -520,6 +527,7 @@ async function loadInitialData() {
     db.from('lista_espera').select('*').eq('tenant_id', TENANT_ID).eq('fecha', selectedDate),
   ]);
 
+  if (isStale(selectedDate)) return;
   const firstError = resZonas.error || resCierres.error || resClientes.error || resReservas.error || resEspera.error;
   if (firstError && isNetworkError(firstError)) {
     setConnection({ failing: true });
@@ -638,12 +646,12 @@ export async function initAuth() {
   const dateInput = document.getElementById('service-date');
   if (dateInput) {
     if (!dateInput.value) dateInput.value = getLocalDateString(); // normalmente ya la ha puesto serviceClock
-    dateInput.addEventListener('change', async () => {
+    dateInput.addEventListener('change', () => {
       // Sin red no pueden quedarse en pantalla las reservas de otro día
       bookingStore.setBookings([]);
       waitlistStore.setItems([]);
       setConnection({ bookingsLoaded: false });
-      await loadInitialData();
+      scheduleReload('fecha', loadInitialData); // con la flecha se pasan varios días seguidos: solo se carga el último
     });
   }
 

@@ -2,6 +2,7 @@
 import { zoneStore } from '../stores/ZoneStore.js';
 import { setTurno } from './bookings.js';
 import { getCurrentService } from '../utils/schedule.js';
+import { getLocalDateString } from '../utils/date.js';
 
 let last = null; // última jornada puesta por la app
 
@@ -31,8 +32,15 @@ function syncService() {
   }
 }
 
+function moveDay(step) {
+  const input = document.getElementById('service-date');
+  input.value = getLocalDateString(step, new Date(`${input.value || getLocalDateString()}T12:00:00`));
+  input.dispatchEvent(new Event('change'));
+}
+
 export function initServiceClock() {
   syncService();
+  document.querySelectorAll('[data-day-step]').forEach(btn => btn.addEventListener('click', () => moveDay(Number(btn.dataset.dayStep))));
   setInterval(syncService, 60_000);
   document.addEventListener('schedule:changed', syncService);
   document.addEventListener('visibilitychange', () => {

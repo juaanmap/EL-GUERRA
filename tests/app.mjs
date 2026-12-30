@@ -81,6 +81,7 @@ async function openApp(browser, { rol, width }) {
     if (rpc) return json({ ok: true });
     const phone = url.searchParams.get('telefono')?.replace('eq.', '');
     const date = name === 'reservas' ? url.searchParams.get('fecha') || '' : '';
+    if (date === `eq.${day(4)}`) await new Promise((done) => setTimeout(done, 1000)); // un día que contesta tarde
     const onDate = (r) => !/^(eq|in)\./.test(date) || date.includes(r.fecha);
     return req.method() === 'GET' ? json((db[name] || []).filter((r) => onDate(r) && (!phone || r.telefono === phone))) : json([].concat(req.postDataJSON()).map((row, i) => ({ id: 77 + calls.length * 100 + i })));
   });
@@ -136,6 +137,23 @@ async function boss(browser, width) {
   await checkFits(page, `sin previsión, ${width}px`);
   await page.fill('#service-date', day());
   await weather.getByText('Lluvia 80 %').waitFor();
+  await page.click('#btn-mediodia');
+
+  // Con las flechas, y deprisa: solo se ven las reservas del último día aunque uno anterior conteste más tarde
+  for (let i = 0; i < 5; i++) await page.click('[data-day-step="1"]');
+  assert.equal(await page.inputValue('#service-date'), day(5));
+  await page.click('#btn-mediodia');
+  await list.getByText('Boda civil').waitFor();
+  await page.click('[data-day-step="-1"]');
+  await page.waitForTimeout(400); // ya se ha pedido ese día, que tarda, y se cambia de nuevo
+  for (let i = 0; i < 4; i++) await page.click('[data-day-step="-1"]');
+  await page.click('#btn-mediodia');
+  await list.getByText('Peña con un nombre').waitFor();
+  await page.waitForTimeout(900);
+  assert.equal(await list.getByText('Peña con un nombre').count(), 1, 'se han pintado las reservas de otro día');
+  await page.click('[data-day-step="-1"]');
+  assert.equal(await weather.getByText('Previsión no disponible').count(), 0);
+  await page.click('[data-day-step="1"]');
   await page.click('#btn-mediodia');
 
   // Dentro de 5 días llueve y hay 56 fuera, con 48 sitios dentro: la boda no cabe

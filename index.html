@@ -193,8 +193,12 @@
         <div class="eg-card p-4 flex flex-wrap items-center justify-between gap-4">
           <div class="flex flex-wrap items-center gap-3">
             <div>
-              <label class="eg-label block mb-1">Fecha de servicio</label>
-              <input type="date" id="service-date" class="eg-input px-3 py-1.5 text-sm font-medium" />
+              <label for="service-date" class="eg-label block mb-1">Fecha de servicio</label>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-day-step="-1" aria-label="Día anterior" title="Día anterior" class="eg-icon-btn inline-flex items-center justify-center w-11 h-11 shrink-0 touch-manipulation"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+                <input type="date" id="service-date" class="eg-input h-11 px-3 text-sm font-medium" />
+                <button type="button" data-day-step="1" aria-label="Día siguiente" title="Día siguiente" class="eg-icon-btn inline-flex items-center justify-center w-11 h-11 shrink-0 touch-manipulation"><svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+              </div>
             </div>
             <div>
               <label class="eg-label block mb-1">Turno</label>

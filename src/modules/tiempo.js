@@ -80,14 +80,14 @@ function picture(sky, cls) {
 }
 
 /** El día elegido en Servicio con su tiempo; AEMET solo llega a 7 días. */
-export function buttonHTML(data, iso) {
+export function buttonHTML(data, iso, today = getLocalDateString()) {
   const date = capital(formatDay(iso, { weekday: 'long', day: 'numeric', month: 'long' }));
   const day = data?.dias?.find(d => d?.fecha === iso);
   if (!day) {
     return `
     <span class="min-w-0">
       <span class="block font-semibold truncate">${escapeHTML(date)}</span>
-      <span class="block text-[var(--eg-ink-soft)] whitespace-nowrap">Previsión no disponible</span>
+      ${iso < today ? '' : '<span class="block text-[var(--eg-ink-soft)] whitespace-nowrap">Previsión no disponible</span>'}
     </span>`;
   }
   const rainy = day.lluvia >= RAIN_ALERT;
