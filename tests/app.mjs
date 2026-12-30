@@ -128,6 +128,16 @@ async function boss(browser, width) {
   await checkFits(page, `el tiempo, ${width}px`);
   await page.click('[data-close-modal="weather"]');
 
+  // El tiempo acompaña a la fecha elegida
+  await page.fill('#service-date', day(5));
+  await weather.getByText('Lluvia 90 %').waitFor();
+  await page.fill('#service-date', day(18));
+  await weather.getByText('Previsión no disponible').waitFor();
+  await checkFits(page, `sin previsión, ${width}px`);
+  await page.fill('#service-date', day());
+  await weather.getByText('Lluvia 80 %').waitFor();
+  await page.click('#btn-mediodia');
+
   // Dentro de 5 días llueve y hay 56 fuera, con 48 sitios dentro: la boda no cabe
   await page.locator('#rain-card').getByText('56 personas fuera').waitFor();
   await page.locator('#rain-card').getByText('Sin sitio dentro para 50').waitFor();

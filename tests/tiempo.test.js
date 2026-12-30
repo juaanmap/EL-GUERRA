@@ -120,10 +120,12 @@ describe('en la app', () => {
     expect(getNextDays({ dias }, '2027-01-02').map(d => d.fecha.at(-1)).join('')).toBe('2345678');
     expect(getNextDays(null)).toEqual([]);
   });
-  it('sin datos queda la fecha, y un 0 no se confunde con «no se sabe»', () => {
-    expect(buttonHTML(undefined, '2026-12-29')).toContain('Martes, 29 de diciembre');
+  it('enseña el tiempo del día elegido, y si AEMET no llega lo dice', () => {
     const day = { fecha: '2026-12-29', cielo: 'Despejado', max: 0, min: -3, lluvia: 0 };
-    expect(buttonHTML(day, '2026-12-29')).toMatch(/0°<\/strong> \/ -3°.*Lluvia 0 %/);
+    const data = { dias: [day, { ...day, fecha: '2027-01-02', cielo: 'Cubierto con lluvia', max: 12, lluvia: 80 }] };
+    expect(buttonHTML(data, '2026-12-29')).toMatch(/Martes, 29 de diciembre[\s\S]*0°<\/strong> \/ -3°.*Lluvia 0 %/); // un 0 no es «no se sabe»
+    expect(buttonHTML(data, '2027-01-02')).toMatch(/Sábado, 2 de enero[\s\S]*12°[\s\S]*Lluvia 80 %/);
+    for (const none of [data, null]) expect(buttonHTML(none, '2027-01-16')).toMatch(/Sábado, 16 de enero[\s\S]*Previsión no disponible/);
     expect(daysHTML([{ ...day, max: null, lluvia: null }], '2026-12-29')).toMatch(/Hoy[\s\S]*–<\/strong>[\s\S]*Lluvia –/);
     expect(daysHTML([{ ...day, cielo: '<img src=x>' }], '2026-12-29')).not.toContain('<img');
   });

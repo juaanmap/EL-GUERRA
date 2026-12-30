@@ -79,9 +79,17 @@ function picture(sky, cls) {
   return look ? icon(look[0], `${cls} shrink-0 ${look[1]}`) : '';
 }
 
-export function buttonHTML(day, today = getLocalDateString()) {
-  const date = capital(formatDay(today, { weekday: 'long', day: 'numeric', month: 'long' }));
-  if (day?.fecha !== today) return `<span class="font-semibold">${escapeHTML(date)}</span>`;
+/** El día elegido en Servicio con su tiempo; AEMET solo llega a 7 días. */
+export function buttonHTML(data, iso) {
+  const date = capital(formatDay(iso, { weekday: 'long', day: 'numeric', month: 'long' }));
+  const day = data?.dias?.find(d => d?.fecha === iso);
+  if (!day) {
+    return `
+    <span class="min-w-0">
+      <span class="block font-semibold truncate">${escapeHTML(date)}</span>
+      <span class="block text-[var(--eg-ink-soft)] whitespace-nowrap">Previsión no disponible</span>
+    </span>`;
+  }
   const rainy = day.lluvia >= RAIN_ALERT;
   return `
     ${picture(day.cielo, 'w-7 h-7')}
@@ -116,7 +124,8 @@ export function daysHTML(days, today = getLocalDateString()) {
 function render() {
   const today = getLocalDateString();
   const days = getNextDays(weather, today);
-  document.querySelectorAll('[data-weather-open]').forEach(btn => { btn.innerHTML = buttonHTML(days[0], today); });
+  const chosen = document.getElementById('service-date').value || today;
+  document.querySelectorAll('[data-weather-open]').forEach(btn => { btn.innerHTML = buttonHTML(weather, chosen); });
   const hour = weather?.consultado ? new Date(weather.consultado).toLocaleString('es-ES', { weekday: 'long', hour: '2-digit', minute: '2-digit' }) : '';
   document.getElementById('weather-place').textContent = days.length > 0 ? `${fixAccents(weather.municipio) || 'Granada'} · Consultado el ${hour}` : '';
   // Para saber si la clave de la API sigue valiendo: al caducar se pasa sola al archivo abierto
@@ -167,7 +176,8 @@ export function initTiempo() {
     loadWeather();
   });
   document.getElementById('weather-refresh').addEventListener('click', () => loadWeather({ force: true }));
-  document.addEventListener('stores:updated', () => loadWeather());
+  document.getElementById('service-date').addEventListener('change', render);
+  document.addEventListener('stores:updated', () => { render(); loadWeather(); });
   setInterval(() => { render(); loadWeather(); }, 60_000); // a medianoche cambia el día
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') { render(); loadWeather(); }
