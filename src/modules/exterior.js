@@ -5,6 +5,7 @@ import { zoneStore } from '../stores/ZoneStore.js';
 import { getDB, getCurrentUserEmail, getCurrentUserRole } from './auth.js';
 import { goToDay } from './agenda.js';
 import { getForecastDays, isForecastFresh } from './tiempo.js';
+import { icon } from '../utils/icons.js';
 import { showToast, showError, escapeHTML, syncZoneSelects } from '../utils/dom.js';
 import { getLocalDateString } from '../utils/date.js';
 import { getCurrentService, isOpen, TURNOS } from '../utils/schedule.js';
@@ -97,10 +98,7 @@ function renderButton() {
   const rainy = percent !== null && percent >= RAIN_ALERT;
   const blocked = !open && getOutdoorRule(percent, true, isBoss()) === 'bloqueado';
   btn.disabled = busy || blocked;
-  btn.textContent = blocked ? 'Exterior cerrado por lluvia' : open ? 'Cerrar exterior (solo este día)' : 'Abrir exterior (solo este día)';
-  btn.className = `px-3 min-h-[44px] rounded-lg text-xs font-bold border transition ${blocked
-    ? 'bg-[var(--eg-surface)] text-[var(--eg-ink-soft)] border-[var(--eg-border)]'
-    : open ? 'bg-sky-100 text-sky-800 border-sky-300 hover:bg-sky-200' : 'bg-amber-100 text-amber-900 border-amber-300 hover:bg-amber-200'}`;
+  btn.innerHTML = `${icon(open || blocked ? 'cloudRain' : 'sun', 'w-4 h-4 shrink-0 text-[var(--eg-info)]')}<span>${blocked ? 'Exterior cerrado' : open ? 'Cerrar exterior' : 'Abrir exterior'}</span>`;
   note.textContent = !rainy ? '' : open ? `Abierto aunque dan un ${percent} % de lluvia` : `Dan un ${percent} % de lluvia${blocked ? '. Solo lo abre Dirección' : ''}`;
   note.classList.toggle('hidden', !rainy);
 }

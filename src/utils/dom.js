@@ -37,6 +37,9 @@ export function showError(context, error, origen = 'operacion') {
   document.dispatchEvent(new CustomEvent('app:error', { detail: { context, reason, origen, code: error?.code || '' } }));
 }
 
+/** Hay una ventana abierta delante. */
+export const isModalOpen = () => Boolean(document.querySelector('.eg-modal:not(.hidden), #force-password-modal:not(.hidden)'));
+
 export function applySavedTheme() {
   const isDark = localStorage.getItem('elguerra_dark_mode') === 'true';
   document.body.classList.toggle('dark-mode', isDark);

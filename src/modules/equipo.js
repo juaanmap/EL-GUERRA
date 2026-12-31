@@ -29,7 +29,7 @@ export async function loadTeam() {
   const { data, error } = await getDB()
     .from('perfiles').select('id, email, rol, debe_cambiar_password').eq('tenant_id', TENANT_ID).order('created_at');
   if (error) {
-    tbody.innerHTML = `<tr><td colspan="4" class="py-4 px-4 text-sm text-rose-700">No se pudo cargar el equipo: ${escapeHTML(error.message)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="4" class="py-4 px-4 text-sm text-[var(--eg-danger)]">No se pudo cargar el equipo: ${escapeHTML(error.message)}</td></tr>`;
     return;
   }
 
@@ -42,7 +42,7 @@ export async function loadTeam() {
     return `
       <tr>
         <td data-label="Correo" class="py-3 px-4 font-semibold text-[var(--eg-ink)]"><span class="break-all">${email}</span></td>
-        <td data-label="Permiso" class="py-3 px-4"><span class="text-xs font-semibold px-2.5 py-1 rounded-full ${u.rol === 'superadmin' ? 'bg-[var(--eg-accent-soft)] text-[var(--eg-accent)]' : 'bg-[var(--eg-surface-muted)] text-[var(--eg-ink-soft)]'}">${escapeHTML(ROLE_NAMES[u.rol] || u.rol)}</span></td>
+        <td data-label="Permiso" class="py-3 px-4"><span class="eg-chip ${u.rol === 'superadmin' ? 'is-accent' : ''}">${escapeHTML(ROLE_NAMES[u.rol] || u.rol)}</span></td>
         <td data-label="Acceso" class="py-3 px-4 text-sm"><span class="${u.debe_cambiar_password ? 'text-[var(--eg-ochre)]' : 'text-[var(--eg-olive)]'} font-semibold">${u.debe_cambiar_password ? 'Todavía no ha entrado' : 'Activo'}</span></td>
         <td class="py-3 px-4 md:text-right">${isMe ? '<span class="text-sm text-[var(--eg-ink-soft)]">Eres tú</span>' : `
           <div class="flex flex-wrap gap-1.5 md:justify-end">

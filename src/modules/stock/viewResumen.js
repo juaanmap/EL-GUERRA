@@ -96,7 +96,7 @@ const line = (p, note, value) => `
   <li class="py-2.5 flex items-center gap-3 text-[var(--eg-ink)]">
     <span class="w-7 shrink-0 flex justify-center">${drinkArt(p, 'h-10 w-auto')}</span>
     <span class="flex-1 min-w-0">
-      <span class="block text-[15px] font-semibold break-words">${escapeHTML(p.nombre)}</span>
+      <span class="block text-base font-semibold break-words">${escapeHTML(p.nombre)}</span>
       ${note ? `<span class="block text-sm text-[var(--eg-ink-soft)]">${note}</span>` : ''}
     </span>
     ${value}

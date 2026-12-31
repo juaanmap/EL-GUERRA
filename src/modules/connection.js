@@ -4,12 +4,16 @@ import { escapeHTML } from '../utils/dom.js';
 import { formatLocalDateTime, getLocalDateString } from '../utils/date.js';
 import { icon } from '../utils/icons.js';
 
-const state = { failing: false, stockSavedAt: null, bookingsLoaded: false };
+const state = { failing: false, stockSavedAt: null, bookings: 'loading' /* 'ready' | 'failed' */ };
+let wasLoading = null;
 
 /** true si la última petición no llegó al servidor, aunque el móvil diga que hay red. */
 export function isDisconnected() {
   return state.failing || !navigator.onLine;
 }
+
+/** Las reservas del día elegido están de camino: todavía no se sabe si hay o no. */
+export const areBookingsLoading = () => state.bookings === 'loading' && !isDisconnected();
 
 export function setConnection(partial) {
   Object.assign(state, partial);
@@ -23,7 +27,15 @@ function savedAtLabel() {
     : `del ${formatLocalDateTime(state.stockSavedAt)}`;
 }
 
+function notifyLoading() {
+  const loading = areBookingsLoading();
+  if (loading === wasLoading) return;
+  wasLoading = loading;
+  document.dispatchEvent(new CustomEvent('bookings:loading-changed'));
+}
+
 function render() {
+  notifyLoading(); // también al perder o recuperar la red
   const el = document.getElementById('connection-banner');
   if (!el) return;
   const loggedIn = document.getElementById('auth-screen')?.classList.contains('hidden');
@@ -43,7 +55,7 @@ function render() {
   const lines = [];
   if (showStatus) {
     if (offline && state.stockSavedAt) lines.push(`Stock ${savedAtLabel()}.`);
-    if (offline && !state.bookingsLoaded) lines.push('Las reservas no se ven sin red.');
+    if (offline && state.bookings !== 'ready') lines.push('Las reservas no se ven sin red.');
     if (pending) {
       lines.push(pending === 1
         ? '1 apunte guardado: se enviará solo.'

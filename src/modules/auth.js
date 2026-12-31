@@ -84,19 +84,19 @@ function setRealtimeIndicator(state) {
   if (!dot || !label) return;
 
   if (!navigator.onLine || state === 'OFFLINE') {
-    dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+    dot.className = 'w-2 h-2 rounded-full bg-[var(--eg-danger)]';
     label.textContent = 'Sin conexión';
     return;
   }
 
   if (state === 'SUBSCRIBED') {
-    dot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
+    dot.className = 'w-2 h-2 rounded-full bg-[var(--eg-olive)] animate-pulse';
     label.textContent = 'En directo';
   } else if (state === 'CONNECTING') {
-    dot.className = 'w-2 h-2 rounded-full bg-amber-500';
+    dot.className = 'w-2 h-2 rounded-full bg-[var(--eg-ochre)]';
     label.textContent = 'Conectando...';
   } else {
-    dot.className = 'w-2 h-2 rounded-full bg-rose-500';
+    dot.className = 'w-2 h-2 rounded-full bg-[var(--eg-danger)]';
     label.textContent = 'Reconectando...';
   }
 }
@@ -142,7 +142,7 @@ function clearLocalSessionState() {
   document.getElementById('force-password-modal')?.classList.add('hidden');
   setQueueUser('');
   document.dispatchEvent(new CustomEvent('session:closed'));
-  setConnection({ failing: false, stockSavedAt: null, bookingsLoaded: false });
+  setConnection({ failing: false, stockSavedAt: null, bookings: 'loading' });
 
   const passInput = document.getElementById('login-password');
   if (passInput) passInput.value = '';
@@ -536,6 +536,7 @@ async function loadInitialData() {
     return;
   }
   if (firstError) {
+    setConnection({ bookings: 'failed' });
     showError('Error cargando datos', firstError, 'auth');
     return;
   }
@@ -545,9 +546,9 @@ async function loadInitialData() {
   syncZoneSelects(zones);
 
   customerStore.setCustomers(mapCustomers(resClientes.data));
+  setConnection({ bookings: 'ready' });
   bookingStore.setBookings(mapBookings(resReservas.data));
   waitlistStore.setItems(mapWaitlist(resEspera.data));
-  setConnection({ bookingsLoaded: true });
 
   await loadStockData(db, currentUserRole);
 
@@ -653,7 +654,7 @@ export async function initAuth() {
       // Sin red no pueden quedarse en pantalla las reservas de otro día
       bookingStore.setBookings([]);
       waitlistStore.setItems([]);
-      setConnection({ bookingsLoaded: false });
+      setConnection({ bookings: 'loading' });
       scheduleReload('fecha', loadInitialData); // con la flecha se pasan varios días seguidos: solo se carga el último
     });
   }

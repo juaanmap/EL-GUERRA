@@ -111,7 +111,7 @@ function renderHeader(toOrder) {
             ${stockStore.events.map(ev => `
               <li class="flex items-center justify-between gap-2 py-1">
                 <span class="text-[var(--eg-ink)]">${escapeHTML(formatDay(ev.fecha, { weekday: 'short', day: 'numeric' }))} · ${escapeHTML(ev.titulo)} (+${Number(ev.comensales_extra)})</span>
-                <button type="button" data-stock-action="delete-event" data-id="${Number(ev.id)}" aria-label="Quitar evento" class="w-11 h-11 text-lg text-rose-700">&times;</button>
+                <button type="button" data-stock-action="delete-event" data-id="${Number(ev.id)}" aria-label="Quitar evento" class="w-11 h-11 text-lg text-[var(--eg-danger)]">&times;</button>
               </li>
             `).join('')}
           </ul>
@@ -180,7 +180,7 @@ function renderListRow(p) {
   return `
     <div class="px-3.5 py-3 flex items-center gap-3">
       <div class="flex-1 min-w-0">
-        <p class="font-semibold text-[15px] leading-snug text-[var(--eg-ink)]">${escapeHTML(p.nombre)}</p>
+        <p class="font-semibold text-base leading-snug text-[var(--eg-ink)]">${escapeHTML(p.nombre)}</p>
         <p class="text-sm tabular-nums text-[var(--eg-ink)] mt-0.5 flex items-center gap-1.5 flex-wrap">
           <span class="w-2 h-2 rounded-full ${status.dot}"></span>Hay ${stockStore.getTotalValidStock(p.id)}${pending > 0 ? ` · ${pending} en camino` : ''}
         </p>
@@ -220,7 +220,7 @@ export function renderListaView() {
           <div class="p-3.5 border-t border-[var(--eg-border)]">
             ${provider ? `
               <button type="button" data-stock-action="send-provider-order" data-id="${Number(provider.id)}" ${lines === 0 ? 'disabled' : ''}
-                class="w-full min-h-[48px] rounded-xl bg-[#2f6b4f] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:bg-[var(--eg-surface-muted)] disabled:text-[var(--eg-ink-muted)]">
+                class="w-full min-h-[48px] rounded-xl bg-[var(--eg-olive-fill)] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 disabled:bg-[var(--eg-surface-muted)] disabled:text-[var(--eg-ink-muted)]">
                 ${lines === 0 ? 'Nada que pedir' : `${icon('send', 'w-4 h-4')} Pedir ${lines} ${lines === 1 ? 'bebida' : 'bebidas'} por WhatsApp`}
               </button>
             ` : `

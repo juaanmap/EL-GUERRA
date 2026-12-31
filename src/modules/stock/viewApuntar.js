@@ -2,15 +2,16 @@
 import { stockStore } from '../../stores/StockStore.js';
 import { escapeHTML } from '../../utils/dom.js';
 import { formatLocalDateTime } from '../../utils/date.js';
+import { meterHTML } from '../../utils/meter.js';
 import { icon } from '../../utils/icons.js';
 import { drinkArt } from '../../utils/drinkArt.js';
 
 const FAMILY_ORDER = ['Cervezas', 'Refrescos', 'Aguas', 'Vinos', 'Destilados', 'Otros'];
 
 export const STATUS_META = {
-  falta: { label: 'Falta', dot: 'bg-[var(--eg-accent)]', text: 'text-[var(--eg-accent)]' },
-  justo: { label: 'Justo', dot: 'bg-[var(--eg-ochre)]', text: 'text-[var(--eg-ochre)]' },
-  bien: { label: 'Bien', dot: 'bg-[var(--eg-olive)]', text: 'text-[var(--eg-olive)]' },
+  falta: { label: 'Falta', tone: 'bad', dot: 'bg-[var(--eg-accent)]', text: 'text-[var(--eg-accent)]' },
+  justo: { label: 'Justo', tone: 'warn', dot: 'bg-[var(--eg-ochre)]', text: 'text-[var(--eg-ochre)]' },
+  bien: { label: 'Bien', tone: 'ok', dot: 'bg-[var(--eg-olive)]', text: 'text-[var(--eg-olive)]' },
 };
 
 const MOVE_LABELS = {
@@ -66,13 +67,26 @@ export function renderMovements() {
   `;
 }
 
+const METER_SCALE = 2.5; // la barra entera son dos veces y media el mínimo
+
+/** Lo que hay frente al mínimo. La marca cae siempre en el mismo punto, para comparar unas bebidas con otras. */
+export function stockMeterHTML(p, total, status) {
+  const min = Number(p.stock_minimo_camara || 0);
+  if (min <= 0) return '';
+  return `
+    <span class="block w-full mt-1.5">
+      ${meterHTML({ value: total, limit: min, scale: min * METER_SCALE, tone: status.tone, label: `Hay ${total}, mínimo ${min}` })}
+      <span class="relative block h-4 mt-1 text-xs leading-4 text-[var(--eg-ink-muted)]"><span class="absolute -translate-x-1/2 whitespace-nowrap tabular-nums" style="left:${100 / METER_SCALE}%">mín. ${min}</span></span>
+    </span>`;
+}
+
 /** −1 o +1 de una bebida en un sitio. */
 export function stepButton(p, locId, delta) {
   const out = delta < 0;
   const none = out && stockStore.getLocationValidTotal(p.id, locId) === 0;
   return `<button type="button" data-stock-action="${out ? 'quick-out' : 'quick-in'}" data-id="${Number(p.id)}" data-loc="${Number(locId)}" ${none ? 'disabled' : ''}
     aria-label="${out ? 'Quitar' : 'Añadir'} 1 de ${escapeHTML(p.nombre)} en ${escapeHTML(stockStore.getPlaceName(locId))}"
-    class="flex-1 min-w-[44px] min-h-[48px] rounded-xl border text-lg font-bold tabular-nums touch-manipulation select-none disabled:opacity-35 ${out
+    class="eg-step flex-1 min-w-[44px] min-h-[48px] rounded-xl border text-lg font-bold tabular-nums select-none disabled:opacity-35 ${out
       ? 'bg-[var(--eg-accent-soft)] text-[var(--eg-accent)] border-[var(--eg-accent)]'
       : 'bg-[var(--eg-olive-soft)] text-[var(--eg-olive)] border-[var(--eg-olive)]'}">${out ? '−1' : '+1'}</button>`;
 }
@@ -82,6 +96,7 @@ export function renderSheetHTML(p) {
   const patioQty = stockStore.getPatioTotal(p.id);
   const expires = p.familia !== 'Destilados';
   const status = STATUS_META[stockStore.getStatus(p)];
+  const total = stockStore.getTotalValidStock(p.id);
   const batches = stockStore.getBatchesForProduct(p.id);
   const locQty = stockStore.getProductStores(p)
     .map(l => [l, escapeHTML(stockStore.getPlaceName(l.id)), stockStore.getLocationValidTotal(p.id, l.id)]);
@@ -93,7 +108,8 @@ export function renderSheetHTML(p) {
       ${drinkArt(p, 'h-16 w-auto shrink-0')}
       <div class="flex-1 min-w-0">
         <h3 id="stock-sheet-title" class="font-display text-xl font-semibold text-[var(--eg-ink)]">${escapeHTML(p.nombre)}</h3>
-        <p class="text-sm font-semibold ${status.text}">${status.label}: ${stockStore.getTotalValidStock(p.id)} ${escapeHTML(p.unidad)}</p>
+        <p class="text-sm font-semibold ${status.text}">${status.label}: ${total} ${escapeHTML(p.unidad)}</p>
+        <div class="max-w-[14rem]">${stockMeterHTML(p, total, status)}</div>
       </div>
       <button type="button" data-close-modal="stock-sheet" aria-label="Cerrar" class="eg-icon-btn w-11 h-11 text-xl">&times;</button>
     </div>
@@ -102,7 +118,7 @@ export function renderSheetHTML(p) {
       ${locQty.map(([loc, label, qty]) => `
         <div class="eg-card-muted p-3 text-center">
           <p class="text-sm text-[var(--eg-ink-soft)]">${label}</p>
-          <p class="text-3xl font-bold tabular-nums text-[var(--eg-ink)]">${qty}</p>
+          <p class="text-3xl font-bold tabular-nums text-[var(--eg-ink)]"><span data-qty="${Number(p.id)}:${Number(loc.id)}">${qty}</span></p>
           <div class="flex gap-2 mt-2">${stepButton(p, loc.id, -1)}${stepButton(p, loc.id, 1)}</div>
         </div>
       `).join('')}
@@ -170,7 +186,7 @@ export function renderSheetHTML(p) {
         <ul class="eg-card divide-y divide-[var(--eg-border)] text-sm">
           ${batches.map(b => `
             <li class="flex items-center justify-between gap-2 px-3.5 py-2">
-              <span class="tabular-nums ${b.daysLeft < 0 ? 'text-rose-700 font-semibold' : 'text-[var(--eg-ink)]'}">
+              <span class="tabular-nums ${b.daysLeft < 0 ? 'text-[var(--eg-danger)] font-semibold' : 'text-[var(--eg-ink)]'}">
                 ${Number(b.cantidad)} en ${escapeHTML(stockStore.getPlaceName(b.ubicacion_id))} · ${b.daysLeft < 0 ? 'caducó' : 'caduca'} ${escapeHTML(String(b.caducidad).split('-').reverse().join('/'))}
               </span>
               ${b.daysLeft >= 0 ? `

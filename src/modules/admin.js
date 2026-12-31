@@ -1,4 +1,5 @@
 // src/modules/admin.js
+import { skeletonHTML } from '../utils/skeleton.js';
 import { zoneStore } from '../stores/ZoneStore.js';
 import { bookingStore } from '../stores/BookingStore.js';
 import { customerStore } from '../stores/CustomerStore.js';
@@ -123,10 +124,10 @@ function renderDailyReport(data) {
   if (!data) return;
 
   const healthMeta = {
-    ok: { label: 'Todo bien', cls: 'bg-[var(--eg-olive-soft)] text-[var(--eg-olive)]' },
-    aviso: { label: 'Requiere revisión', cls: 'bg-[var(--eg-ochre-soft)] text-[var(--eg-ochre)]' },
-    critico: { label: 'Atención urgente', cls: 'bg-rose-100 text-rose-800' },
-  }[data.estado_salud] || { label: 'Revisado', cls: 'bg-[var(--eg-surface-muted)] text-[var(--eg-ink-soft)]' };
+    ok: { label: 'Todo bien', cls: 'is-ok' },
+    aviso: { label: 'Requiere revisión', cls: 'is-warn' },
+    critico: { label: 'Atención urgente', cls: 'is-danger' },
+  }[data.estado_salud] || { label: 'Revisado', cls: '' };
 
   const mejoras = Array.isArray(data.mejoras) ? data.mejoras : [];
   const ajustes = Array.isArray(data.ajustes_ratios) ? data.ajustes_ratios : [];
@@ -135,10 +136,10 @@ function renderDailyReport(data) {
     <div class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--eg-border)]">
         <div class="flex items-center gap-2 flex-wrap">
-          <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${healthMeta.cls}">${healthMeta.label}</span>
+          <span class="eg-chip ${healthMeta.cls}">${healthMeta.label}</span>
           <span class="font-semibold text-[var(--eg-ink)] inline-block first-letter:uppercase">${escapeHTML(formatReportDate(data.fecha))}</span>
         </div>
-        <span class="text-[11px] font-mono text-[var(--eg-ink-muted)] tabular-nums">
+        <span class="text-xs font-mono text-[var(--eg-ink-muted)] tabular-nums">
           Fallos ese día: <strong class="text-[var(--eg-ink)]">${Number(data.errores_dia || 0)}</strong>
         </span>
       </div>
@@ -154,16 +155,14 @@ function renderDailyReport(data) {
                 return `<div class="eg-card-muted p-3 text-xs text-[var(--eg-ink-soft)]">${escapeHTML(m)}</div>`;
               }
               const prio = String(m.prioridad || '').toLowerCase();
-              const prioCls = prio === 'alta'
-                ? 'bg-[var(--eg-accent-soft)] text-[var(--eg-accent)]'
-                : 'bg-[var(--eg-surface)] border border-[var(--eg-border)] text-[var(--eg-ink-muted)]';
+              const prioCls = prio === 'alta' ? 'is-accent' : 'is-plain';
               return `
                 <div class="eg-card-muted p-3 space-y-1">
                   <div class="flex items-center justify-between gap-2">
                     <p class="font-semibold text-[var(--eg-ink)] text-xs">${escapeHTML(String(m.titulo || 'Mejora'))}</p>
-                    ${m.prioridad ? `<span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${prioCls}">${escapeHTML(String(m.prioridad))}</span>` : ''}
+                    ${m.prioridad ? `<span class="eg-chip ${prioCls}">${escapeHTML(String(m.prioridad))}</span>` : ''}
                   </div>
-                  ${m.detalle ? `<p class="text-[11px] text-[var(--eg-ink-soft)] leading-snug">${escapeHTML(String(m.detalle))}</p>` : ''}
+                  ${m.detalle ? `<p class="text-xs text-[var(--eg-ink-soft)] leading-snug">${escapeHTML(String(m.detalle))}</p>` : ''}
                 </div>
               `;
             }).join('')}
@@ -184,7 +183,7 @@ function renderDailyReport(data) {
                 <div class="p-3 flex flex-wrap items-center justify-between gap-2.5 text-xs">
                   <div class="min-w-0">
                     <p class="font-semibold text-[var(--eg-ink)]">${escapeHTML(nombre)}</p>
-                    <p class="text-[11px] text-[var(--eg-ink-muted)] tabular-nums mt-0.5">
+                    <p class="text-xs text-[var(--eg-ink-muted)] tabular-nums mt-0.5">
                       Actual <strong class="text-[var(--eg-ink-soft)]">${cur}</strong> → Sugerido <strong class="text-[var(--eg-accent)]">${sug}</strong>
                       ${a.motivo ? ` · ${escapeHTML(String(a.motivo))}` : ''}
                     </p>
@@ -240,7 +239,7 @@ async function loadAppLogs() {
   const badge = document.getElementById('admin-logs-pending-badge');
   if (!tbody) return;
 
-  tbody.innerHTML = '<tr><td colspan="5" class="py-6 px-4 text-center text-[var(--eg-ink-muted)]">Cargando registros técnicos...</td></tr>';
+  tbody.innerHTML = `<tr><td colspan="5">${skeletonHTML()}</td></tr>`;
 
   const filter = document.getElementById('logs-status-filter')?.value || 'PENDIENTES';
   const db = getDB();
@@ -271,7 +270,7 @@ async function loadAppLogs() {
   }
 
   if (error) {
-    tbody.innerHTML = `<tr><td colspan="5" class="py-4 px-4 text-rose-700">No se pudieron cargar los logs: ${escapeHTML(error.message)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="5" class="py-4 px-4 text-[var(--eg-danger)]">No se pudieron cargar los logs: ${escapeHTML(error.message)}</td></tr>`;
     return;
   }
 
@@ -284,9 +283,9 @@ async function loadAppLogs() {
   }
 
   const levelBadge = (nivel) => {
-    if (nivel === 'error') return 'bg-rose-100 text-rose-800';
-    if (nivel === 'warn') return 'bg-[var(--eg-ochre-soft)] text-[var(--eg-ochre)]';
-    return 'bg-[var(--eg-olive-soft)] text-[var(--eg-olive)]';
+    if (nivel === 'error') return 'is-danger';
+    if (nivel === 'warn') return 'is-warn';
+    return 'is-ok';
   };
 
   tbody.innerHTML = data.map(row => {
@@ -297,26 +296,26 @@ async function loadAppLogs() {
       <tr class="hover:bg-[var(--eg-surface-muted)]/70 transition ${row.resuelto ? 'opacity-65' : ''}">
         <td data-label="Fecha" class="py-2.5 px-4 font-mono text-[var(--eg-ink-muted)] whitespace-nowrap tabular-nums">${escapeHTML(formatAuditDate(row.created_at))}</td>
         <td data-label="Nivel" class="py-2.5 px-4 whitespace-nowrap">
-          <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${levelBadge(row.nivel)}">${escapeHTML(row.nivel || 'error')}</span>
-          <div class="text-[11px] font-mono text-[var(--eg-ink-muted)] mt-1">${escapeHTML(row.origen || 'frontend')}</div>
+          <span class="eg-chip ${levelBadge(row.nivel)}">${escapeHTML(row.nivel || 'error')}</span>
+          <div class="text-xs font-mono text-[var(--eg-ink-muted)] mt-1">${escapeHTML(row.origen || 'frontend')}</div>
         </td>
         <td data-label="Contexto" class="py-2.5 px-4">
           <div class="font-semibold text-[var(--eg-ink)]">${escapeHTML(row.vista || '—')} · <span class="font-normal text-[var(--eg-ink-soft)]">${escapeHTML(row.dispositivo || '—')}</span></div>
-          <div class="text-[11px] text-[var(--eg-ink-muted)]">${escapeHTML(row.usuario_email || '—')} (${escapeHTML(row.usuario_rol || 'sala')})</div>
+          <div class="text-xs text-[var(--eg-ink-muted)]">${escapeHTML(row.usuario_email || '—')} (${escapeHTML(row.usuario_rol || 'sala')})</div>
         </td>
         <td data-label="Mensaje" class="py-2.5 px-4 max-w-md">
           <p class="text-[var(--eg-ink)] break-words">${escapeHTML(row.mensaje || '')}</p>
           ${hasDetail ? `
             <details class="mt-1">
-              <summary class="text-[11px] text-[var(--eg-accent)] cursor-pointer select-none font-semibold">Ver detalle técnico</summary>
-              <pre class="mt-1 p-2 rounded-lg bg-[var(--eg-surface-muted)] border border-[var(--eg-border)] text-[10px] font-mono overflow-x-auto text-[var(--eg-ink-soft)]">${escapeHTML(detailText)}</pre>
+              <summary class="text-xs text-[var(--eg-accent)] cursor-pointer select-none font-semibold">Ver detalle técnico</summary>
+              <pre class="mt-1 p-2 rounded-lg bg-[var(--eg-surface-muted)] border border-[var(--eg-border)] text-xs font-mono overflow-x-auto text-[var(--eg-ink-soft)]">${escapeHTML(detailText)}</pre>
             </details>
           ` : ''}
         </td>
         <td data-label="Estado" class="py-2.5 px-4 text-right whitespace-nowrap">
           ${row.resuelto
-            ? '<span class="text-[11px] font-semibold text-[var(--eg-olive)]">Resuelto</span>'
-            : `<button type="button" data-resolve-log-id="${Number(row.id)}" class="eg-btn-secondary text-[11px] px-2.5 py-1">Marcar resuelto</button>`}
+            ? '<span class="text-xs font-semibold text-[var(--eg-olive)]">Resuelto</span>'
+            : `<button type="button" data-resolve-log-id="${Number(row.id)}" class="eg-btn-secondary text-xs px-2.5 py-1">Marcar resuelto</button>`}
         </td>
       </tr>
     `;
@@ -413,25 +412,25 @@ function getAuditBadge(row) {
   const prevEstado = row.datos_anteriores?.estado;
 
   if (row.accion === 'INSERT') {
-    return { label: 'ALTA', cls: 'bg-[var(--eg-olive-soft)] text-[var(--eg-olive)]' };
+    return { label: 'Alta', cls: 'is-ok' };
   }
   if (row.accion === 'DELETE') {
-    return { label: 'BORRADO', cls: 'bg-rose-200 text-rose-900' };
+    return { label: 'Borrado', cls: 'is-danger' };
   }
   if (nextEstado === 'Cancelada' && prevEstado !== 'Cancelada') {
-    return { label: 'CANCELADA', cls: 'bg-rose-100 text-rose-800' };
+    return { label: 'Cancelada', cls: 'is-danger' };
   }
   if (prevEstado === 'Cancelada' && nextEstado !== 'Cancelada') {
-    return { label: 'REACTIVADA', cls: 'bg-[var(--eg-olive-soft)] text-[var(--eg-olive)]' };
+    return { label: 'Reactivada', cls: 'is-ok' };
   }
-  return { label: 'EDICIÓN', cls: 'bg-[var(--eg-ochre-soft)] text-[var(--eg-ochre)]' };
+  return { label: 'Edición', cls: 'is-warn' };
 }
 
 async function loadAuditLogs() {
   const tbody = document.getElementById('admin-audit-tbody');
   if (!tbody) return;
 
-  tbody.innerHTML = '<tr><td colspan="5" class="py-6 px-4 text-center text-[var(--eg-ink-muted)]">Cargando historial...</td></tr>';
+  tbody.innerHTML = `<tr><td colspan="5">${skeletonHTML()}</td></tr>`;
 
   const actionFilter = document.getElementById('audit-action-filter')?.value || 'TODOS';
   const db = getDB();
@@ -450,7 +449,7 @@ async function loadAuditLogs() {
   const { data, error } = await query;
 
   if (error) {
-    tbody.innerHTML = `<tr><td colspan="5" class="py-4 px-4 text-rose-700">No se pudo cargar la auditoría: ${escapeHTML(error.message)}</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="5" class="py-4 px-4 text-[var(--eg-danger)]">No se pudo cargar la auditoría: ${escapeHTML(error.message)}</td></tr>`;
     return;
   }
 
@@ -470,11 +469,11 @@ async function loadAuditLogs() {
         <td data-label="Fecha" class="py-2.5 px-4 font-mono text-[var(--eg-ink-muted)] whitespace-nowrap tabular-nums">${escapeHTML(formatAuditDate(row.created_at))}</td>
         <td data-label="Usuario" class="py-2.5 px-4 text-[var(--eg-ink-soft)] font-medium whitespace-nowrap">${escapeHTML(row.usuario_email || 'sistema')}</td>
         <td data-label="Acción" class="py-2.5 px-4 whitespace-nowrap">
-          <span class="text-[10px] font-bold px-2 py-0.5 rounded-full ${badge.cls}">${badge.label}</span>
+          <span class="eg-chip ${badge.cls}">${badge.label}</span>
         </td>
         <td data-label="Reserva" class="py-2.5 px-4">
           <div class="font-semibold text-[var(--eg-ink)]">${escapeHTML(ref.nombre || 'Sin nombre')}</div>
-          ${serviceInfo ? `<div class="text-[11px] text-[var(--eg-ink-muted)]">${escapeHTML(serviceInfo)}</div>` : ''}
+          ${serviceInfo ? `<div class="text-xs text-[var(--eg-ink-muted)]">${escapeHTML(serviceInfo)}</div>` : ''}
         </td>
         <td data-label="Cambio" class="py-2.5 px-4 text-[var(--eg-ink-soft)]">${escapeHTML(diffText)}</td>
       </tr>
@@ -491,7 +490,7 @@ function renderAdminZones() {
     <div class="eg-card-muted p-3.5 space-y-2.5">
       <div class="flex items-center justify-between gap-2">
         <strong class="font-display text-sm font-semibold text-[var(--eg-ink)]">${escapeHTML(z.name)}</strong>
-        <span class="eg-label px-1.5 py-0.5 rounded bg-[var(--eg-surface)] border border-[var(--eg-border)]">${escapeHTML(z.env)}</span>
+        <span class="eg-label px-1.5 py-0.5 rounded-md bg-[var(--eg-surface)] border border-[var(--eg-border)]">${escapeHTML(z.env)}</span>
       </div>
       <div class="flex items-center gap-2">
         <input type="number" id="cap-zone-${Number(z.id)}" aria-label="Aforo de ${escapeHTML(z.name)}" value="${Number(z.capacity)}" min="1" max="2000" class="eg-input w-full px-2.5 py-1.5 text-xs font-bold tabular-nums" />

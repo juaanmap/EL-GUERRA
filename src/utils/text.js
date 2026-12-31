@@ -36,3 +36,5 @@ export function debounce(fn, ms = 200) {
   };
   return debounced;
 }
+
+export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;

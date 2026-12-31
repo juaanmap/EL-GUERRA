@@ -76,7 +76,7 @@ export function renderFrigosView() {
                     <p class="font-display font-semibold text-base text-[var(--eg-ink)] flex items-center gap-1.5">
                       ${icon('fridge', 'w-3.5 h-3.5 text-[var(--eg-ink-muted)]')} ${escapeHTML(f.nombre)}
                     </p>
-                    <span class="text-[10px] font-bold bg-[var(--eg-surface-muted)] text-[var(--eg-ink-muted)] px-2 py-0.5 rounded-full tabular-nums">${items.length} ref.</span>
+                    <span class="eg-chip tabular-nums">${items.length} ref.</span>
                   </div>
                   ${items.length === 0 ? `
                     <p class="text-xs text-[var(--eg-ink-muted)]">Sin bebidas asignadas todavía en la guía.</p>
@@ -86,9 +86,9 @@ export function renderFrigosView() {
                         <li class="flex items-center justify-between eg-card-muted px-2.5 py-1.5">
                           <span class="font-semibold text-[var(--eg-ink)]">${escapeHTML(it.product.nombre)}</span>
                           <div class="flex items-center gap-2 tabular-nums">
-                            <span class="text-[11px] font-mono text-[var(--eg-ink-soft)]">~${Number(it.objetivo)} ${escapeHTML(it.product.unidad)}</span>
+                            <span class="text-xs font-mono text-[var(--eg-ink-soft)]">~${Number(it.objetivo)} ${escapeHTML(it.product.unidad)}</span>
                             ${isAdmin ? `
-                              <button type="button" data-stock-action="remove-fridge-guide" data-id="${Number(it.id)}" class="text-rose-700 font-black px-1">&times;</button>
+                              <button type="button" data-stock-action="remove-fridge-guide" data-id="${Number(it.id)}" class="text-[var(--eg-danger)] font-black px-1">&times;</button>
                             ` : ''}
                           </div>
                         </li>

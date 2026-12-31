@@ -1,4 +1,5 @@
 // src/modules/stock/viewConteo.js — El conteo del domingo: se elige dónde estás y se va bebida por bebida
+import { meterHTML } from '../../utils/meter.js';
 import { stockStore } from '../../stores/StockStore.js';
 import { escapeHTML } from '../../utils/dom.js';
 import { drinkArt } from '../../utils/drinkArt.js';
@@ -97,7 +98,7 @@ function renderStep(draft, { locId, index }) {
       <p class="text-sm font-semibold text-[var(--eg-ink)] tabular-nums">${escapeHTML(stockStore.getPlaceName(locId))} · ${index + 1} de ${products.length}</p>
       <button type="button" data-stock-action="count-home" class="eg-btn-secondary min-h-[44px] px-4 text-sm">Terminar aquí</button>
     </div>
-    <div class="h-2 rounded-full bg-[var(--eg-surface-muted)] overflow-hidden"><div class="h-full bg-[var(--eg-olive)]" style="width:${Math.round(((index + 1) / products.length) * 100)}%"></div></div>
+    ${meterHTML({ value: index + 1, limit: products.length, scale: products.length, label: `Bebida ${index + 1} de ${products.length}` })}
 
     <form data-stock-form="count-step" class="eg-card p-5 flex flex-col items-center text-center gap-3 text-[var(--eg-ink)]">
       ${drinkArt(p, 'h-32 w-auto')}

@@ -1,4 +1,5 @@
 // src/modules/waitlist.js
+import { icon } from '../utils/icons.js';
 import { getPreparation } from '../utils/preparation.js';
 import { readPrepFields } from './preparar.js';
 import { waitlistStore } from '../stores/WaitlistStore.js';
@@ -20,7 +21,7 @@ export function initWaitlist() {
   document.getElementById('waitlist-container')?.addEventListener('click', (e) => {
     if (e.target.closest('[data-empty-action]')) {
       focusBookingForm();
-      showToast('Rellena los datos y pulsa "A Lista de Espera"');
+      showToast('Rellena los datos y pulsa "A lista de espera"');
       return;
     }
     const btn = e.target.closest('[data-action]');
@@ -169,18 +170,19 @@ function renderWaitlist() {
   }
 
   container.innerHTML = turnoWaitlist.map(w => `
-    <div class="p-3.5 flex flex-wrap items-center justify-between gap-2 hover:bg-[var(--eg-surface-muted)]/60 transition">
-      <div>
-        <span class="font-mono font-semibold text-xs text-[var(--eg-ink-soft)] tabular-nums">${escapeHTML(w.time)}</span> ·
-        <strong class="text-[var(--eg-ink)]">${escapeHTML(w.name)}</strong>
-        <span class="text-xs font-bold bg-[var(--eg-ochre-soft)] text-[var(--eg-ochre)] px-1.5 py-0.5 rounded ml-1 tabular-nums">${Number(w.pax)} pax</span>
-        <span class="text-xs text-[var(--eg-ink-soft)] ml-1">(${escapeHTML(w.zone)})</span>
-        <div class="text-[11px] text-[var(--eg-ink-muted)] font-mono mt-0.5">${escapeHTML(w.phone)}${w.notes ? ` · <span class="font-sans text-[var(--eg-ink-soft)]">${escapeHTML(w.notes)}</span>` : ''}</div>
+    <article class="px-3 md:px-4 py-2.5 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div class="flex-1 min-w-[14rem]">
+        <div class="flex items-baseline gap-2 text-[var(--eg-ink)]">
+          <span class="shrink-0 font-mono font-semibold text-base tabular-nums">${escapeHTML(w.time)}</span>
+          <h3 class="flex-1 min-w-0 font-semibold text-base leading-snug break-words">${escapeHTML(w.name)}</h3>
+          <span class="shrink-0 text-xs text-[var(--eg-ink-soft)] tabular-nums"><strong class="text-xl leading-none text-[var(--eg-ink)]">${Number(w.pax)}</strong> pax</span>
+        </div>
+        <p class="mt-1 text-sm text-[var(--eg-ink-soft)] break-words"><span class="tabular-nums">${escapeHTML(w.phone)}</span> · ${escapeHTML(w.zone)}${w.notes ? ` · ${escapeHTML(w.notes)}` : ''}</p>
       </div>
-      <div class="flex items-center gap-1.5">
-        <button type="button" data-action="promote" data-id="${Number(w.id)}" class="eg-btn-primary text-xs px-3 py-1.5">Pasar a reservas</button>
-        <button type="button" data-action="remove" data-id="${Number(w.id)}" title="Quitar de espera" class="text-[var(--eg-ink-muted)] hover:text-rose-700 text-sm font-bold px-2 py-1">&times;</button>
+      <div class="w-full sm:w-auto flex items-center gap-1.5">
+        <button type="button" data-action="promote" data-id="${Number(w.id)}" class="eg-btn-primary flex-1 min-h-[44px] text-sm px-3">Pasar a reservas</button>
+        <button type="button" data-action="remove" data-id="${Number(w.id)}" title="Quitar de espera" aria-label="Quitar de espera a ${escapeHTML(w.name)}" class="eg-icon-btn w-11 h-11 shrink-0 inline-flex items-center justify-center is-danger">${icon('x')}</button>
       </div>
-    </div>
+    </article>
   `).join('');
 }

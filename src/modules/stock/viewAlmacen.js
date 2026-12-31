@@ -4,7 +4,7 @@ import { escapeHTML } from '../../utils/dom.js';
 import { emptyStateHTML } from '../../utils/emptyState.js';
 import { matchesSearch } from '../../utils/text.js';
 import { drinkArt } from '../../utils/drinkArt.js';
-import { STATUS_META, groupByFamily, hasExpiryAlert, expiryNote, renderMovements, stepButton } from './viewApuntar.js';
+import { STATUS_META, groupByFamily, hasExpiryAlert, expiryNote, renderMovements, stepButton, stockMeterHTML } from './viewApuntar.js';
 import { renderGroups } from './viewGrupo.js';
 import { countDue } from './viewConteo.js';
 
@@ -13,14 +13,8 @@ export const unitText = (n, unidad) => `${n} ${Number(n) === 1 ? String(unidad |
 function placeTabs() {
   const tabs = [[null, 'Todo'], ...stockStore.getStorageLocations().map(l => [l.id, stockStore.getPlaceName(l.id)])];
   return `
-    <div class="grid gap-1.5 ${tabs.length > 3 ? 'grid-cols-2 min-[380px]:grid-cols-4' : 'grid-cols-3'}">
-      ${tabs.map(([id, label]) => {
-        const active = stockStore.place === id;
-        return `<button type="button" data-stock-action="place" data-loc="${id ?? ''}" aria-pressed="${active}"
-          class="min-h-[48px] px-1 rounded-xl text-sm font-semibold border ${active
-            ? 'bg-[var(--eg-ink)] text-[var(--eg-canvas)] border-transparent'
-            : 'bg-[var(--eg-surface)] text-[var(--eg-ink)] border-[var(--eg-border)]'}">${escapeHTML(label)}</button>`;
-      }).join('')}
+    <div role="group" aria-label="Sitio" class="eg-seg is-soft">
+      ${tabs.map(([id, label]) => `<button type="button" data-stock-action="place" data-loc="${id ?? ''}" aria-pressed="${stockStore.place === id}">${escapeHTML(label)}</button>`).join('')}
     </div>`;
 }
 
@@ -30,9 +24,7 @@ export function renderAlmacenView() {
     if (count === 0 && stockStore.stockFilter !== id) return '';
     const active = stockStore.stockFilter === id;
     return `<button type="button" data-stock-action="filter" data-filter="${active ? 'TODOS' : id}" aria-pressed="${active}"
-      class="shrink-0 min-h-[44px] px-3 rounded-xl text-sm font-semibold border tabular-nums ${active
-        ? 'bg-[var(--eg-accent-fill)] text-white border-transparent'
-        : 'bg-[var(--eg-surface)] text-[var(--eg-ink)] border-[var(--eg-border)]'}">${label} ${count}</button>`;
+      class="eg-filter">${label} ${count}</button>`;
   };
   const due = countDue();
 
@@ -103,17 +95,18 @@ function renderTile(p) {
     <article class="eg-card overflow-hidden flex flex-col">
       <button type="button" data-stock-action="open-sheet" data-id="${Number(p.id)}" class="flex-1 w-full px-2 pt-3 pb-1.5 flex flex-col items-center text-center text-[var(--eg-ink)] hover:bg-[var(--eg-surface-hover)]">
         ${drinkArt(p, 'h-24 w-auto shrink-0')}
-        <span class="mt-2 text-[15px] font-semibold leading-snug break-words max-w-full">${escapeHTML(p.nombre)}</span>
+        <span class="mt-2 text-base font-semibold leading-snug break-words max-w-full">${escapeHTML(p.nombre)}</span>
         <span class="mt-auto pt-1 text-sm tabular-nums">Total <strong class="text-lg">${escapeHTML(unitText(total, p.unidad))}</strong></span>
         <span class="inline-flex items-center gap-1.5 text-sm font-semibold ${status.text}"><span class="w-2.5 h-2.5 rounded-full ${status.dot}"></span>${status.label}</span>
-        ${expiry ? `<span class="text-xs font-semibold text-rose-700">${escapeHTML(expiry)}</span>` : ''}
+        ${stockMeterHTML(p, total, status)}
+        ${expiry ? `<span class="eg-chip ${stockStore.getExpiredTotal(p.id) > 0 ? 'is-danger' : 'is-warn'}">${escapeHTML(expiry)}</span>` : ''}
       </button>
       <div class="px-2 pb-2 space-y-2">
         ${stores.map(l => `
           <div class="flex items-center gap-1 border-t border-[var(--eg-border)] pt-2">
             ${stepButton(p, l.id, -1)}
             <span class="flex-1 min-w-[3.6rem] text-center text-[var(--eg-ink)]">
-              <strong class="block text-2xl leading-none tabular-nums">${stockStore.getLocationValidTotal(p.id, l.id)}</strong>
+              <strong class="block text-2xl leading-none tabular-nums"><span data-qty="${Number(p.id)}:${Number(l.id)}">${stockStore.getLocationValidTotal(p.id, l.id)}</span></strong>
               <span class="block text-xs mt-1 text-[var(--eg-ink-soft)]">${escapeHTML(stockStore.getPlaceName(l.id))}</span>
             </span>
             ${stepButton(p, l.id, 1)}

@@ -214,6 +214,8 @@ async function boss(browser, width) {
   await ask(/90 %.*de todas formas/, true, () => outdoor.click());
   await call('cierres_zona', (b) => b?.[0]?.fecha === day(5) && b[0].cerrada === false);
   await page.locator('#exterior-note').getByText('Abierto aunque dan un 90 %').waitFor();
+  if (width < 768) await page.click('#zones-card > summary'); // en el móvil van plegados
+  assert.equal(await page.locator('#zone-mini').isVisible(), false, 'los salones salen dos veces con la tarjeta abierta');
   // Con 10 % pregunta al abrir; el botón del salón sigue la misma regla
   await page.fill('#service-date', day(2));
   await outdoor.getByText('Cerrar exterior').waitFor();
@@ -302,12 +304,33 @@ async function boss(browser, width) {
   await page.fill('#service-date', day());
   await page.click('#btn-mediodia');
 
+  // Cambia la jornada con una ventana abierta: la fecha no se mueve hasta cerrarla
+  await page.click('#relevo-open');
+  await page.locator('#relevo-modal').waitFor();
+  const nextDay = () => page.evaluate(() => {
+    const RealDate = Date;
+    document.activeElement?.blur();
+    window.Date = class extends RealDate { constructor(...args) { if (args.length) super(...args); else super(RealDate.now() + 86_400_000); } };
+    document.dispatchEvent(new CustomEvent('schedule:changed'));
+    window.Date = RealDate;
+    return document.getElementById('service-date').value;
+  });
+  assert.equal(await nextDay(), day(), 'la fecha ha cambiado con una ventana abierta');
+  await page.keyboard.press('Escape');
+
   // Buscar sin saber la fecha y mover de día
   await page.click('#agenda-card summary');
   await page.fill('#agenda-search', 'larguisimo');
   await checkFits(page, `buscador, ${width}px`);
   await page.locator('#agenda-body').getByText('Peña con un nombre').click();
   await list.locator('[data-action="edit"][data-id="2"]').click();
+  // «Guardar» siempre a la vista, y con la ventana abierta los atajos de teclado no hacen nada
+  await page.waitForTimeout(300); // la ventana sube con una animación
+  const save = await page.locator('#btn-save-edit').boundingBox();
+  assert.ok(save.y + save.height <= page.viewportSize().height, 'Guardar queda fuera de la pantalla');
+  await page.locator('#edit-title').click();
+  await page.keyboard.press('2');
+  assert.equal(await page.locator('#view-servicio').isVisible(), true, 'un atajo ha cambiado de pestaña con la ventana abierta');
   await page.fill('#edit-date', day(3));
   await page.selectOption('#edit-turno', 'Noche');
   await page.locator('#edit-day-info').getByText('Sin comidas').waitFor();

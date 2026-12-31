@@ -1,5 +1,6 @@
 // src/modules/stock/index.js — Stock: apuntar, lista semanal, proveedores y guía de frigos
 import { pageHTML } from '../print.js';
+import { skeletonHTML } from '../../utils/skeleton.js';
 import { stockStore } from '../../stores/StockStore.js';
 import {
   generateIdempotencyKey,
@@ -97,10 +98,8 @@ export function initStock() {
 }
 
 function renderSkeleton(tabsWrap, contentWrap) {
-  tabsWrap.innerHTML = '<div class="h-12 bg-[var(--eg-surface-hover)] rounded-xl animate-pulse"></div>';
-  contentWrap.innerHTML = Array.from({ length: 6 })
-    .map(() => '<div class="h-16 bg-[var(--eg-surface-muted)] border border-[var(--eg-border)] rounded-xl animate-pulse"></div>')
-    .join('');
+  tabsWrap.innerHTML = '<div class="eg-skeleton h-[54px] w-full"></div>';
+  contentWrap.innerHTML = `<div class="eg-card overflow-hidden">${skeletonHTML(6)}</div>`;
 }
 
 function renderTabs() {
@@ -111,16 +110,8 @@ function renderTabs() {
     ['frigos', 'Frigos'],
   ];
   return `
-    <div class="flex gap-1 p-1 rounded-xl bg-[var(--eg-surface-muted)] border border-[var(--eg-border)]">
-      ${tabs.map(([id, label]) => {
-        const active = stockStore.activeTab === id;
-        return `
-          <button type="button" data-stock-action="subtab" data-tab="${id}" aria-pressed="${active}"
-            class="flex-auto min-h-[44px] px-2 rounded-lg text-sm font-semibold ${
-              active ? 'bg-[var(--eg-accent-fill)] text-white' : 'text-[var(--eg-ink-soft)] hover:bg-[var(--eg-surface-hover)]'
-            }">${label}</button>
-        `;
-      }).join('')}
+    <div class="eg-seg">
+      ${tabs.map(([id, label]) => `<button type="button" data-stock-action="subtab" data-tab="${id}" aria-pressed="${stockStore.activeTab === id}">${label}</button>`).join('')}
     </div>
   `;
 }
@@ -286,6 +277,12 @@ function record(ops, okMsg) {
   return true;
 }
 
+/** La cantidad da un salto y el móvil vibra un instante: se nota sin tener que mirar el aviso. */
+function feelStep(id, loc) {
+  document.querySelectorAll(`[data-qty="${id}:${loc}"]`).forEach(el => el.classList.add('eg-bump'));
+  navigator.vibrate?.(12);
+}
+
 let recentOuts = []; // los últimos −1, para que un +1 devuelva la bebida con la caducidad que tenía
 
 /** +1 en un sitio. */
@@ -298,7 +295,9 @@ function addOne(id, loc) {
   const datos = { producto_id: id, ubicacion_id: loc, cantidad: 1, caducidad };
   const text = `+1 de ${product.nombre} (${stockStore.getPlaceName(loc)})`;
   if (canQueueCounts()) {
-    if (record([{ tipo: 'entrada', texto: text, datos }], text) && back >= 0) recentOuts.splice(back, 1);
+    if (!record([{ tipo: 'entrada', texto: text, datos }], text)) return;
+    if (back >= 0) recentOuts.splice(back, 1);
+    feelStep(id, loc);
   } else if (isDisconnected()) showToast(NEEDS_NETWORK, true);
   else runSafe(() => rpcEntradaLote(datos), text);
 }
@@ -610,6 +609,7 @@ function setupDelegation() {
         texto: `−1 de ${prod?.nombre || ''} (${locName})`,
         datos: { producto_id: id, ubicacion_id: loc, cantidad: 1, motivo: 'salida_barra' },
       }], `−1 de ${prod?.nombre || ''} (${locName})`);
+      if (saved) feelStep(id, loc);
       if (saved && batch) recentOuts.push({ id, caducidad: batch.caducidad, at: Date.now() });
       return;
     }

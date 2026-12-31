@@ -1,4 +1,5 @@
 // src/modules/agenda.js — Próximos 14 días de un vistazo y buscador de reservas en cualquier fecha futura
+import { skeletonHTML } from '../utils/skeleton.js';
 import { switchTab } from './ui.js';
 import { bookingStore } from '../stores/BookingStore.js';
 import { getDB, mapBookings } from './auth.js';
@@ -14,6 +15,7 @@ import { TENANT_ID } from '../config.js';
 const DAYS = 14;
 const MAX_RESULTS = 30;
 const PAGE = 1000;
+const WEEK = 7;
 
 let upcoming = null; // reservas activas de hoy en adelante; null = sin cargar
 let loadSeq = 0;
@@ -47,11 +49,38 @@ function turnoHTML(bookings, turno, open) {
   return `<span class="${pax ? 'text-[var(--eg-ink)]' : 'text-[var(--eg-ink-soft)]'}">${turno}: <strong>${pax}</strong> pax${bookings.length ? ` (${bookings.length} res.)` : ''}${open ? '' : ' · fuera de horario'}</span>`;
 }
 
+const getDays = (count) => Array.from({ length: count }, (_, i) => {
+  const date = getLocalDateString(i);
+  return { date, i, schedule: getDaySchedule(date), list: upcoming.filter(b => b.date === date) };
+});
+
+/** Turno que se abre al tocar un día: el que tenga reservas. */
+const bestTurno = (list) => (list.some(b => b.turno === 'Noche') && !list.some(b => b.turno === 'Mediodía') ? 'Noche' : 'Mediodía');
+
+/** Comensales de cada uno de los próximos 7 días. Al tocar uno se va a ese día. */
+function weekHTML() {
+  const days = getDays(WEEK).map(d => ({ ...d, pax: d.list.reduce((sum, b) => sum + b.pax, 0), open: TURNOS.some(t => d.schedule[t].open) }));
+  const top = Math.max(1, ...days.map(d => d.pax));
+  return `
+    <section class="px-3 pt-3 pb-2" aria-label="Comensales de los próximos 7 días">
+      <h3 class="px-1 text-sm font-semibold text-[var(--eg-ink)]">Comensales, próximos 7 días</h3>
+      <div class="mt-1 grid grid-cols-7">
+        ${days.map(d => {
+          const name = d.i === 0 ? 'Hoy' : new Date(`${d.date}T12:00:00`).toLocaleDateString('es-ES', { weekday: 'short' });
+          const text = !d.open && d.pax === 0 ? 'Cierra' : d.pax;
+          return `
+          <button type="button" data-agenda-date="${d.date}" data-agenda-turno="${bestTurno(d.list)}" aria-label="${dayName(d.date)}: ${d.pax} comensales" class="eg-column">
+            <span class="eg-column-plot"><span class="text-sm font-semibold text-[var(--eg-ink)] tabular-nums">${text}</span><span class="eg-column-bar" style="--part:${d.pax / top}"></span></span>
+            <span class="text-xs text-[var(--eg-ink-soft)] first-letter:uppercase">${name}</span>
+            <span class="text-xs text-[var(--eg-ink-muted)] tabular-nums">${Number(d.date.slice(8))}</span>
+          </button>`;
+        }).join('')}
+      </div>
+    </section>`;
+}
+
 function daysHTML() {
-  return Array.from({ length: DAYS }, (_, i) => {
-    const date = getLocalDateString(i);
-    const schedule = getDaySchedule(date);
-    const list = upcoming.filter(b => b.date === date);
+  return getDays(DAYS).map(({ date, i, schedule, list }) => {
     const byTurno = (turno) => list.filter(b => b.turno === turno);
     const prep = list.map(booking => ({ booking, prep: getPreparation(booking) })).filter(x => x.prep.length > 0);
     const groups = list.filter(b => b.status === 'Pendiente grupo').length;
@@ -59,10 +88,9 @@ function daysHTML() {
       groups ? `${groups} ${groups === 1 ? 'grupo' : 'grupos'} por confirmar` : '',
       prep.length ? `Preparar: ${summarizePreparation(prep)}` : '',
     ].filter(Boolean).join(' · ');
-    const target = byTurno('Mediodía').length || !byTurno('Noche').length ? 'Mediodía' : 'Noche';
     return `
       <li>
-        <button type="button" data-agenda-date="${date}" data-agenda-turno="${target}" class="w-full text-left px-4 py-3 min-h-[44px] hover:bg-[var(--eg-surface-muted)] text-sm sm:grid sm:grid-cols-[13rem_1fr] sm:gap-3">
+        <button type="button" data-agenda-date="${date}" data-agenda-turno="${bestTurno(list)}" class="w-full text-left px-4 py-3 min-h-[44px] hover:bg-[var(--eg-surface-muted)] text-sm sm:grid sm:grid-cols-[13rem_1fr] sm:gap-3">
           <span class="block font-semibold text-[var(--eg-ink)]">${i === 0 ? 'Hoy' : i === 1 ? 'Mañana' : dayName(date)}${schedule.nombre ? ` · ${escapeHTML(schedule.nombre)}` : ''}</span>
           <span class="block">
             <span class="flex flex-wrap gap-x-4 tabular-nums">${TURNOS.map(t => turnoHTML(byTurno(t), t, schedule[t].open)).join('')}</span>
@@ -91,11 +119,11 @@ function render() {
   const body = document.getElementById('agenda-body');
   if (!body || !card().open) return;
   if (upcoming === null) {
-    body.innerHTML = '<p class="px-4 py-3 text-sm text-[var(--eg-ink-soft)]">Cargando…</p>';
+    body.innerHTML = skeletonHTML(5);
     return;
   }
   const query = document.getElementById('agenda-search').value.trim();
-  body.innerHTML = `<ul class="divide-y divide-[var(--eg-border)]">${query ? resultsHTML(query) : daysHTML()}</ul>`;
+  body.innerHTML = `${query ? '' : weekHTML()}<ul class="divide-y divide-[var(--eg-border)]${query ? '' : ' border-t border-[var(--eg-border)]'}">${query ? resultsHTML(query) : daysHTML()}</ul>`;
 }
 
 function goTo({ agendaDate, agendaTurno, agendaName }) {

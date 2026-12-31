@@ -100,6 +100,8 @@ El 28/12/2026 hay 1 cuenta, 20 reservas, 14 clientes y ningún frigo contado: la
 - [ ] **61. Aviso de privacidad para clientes. [función]** Borrador escrito con lo que la app guarda de verdad; falta que el dueño ponga los datos de la empresa y lo revise la gestoría. Después se publica y se pone su dirección en el secreto `AVISO_PRIVACIDAD`: el asistente lo enlaza en el primer mensaje. Según los plazos que decidan, borrar solas las reservas antiguas y las alergias (hoy no se borran nunca).
 - [x] **62. Aviso si algo se cae.** Cada media hora se mira la app, la base de datos, la entrada con contraseña y el asistente. Si algo falla tres veces seguidas se abre una incidencia en GitHub, que llega por correo, y se cierra sola al volver. *(`vigia-app.yml`, `scripts/vigia-app.mjs`)*
 
+- [x] **63. Repaso visual.** Misma identidad, un solo juego de tarjetas, etiquetas, pestañas y ventanas (`src/styles/main.css`, en `@layer components`). En el móvil las reservas suben a la primera pantalla y las ventanas salen desde abajo con «Guardar» siempre a la vista. Barras con el mínimo en Stock, aforo por salón y comensales de los próximos 7 días. Avisos de carga con la forma de lo que viene. De paso: la fecha ya no cambia sola con una ventana abierta. *(`src/utils/meter.js`, `src/utils/skeleton.js`)*
+
 ## Bloque J · Con un mes de datos reales
 
 - [ ] **38. Resumen del mes.** Personas por día y turno, salones, de dónde vienen las reservas y cuántas fallan.

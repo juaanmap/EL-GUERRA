@@ -15,11 +15,11 @@ export function providerOptions(selectedProduct = null) {
 }
 
 function providerSummary(products, orders) {
-  if (orders.length > 0) return { text: 'Pedido en camino', cls: 'bg-[var(--eg-ochre-soft)] text-[var(--eg-ochre)]' };
-  if (products.length === 0) return { text: 'Sin bebidas', cls: 'bg-[var(--eg-surface-muted)] text-[var(--eg-ink-soft)]' };
+  if (orders.length > 0) return { text: 'Pedido en camino', cls: 'is-warn' };
+  if (products.length === 0) return { text: 'Sin bebidas', cls: '' };
   const toOrder = products.filter(p => stockStore.getRecommendedBoxes(p) > 0).length;
-  if (toOrder > 0) return { text: `Toca pedir ${toOrder}`, cls: 'bg-[var(--eg-accent-soft)] text-[var(--eg-accent)]' };
-  return { text: 'Todo bien', cls: 'bg-[var(--eg-olive-soft)] text-[var(--eg-olive)]' };
+  if (toOrder > 0) return { text: `Toca pedir ${toOrder}`, cls: 'is-accent' };
+  return { text: 'Todo bien', cls: 'is-ok' };
 }
 
 const UNITS = ['cajas', 'botellas', 'barriles', 'packs'];
@@ -50,7 +50,7 @@ function renderProductRow(p) {
     <details>
       <summary class="px-3.5 min-h-[48px] py-2 flex items-center gap-3 cursor-pointer select-none">
         <span class="w-2 h-2 rounded-full shrink-0 ${status.dot}"></span>
-        <span class="flex-1 min-w-0 text-[15px] text-[var(--eg-ink)]">${escapeHTML(p.nombre)}</span>
+        <span class="flex-1 min-w-0 text-base text-[var(--eg-ink)]">${escapeHTML(p.nombre)}</span>
         <span class="text-sm tabular-nums ${status.text} font-semibold">${status.label} · ${stockStore.getTotalValidStock(p.id)}</span>
       </summary>
       ${productFormHTML(p)}
@@ -199,7 +199,7 @@ export function renderProveedoresView() {
           <div class="px-3.5 py-3 border-b border-[var(--eg-border)]">
             <div class="flex items-start justify-between gap-3">
               <h3 class="font-display text-lg font-semibold text-[var(--eg-ink)] min-w-0">${escapeHTML(pr.nombre)}</h3>
-              <span class="shrink-0 text-xs font-semibold px-2.5 py-1 rounded-full ${summary.cls}">${summary.text}</span>
+              <span class="shrink-0 eg-chip ${summary.cls}">${summary.text}</span>
             </div>
             <p class="text-sm text-[var(--eg-ink-soft)] mt-0.5">Reparte: ${escapeHTML(pr.dias_reparto || 'sin días puestos')} · ${last ? `último pedido ${escapeHTML(shortDate(last.fecha_pedido))}` : 'sin pedidos recientes'}</p>
             ${pr.notas ? `<p class="text-sm text-[var(--eg-ink-soft)]">${escapeHTML(pr.notas)}</p>` : ''}

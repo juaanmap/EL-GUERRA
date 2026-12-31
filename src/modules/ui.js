@@ -78,15 +78,6 @@ export function initGlobalUI() {
   });
 
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-      closeModal('wa');
-      closeModal('rain');
-      closeModal('edit');
-      closeModal('stock-sheet');
-      closeModal('shortcuts');
-      closeModal('relevo');
-      closeModal('weather');
-      closeModal('problem');
-    }
+    if (e.key === 'Escape') Object.keys(MODAL_IDS).forEach(closeModal);
   });
 }

@@ -24,7 +24,7 @@ export function initPrepFields() {
     const input = (name, label, attrs) => `
       <div>
         <label for="${prefix}-${name}" class="block text-xs font-semibold text-[var(--eg-ink-soft)] mb-1">${label}</label>
-        <input id="${prefix}-${name}" ${attrs} class="eg-input w-full px-3 py-2 text-sm" />
+        <input id="${prefix}-${name}" ${attrs} class="eg-input w-full min-h-[44px] px-3 text-sm" />
       </div>`;
     container.innerHTML = `
       ${input('allergies', 'Alergias de la mesa', 'type="text" maxlength="120" placeholder="Ej: 1 celíaco, 2 sin marisco"')}

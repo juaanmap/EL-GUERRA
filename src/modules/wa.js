@@ -121,14 +121,14 @@ function render() {
   const area = document.getElementById('wa-buttons-area');
   if (!body || !area) return;
   const bubbles = chat.lines.map(({ who, text, note }) => {
-    if (who === 'fallo') return `<p class="text-xs font-semibold text-rose-800 bg-rose-100 rounded-lg px-3 py-2">${escapeHTML(text)}</p>`;
+    if (who === 'fallo') return `<p class="text-xs font-semibold text-[var(--eg-danger)] bg-[var(--eg-danger-soft)] rounded-lg px-3 py-2">${escapeHTML(text)}</p>`;
     if (who === 'gesto') return `<p class="text-xs text-[#54483f] text-center px-3 py-1">${escapeHTML(text)}</p>`;
     const mine = who === 'cliente';
     return `
       <div class="flex ${mine ? 'justify-end' : 'justify-start'}">
         <div class="${mine ? 'bg-[#DCF8C6]' : 'bg-white'} text-[#1f1a17] px-3 py-2 rounded-xl shadow-xs max-w-[88%] text-sm leading-relaxed whitespace-pre-line break-words">${escapeHTML(text)}</div>
       </div>
-      ${note ? `<p class="text-[11px] text-[#54483f] px-1 break-words">${escapeHTML(note)}</p>` : ''}`;
+      ${note ? `<p class="text-xs text-[#54483f] px-1 break-words">${escapeHTML(note)}</p>` : ''}`;
   });
   if (chat.lines.length === 0) bubbles.push('<p class="text-sm text-[#54483f] text-center py-6">Escribe como lo haría un cliente, con faltas y todo. O prueba con un ejemplo.</p>');
   if (busy) bubbles.push('<p class="text-xs text-[#54483f] px-1">Escribiendo...</p>');

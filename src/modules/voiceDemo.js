@@ -34,10 +34,10 @@ function setStatus(text, tone = 'idle') {
   if (!dot) return;
 
   const classes = {
-    idle: 'w-2.5 h-2.5 rounded-full bg-stone-400',
-    listening: 'w-2.5 h-2.5 rounded-full bg-rose-500 animate-ping',
-    thinking: 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse',
-    speaking: 'w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse',
+    idle: 'w-2.5 h-2.5 rounded-full bg-[var(--eg-ink-muted)]',
+    listening: 'w-2.5 h-2.5 rounded-full bg-[var(--eg-danger)] animate-ping',
+    thinking: 'w-2.5 h-2.5 rounded-full bg-[var(--eg-ochre)] animate-pulse',
+    speaking: 'w-2.5 h-2.5 rounded-full bg-[var(--eg-olive)] animate-pulse',
   };
   dot.className = classes[tone] || classes.idle;
 }
@@ -48,15 +48,15 @@ function syncVoiceButtons() {
   if (callBtn) {
     callBtn.textContent = isCallActive ? 'Colgar llamada' : 'Iniciar llamada';
     callBtn.className = isCallActive
-      ? 'bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition'
-      : 'bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition';
+      ? 'eg-btn-primary bg-[var(--eg-danger-fill)] text-xs px-3.5 py-2'
+      : 'eg-btn-primary bg-[var(--eg-olive-fill)] text-xs px-3.5 py-2';
   }
   if (micBtn) {
     micBtn.disabled = isSending || !getSpeechRecognitionCtor();
     micBtn.innerHTML = `${icon('mic', 'w-3.5 h-3.5 inline-block mr-1')}${isListening ? 'Escuchando...' : 'Hablar'}`;
     micBtn.className = isListening
-      ? 'bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition animate-pulse'
-      : 'bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-bold px-3.5 py-2 rounded-lg transition';
+      ? 'eg-btn-primary bg-[var(--eg-danger-fill)] text-xs px-3.5 py-2 animate-pulse'
+      : 'eg-btn-primary text-xs px-3.5 py-2 disabled:opacity-40';
   }
 }
 
@@ -68,11 +68,11 @@ function appendBubble(role, text, toolEvents = []) {
     const toolsHtml = toolEvents.map(ev => {
       const ok = ev.result && ev.result.ok !== false;
       const badgeCls = ok
-        ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
-        : 'bg-amber-100 text-amber-900 border-amber-300';
+        ? 'bg-[var(--eg-olive-soft)] text-[var(--eg-olive)] border-[var(--eg-olive)]/30'
+        : 'bg-[var(--eg-ochre-soft)] text-[var(--eg-ochre)] border-[var(--eg-ochre)]/30';
       const detail = ev.result?.mensaje || (ok ? 'OK' : ev.result?.error || 'Aviso');
       return `
-        <div class="text-[11px] border rounded-lg px-2.5 py-1.5 ${badgeCls}">
+        <div class="text-xs border rounded-lg px-2.5 py-1.5 ${badgeCls}">
           <span class="font-mono font-bold">${escapeHTML(ev.tool)}</span>: ${escapeHTML(String(detail))}
         </div>
       `;
@@ -87,8 +87,8 @@ function appendBubble(role, text, toolEvents = []) {
   const row = document.createElement('div');
   row.className = role === 'user' ? 'flex justify-end' : 'flex justify-start';
   const bubbleCls = role === 'user'
-    ? 'bg-indigo-600 text-white rounded-2xl rounded-br-sm px-3.5 py-2 max-w-[85%] text-xs shadow-sm'
-    : 'bg-white border border-stone-200 text-stone-800 rounded-2xl rounded-bl-sm px-3.5 py-2 max-w-[85%] text-xs shadow-sm';
+    ? 'bg-[var(--eg-accent-fill)] text-white rounded-2xl rounded-br-sm px-3.5 py-2 max-w-[85%] text-xs shadow-sm'
+    : 'bg-[var(--eg-surface)] border border-[var(--eg-border)] text-[var(--eg-ink)] rounded-2xl rounded-bl-sm px-3.5 py-2 max-w-[85%] text-xs shadow-sm';
   row.innerHTML = `<div class="${bubbleCls}">${escapeHTML(text)}</div>`;
   container.appendChild(row);
   container.scrollTop = container.scrollHeight;

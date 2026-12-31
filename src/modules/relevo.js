@@ -104,7 +104,7 @@ function renderNote(n) {
       </div>
       <div class="shrink-0 flex items-center gap-1">
         ${n.visto_en ? '' : `<button type="button" data-relevo-action="seen" data-id="${Number(n.id)}" class="eg-btn-secondary min-h-[44px] px-3.5 text-sm">Leída</button>`}
-        ${canDelete ? `<button type="button" data-relevo-action="delete" data-id="${Number(n.id)}" aria-label="Borrar nota" class="w-11 h-11 text-xl text-[var(--eg-ink-soft)] hover:text-rose-700">&times;</button>` : ''}
+        ${canDelete ? `<button type="button" data-relevo-action="delete" data-id="${Number(n.id)}" aria-label="Borrar nota" class="w-11 h-11 text-xl text-[var(--eg-ink-soft)] hover:text-[var(--eg-danger)]">&times;</button>` : ''}
       </div>
     </li>`;
 }

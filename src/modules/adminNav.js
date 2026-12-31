@@ -5,10 +5,7 @@ export function showAdminSection(name) {
   if (!SECTIONS.includes(name)) return;
   for (const s of SECTIONS) document.getElementById(`admin-section-${s}`)?.classList.toggle('hidden', s !== name);
   document.querySelectorAll('[data-admin-section]').forEach((btn) => {
-    const active = btn.dataset.adminSection === name;
-    btn.setAttribute('aria-pressed', String(active));
-    btn.classList.toggle('eg-btn-primary', active);
-    btn.classList.toggle('eg-btn-secondary', !active);
+    btn.setAttribute('aria-pressed', String(btn.dataset.adminSection === name));
   });
 }
 

@@ -1,4 +1,5 @@
 // src/modules/horarios.js — Carga el horario (temporadas y días especiales) y lo edita desde Dirección
+import { skeletonHTML } from '../utils/skeleton.js';
 import { getDB, getCurrentUserEmail, getCurrentUserRole } from './auth.js';
 import { setPreparationReady } from './preparar.js';
 import { showToast, showError, escapeHTML, scrollMode } from '../utils/dom.js';
@@ -105,7 +106,7 @@ function rowHTML(kind, row, title, text) {
       </div>
       <div class="shrink-0 flex items-center gap-1">
         <button type="button" data-schedule-action="edit" data-kind="${kind}" data-id="${Number(row.id)}" class="eg-btn-secondary min-h-[44px] px-3 text-sm">Editar</button>
-        <button type="button" data-schedule-action="delete" data-kind="${kind}" data-id="${Number(row.id)}" aria-label="Borrar ${escapeHTML(title)}" class="w-11 h-11 text-xl text-[var(--eg-ink-soft)] hover:text-rose-700">&times;</button>
+        <button type="button" data-schedule-action="delete" data-kind="${kind}" data-id="${Number(row.id)}" aria-label="Borrar ${escapeHTML(title)}" class="w-11 h-11 text-xl text-[var(--eg-ink-soft)] hover:text-[var(--eg-danger)]">&times;</button>
       </div>
     </li>`;
 }
@@ -117,9 +118,9 @@ function renderAdmin() {
   document.getElementById('schedule-today').textContent = `Hoy: ${openingLabel(today)}`;
 
   if (status !== 'ready') {
-    list.innerHTML = `<p class="p-4 text-sm text-[var(--eg-ink-soft)]">${status === 'missing'
-      ? 'Para poder cambiarlo falta ejecutar en Supabase el archivo sql/PONER_AL_DIA.sql.'
-      : 'Cargando…'}</p>`;
+    list.innerHTML = status === 'missing'
+      ? '<p class="p-4 text-sm text-[var(--eg-ink-soft)]">Para poder cambiarlo falta ejecutar en Supabase el archivo sql/PONER_AL_DIA.sql.</p>'
+      : skeletonHTML(3);
     return;
   }
 

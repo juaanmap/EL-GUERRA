@@ -1,4 +1,5 @@
 // src/modules/rain.js — Aviso de lluvia con reservas fuera y ventana para pasarlas dentro
+import { skeletonHTML } from '../utils/skeleton.js';
 import { zoneStore } from '../stores/ZoneStore.js';
 import { bookingStore } from '../stores/BookingStore.js';
 import { getDB, mapBookings, reloadBookingsAndCustomers } from './auth.js';
@@ -7,7 +8,7 @@ import { getForecastDays } from './tiempo.js';
 import { showToast, showError, escapeHTML } from '../utils/dom.js';
 import { getLocalDateString } from '../utils/date.js';
 import { getCurrentService, TURNOS } from '../utils/schedule.js';
-import { debounce } from '../utils/text.js';
+import { debounce, plural } from '../utils/text.js';
 import { isNetworkError, readJSON, writeJSON } from '../utils/offlineStorage.js';
 import { icon } from '../utils/icons.js';
 import { RAIN_ALERT, addRainNote, getRain, getRainRisks, planMove } from '../utils/rainPlan.js';
@@ -25,7 +26,6 @@ let failed = false;
 let loadSeq = 0;
 
 const byId = (id) => document.getElementById(id);
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 const seenKey = (r) => `${r.date}|${r.turno}`;
 
@@ -92,9 +92,9 @@ function renderCard() {
   card.classList.toggle('hidden', risks.length === 0);
   card.innerHTML = risks.map(r => `
     <button type="button" data-rain-open="${escapeHTML(r.date)}" data-rain-turno="${escapeHTML(r.turno)}" class="w-full min-h-[56px] px-4 py-3 flex items-center gap-3 text-left text-sm text-[var(--eg-ink)] hover:bg-[var(--eg-surface-hover)]">
-      ${icon('cloudRain', 'w-7 h-7 shrink-0 text-sky-700')}
+      ${icon('cloudRain', 'w-7 h-7 shrink-0 text-[var(--eg-info)]')}
       <span class="flex-1 min-w-0">
-        <span class="block font-semibold">${escapeHTML(dayName(r.date))}, ${escapeHTML(r.turno.toLowerCase())}: <span class="text-sky-700 whitespace-nowrap">lluvia ${Math.round(r.percent)} %</span></span>
+        <span class="block font-semibold">${escapeHTML(dayName(r.date))}, ${escapeHTML(r.turno.toLowerCase())}: <span class="text-[var(--eg-info)] whitespace-nowrap">lluvia ${Math.round(r.percent)} %</span></span>
         <span class="block text-[var(--eg-ink-soft)]"><strong class="text-[var(--eg-ink)]">${plural(r.pax, 'persona', 'personas')} fuera</strong> · <span class="${r.unplaced ? 'font-semibold text-[var(--eg-accent)]' : ''}">${fitText(r)}</span></span>
       </span>
       <span class="shrink-0 font-semibold text-[var(--eg-ink-soft)]">Ver</span>
@@ -134,7 +134,9 @@ function renderPanel() {
   const body = byId('rain-body');
   const footer = byId('rain-footer');
   if (!data || !data.loadedFor?.includes(panel.date)) {
-    body.innerHTML = `<p class="py-4 text-sm text-[var(--eg-ink-soft)]">${failed ? 'No se han podido cargar las reservas. Se vuelve a intentar al recuperar la conexión.' : 'Cargando…'}</p>`;
+    body.innerHTML = failed
+      ? '<p class="py-4 text-sm text-[var(--eg-ink-soft)]">No se han podido cargar las reservas. Se vuelve a intentar al recuperar la conexión.</p>'
+      : skeletonHTML(3);
     footer.innerHTML = '';
     return;
   }

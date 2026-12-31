@@ -60,13 +60,8 @@ export function summarizePreparation(items) {
   ].filter(Boolean).join(' · ');
 }
 
-const TAG_CLASS = {
-  alergia: 'bg-rose-100 text-rose-800 border-rose-200',
-};
-
 export function preparationTagsHTML(booking, customerNotes) {
   const prep = getPreparation(booking, customerNotes);
   if (prep.length === 0) return '';
-  return `<div class="flex flex-wrap gap-1 mt-1">${prep.map(p => `
-    <span class="text-xs font-semibold px-2 py-0.5 rounded border break-words min-w-0 ${TAG_CLASS[p.kind] || 'bg-[var(--eg-surface-muted)] text-[var(--eg-ink)] border-[var(--eg-border)]'}">${escapeHTML(p.text)}</span>`).join('')}</div>`;
+  return `<div class="flex flex-wrap gap-1">${prep.map(p => `<span class="eg-chip ${p.kind === 'alergia' ? 'is-danger' : ''}">${escapeHTML(p.text)}</span>`).join('')}</div>`;
 }

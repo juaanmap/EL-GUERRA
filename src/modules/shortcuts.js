@@ -2,6 +2,7 @@
 import { switchTab } from './ui.js';
 import { setTurno } from './bookings.js';
 import { zoneStore } from '../stores/ZoneStore.js';
+import { isModalOpen } from '../utils/dom.js';
 import { focusBookingForm } from '../utils/emptyState.js';
 
 const SEARCH_BY_VIEW = { servicio: 'booking-search', stock: 'stock-almacen-search', crm: 'crm-search' };
@@ -45,7 +46,7 @@ export function initShortcuts() {
   document.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || e.isComposing) return;
     if (e.target.closest?.('input, select, textarea, [contenteditable="true"]')) return;
-    if (document.querySelector('.fixed.inset-0:not(.hidden)')) return; // ventana abierta o sin sesión
+    if (isModalOpen() || isVisible('auth-screen')) return; // ventana abierta o sin sesión
     const action = ACTIONS[e.key.toLowerCase()];
     if (!action) return;
     e.preventDefault();

@@ -1,4 +1,5 @@
 // src/modules/health.js — Copia de seguridad y fallos de los últimos 14 días (solo Dirección)
+import { skeletonHTML } from '../utils/skeleton.js';
 import { getDB, getCurrentUserRole } from './auth.js';
 import { switchTab } from './ui.js';
 import { setAdminBadge, showAdminSection } from './adminNav.js';
@@ -172,9 +173,9 @@ function daysHTML(errorsByDay) {
     const copyLabel = !known ? '' : copyOk ? 'Copia' : 'Sin copia';
     return `
       <li class="${tone} rounded-lg px-1 py-2 text-center text-[var(--eg-ink)]">
-        <span class="block text-[11px] leading-tight">${escapeHTML(d.toLocaleDateString('es-ES', { weekday: 'short' }))}<br />${d.getDate()}</span>
+        <span class="block text-xs leading-tight">${escapeHTML(d.toLocaleDateString('es-ES', { weekday: 'short' }))}<br />${d.getDate()}</span>
         <span class="block text-base font-semibold tabular-nums">${errors}</span>
-        <span class="block text-[10px] leading-tight min-h-[1.25em] ${known && !copyOk ? 'font-semibold' : ''}">${copyLabel}</span>
+        <span class="block text-xs leading-tight min-h-[1.25em] ${known && !copyOk ? 'font-semibold' : ''}">${copyLabel}</span>
       </li>
     `;
   });
@@ -214,7 +215,7 @@ function groupsHTML(capped) {
 export async function loadHealth() {
   const body = document.getElementById('admin-health-body');
   if (!body || !isBoss()) return undefined;
-  if (!body.innerHTML) body.innerHTML = '<p class="p-4 text-sm text-[var(--eg-ink-muted)]">Cargando…</p>';
+  if (!body.innerHTML) body.innerHTML = skeletonHTML(3);
 
   const since = new Date(`${getLocalDateString(1 - DAYS)}T00:00:00`).toISOString();
   try {

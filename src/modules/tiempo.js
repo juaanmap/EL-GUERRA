@@ -16,9 +16,9 @@ const LOOKS = {
   sol: ['sun', 'text-[var(--eg-ochre)]'],
   claros: ['cloudSun', 'text-[var(--eg-ochre)]'],
   nubes: ['cloud', 'text-[var(--eg-ink-soft)]'],
-  lluvia: ['cloudRain', 'text-sky-700'],
-  tormenta: ['cloudLightning', 'text-sky-700'],
-  nieve: ['snowflake', 'text-sky-700'],
+  lluvia: ['cloudRain', 'text-[var(--eg-info)]'],
+  tormenta: ['cloudLightning', 'text-[var(--eg-info)]'],
+  nieve: ['snowflake', 'text-[var(--eg-info)]'],
   niebla: ['cloudFog', 'text-[var(--eg-ink-soft)]'],
 };
 
@@ -97,7 +97,7 @@ export function buttonHTML(data, iso, today = getLocalDateString()) {
     ${picture(day.cielo, 'w-7 h-7')}
     <span class="min-w-0">
       <span class="block font-semibold truncate">${escapeHTML(date)}</span>
-      <span class="block text-[var(--eg-ink-soft)] tabular-nums whitespace-nowrap"><strong class="text-[var(--eg-ink)]">${degrees(day.max)}</strong> / ${degrees(day.min)}${isNumber(day.lluvia) ? ` · <span class="${rainy ? 'font-semibold text-sky-700' : ''}">Lluvia ${percent(day.lluvia)}</span>` : ''}</span>
+      <span class="block text-[var(--eg-ink-soft)] tabular-nums whitespace-nowrap"><strong class="text-[var(--eg-ink)]">${degrees(day.max)}</strong> / ${degrees(day.min)}${isNumber(day.lluvia) ? ` · <span class="${rainy ? 'font-semibold text-[var(--eg-info)]' : ''}">Lluvia ${percent(day.lluvia)}</span>` : ''}</span>
     </span>`;
 }
 
@@ -117,7 +117,7 @@ export function daysHTML(days, today = getLocalDateString()) {
         </span>
         <span class="shrink-0 text-right tabular-nums">
           <span class="block"><strong class="text-lg">${degrees(d.max)}</strong> <span class="text-[var(--eg-ink-soft)]">/ ${degrees(d.min)}</span></span>
-          <span class="block text-sm ${rainy ? 'font-semibold text-sky-700' : 'text-[var(--eg-ink-soft)]'}">Lluvia ${percent(d.lluvia)}</span>
+          <span class="block text-sm ${rainy ? 'font-semibold text-[var(--eg-info)]' : 'text-[var(--eg-ink-soft)]'}">Lluvia ${percent(d.lluvia)}</span>
         </span>
       </li>`;
   }).join('')}</ul>`;

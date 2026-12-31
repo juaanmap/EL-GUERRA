@@ -2,6 +2,7 @@
 import { zoneStore } from '../stores/ZoneStore.js';
 import { setTurno } from './bookings.js';
 import { getCurrentService } from '../utils/schedule.js';
+import { isModalOpen } from '../utils/dom.js';
 import { getLocalDateString } from '../utils/date.js';
 
 let last = null; // última jornada puesta por la app
@@ -10,8 +11,7 @@ let last = null; // última jornada puesta por la app
 function isBusy() {
   const typing = ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName);
   const halfDone = ['f-phone', 'f-name'].some(id => document.getElementById(id)?.value.trim());
-  const modalOpen = Boolean(document.querySelector('.fixed.inset-0:not(.hidden):not(#auth-screen)'));
-  return typing || halfDone || modalOpen;
+  return typing || halfDone || isModalOpen();
 }
 
 function syncService() {
