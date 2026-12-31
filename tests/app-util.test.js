@@ -1,8 +1,8 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { enqueueOp, flushQueue, getNotices, getPendingOps, setQueueUser } from '../src/modules/stock/offlineQueue.js';
-import { getCandidates } from '../src/modules/gaps.js';
-import { getCopyStatus, groupLogs } from '../src/modules/health.js';
+import { getCandidates } from '../src/modules/servicio/gaps.js';
+import { getCopyStatus, groupLogs } from '../src/modules/direccion/health.js';
 import { waitlistStore } from '../src/stores/WaitlistStore.js';
 import { zoneStore } from '../src/stores/ZoneStore.js';
 import { escapeHTML } from '../src/utils/dom.js';

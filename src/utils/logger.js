@@ -1,5 +1,5 @@
 // src/utils/logger.js — Caja negra ligera (errores JS, promesas rotas y avisos de red)
-import { getDB, getCurrentUserEmail, getCurrentUserRole } from '../modules/auth.js';
+import { getDB, getCurrentUserEmail, getCurrentUserRole } from '../modules/app/auth.js';
 import { TENANT_ID } from '../config.js';
 
 const MAX_LOGS_PER_SESSION = 15;

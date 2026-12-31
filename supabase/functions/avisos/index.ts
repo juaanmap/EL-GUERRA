@@ -30,7 +30,7 @@ async function asAdmin(path: string, method = 'GET', body?: unknown, prefer = ''
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await res.text();
-  if (!res.ok) throw new Error(/PGRST205|42P01/.test(text) ? 'Falta ejecutar sql/14_algo_no_va_bien.sql en Supabase' : `Base de datos: ${res.status}`);
+  if (!res.ok) throw new Error(/PGRST205|42P01/.test(text) ? 'Falta ejecutar PONER_AL_DIA.sql en Supabase' : `Base de datos: ${res.status}`);
   return text ? JSON.parse(text) : null;
 }
 

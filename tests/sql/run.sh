@@ -6,11 +6,11 @@ case "${PGHOST:-}" in *supabase*) echo 'Esto no se ejecuta contra Supabase'; exi
 TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
 export PGOPTIONS='-c client_min_messages=error'
 sql() { psql -X -q -At -v ON_ERROR_STOP=1 "$@"; }
-nueva() { sql -d postgres -c "drop database if exists $1" -c "create database $1"; sql -d "$1" -f tests/sql/preparar.sql -f supabase_schema.sql; }
+nueva() { sql -d postgres -c "drop database if exists $1" -c "create database $1"; sql -d "$1" -f tests/sql/preparar.sql -f supabase/esquema.sql; }
 
 echo '- El esquema carga y el SQL de puesta al día se puede repetir'
 nueva eg_prueba
-sql -d eg_prueba -f sql/PONER_AL_DIA.sql -f sql/PONER_AL_DIA.sql > "$TMP/dia"
+sql -d eg_prueba -f supabase/PONER_AL_DIA.sql -f supabase/PONER_AL_DIA.sql > "$TMP/dia"
 if grep -q FALTA "$TMP/dia"; then cat "$TMP/dia"; exit 1; fi
 
 echo '- Horario, permisos y stock'

@@ -2,7 +2,7 @@
 //   node scripts/restaurar-copia.mjs el-guerra-2027-01-01.json.gz restaurar.sql [clientes,reservas]
 // El SQL solo añade filas que no estén: nunca borra ni cambia lo que hay. O entra todo o nada.
 // (si se borró una bebida, sus movimientos antiguos siguen ahí pero ya sin enlazar con ella).
-// En una base recién creada con supabase_schema.sql, antes: delete from public.zonas;
+// En una base recién creada con supabase/esquema.sql, antes: delete from public.zonas;
 // Lleva datos de clientes: no se sube al repositorio y se borra al terminar.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';

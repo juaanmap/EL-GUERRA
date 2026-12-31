@@ -1,6 +1,6 @@
 // El tiempo: lo que se lee de AEMET por sus dos vías y cómo se enseña
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { getLook, getNextDays, buttonHTML, daysHTML, fixAccents, sourceText } from '../src/modules/tiempo.js';
+import { getLook, getNextDays, buttonHTML, daysHTML, fixAccents, sourceText } from '../src/modules/servicio/tiempo.js';
 
 let handler;
 let secrets;

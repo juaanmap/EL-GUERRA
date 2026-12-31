@@ -569,7 +569,7 @@ async function saveDailyReport(report, errors24h, copia) {
   if (!res.ok) {
     const { code, text } = await readError(res);
     if (code !== 'PGRST204') throw new Error(`Error guardando el parte: ${text}`);
-    console.warn('Falta ejecutar sql/05_copia_y_salud.sql: el parte se guarda sin el estado de la copia.');
+    console.warn('Falta ejecutar PONER_AL_DIA.sql: el parte se guarda sin el estado de la copia.');
     res = await save(row);
     if (!res.ok) throw new Error(`Error guardando el parte: ${(await readError(res)).text}`);
   }

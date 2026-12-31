@@ -136,6 +136,6 @@ describe('notificaciones de "Algo no va bien"', () => {
 
   it('si falta el SQL, lo dice', async () => {
     noTables = true;
-    expect((await activate()).error).toMatch(/sql\/14/);
+    expect((await activate()).error).toMatch(/PONER_AL_DIA/);
   });
 });

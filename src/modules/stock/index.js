@@ -1,5 +1,5 @@
 // src/modules/stock/index.js — Stock: apuntar, lista semanal, proveedores y guía de frigos
-import { pageHTML } from '../print.js';
+import { pageHTML } from '../servicio/print.js';
 import { skeletonHTML } from '../../utils/skeleton.js';
 import { stockStore } from '../../stores/StockStore.js';
 import {
@@ -37,8 +37,8 @@ import { renderListaView, buildListText, buildPrintHTML } from './viewLista.js';
 import { renderProveedoresView, productFormHTML } from './viewProveedores.js';
 import { renderCatalogoView, renderCatalogListHTML, findOwn, getMissing } from './viewCatalogo.js';
 import { renderFrigosView } from './viewFrigos.js';
-import { closeModal } from '../ui.js';
-import { isDisconnected } from '../connection.js';
+import { closeModal } from '../app/ui.js';
+import { isDisconnected } from '../app/connection.js';
 import { isNetworkError } from '../../utils/offlineStorage.js';
 import { showToast, showError } from '../../utils/dom.js';
 import { getLocalDateString } from '../../utils/date.js';

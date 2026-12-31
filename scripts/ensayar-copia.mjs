@@ -54,7 +54,7 @@ async function rehearse() {
   writeFileSync(input, JSON.stringify(copy), { mode: 0o600 });
 
   psql('postgres', ['-c', `drop database if exists ${DB}`, '-c', `create database ${DB}`], 'Crear la base vacía');
-  psql(DB, ['-f', 'tests/sql/preparar.sql', '-f', 'supabase_schema.sql'], 'Cargar el esquema');
+  psql(DB, ['-f', 'tests/sql/preparar.sql', '-f', 'supabase/esquema.sql'], 'Cargar el esquema');
   psql(DB, ['-c', 'delete from public.zonas'], 'Vaciar los salones de serie'); // si no, taparían los de la copia
   const users = (copy.tables.perfiles || []).map((p) => String(p.id)).filter((id) => /^[0-9a-f-]{36}$/i.test(id));
   if (users.length) psql(DB, ['-c', `insert into auth.users values ${users.map((id) => `('${id}')`).join(',')}`], 'Crear las cuentas');

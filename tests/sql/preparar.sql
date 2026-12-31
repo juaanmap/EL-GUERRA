@@ -1,4 +1,4 @@
--- Lo mínimo de Supabase para cargar supabase_schema.sql en un Postgres normal
+-- Lo mínimo de Supabase para cargar supabase/esquema.sql en un Postgres normal
 do $$ declare r text; begin
   foreach r in array array['anon', 'authenticated', 'service_role'] loop
     if not exists (select 1 from pg_roles where rolname = r) then execute format('create role %I', r); end if;

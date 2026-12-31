@@ -61,7 +61,7 @@ beforeEach(() => {
 });
 
 it('todas las tablas de la base de datos están en la copia o descartadas a propósito', () => {
-  const tables = [...readFileSync('supabase_schema.sql', 'utf8').matchAll(/create table (?:if not exists )?public\.(\w+)/g)].map(m => m[1]);
+  const tables = [...readFileSync('supabase/esquema.sql', 'utf8').matchAll(/create table (?:if not exists )?public\.(\w+)/g)].map(m => m[1]);
   expect(tables.length).toBeGreaterThan(15);
   expect(tables.filter(t => !BACKUP_TABLES.includes(t) && !SKIPPED_TABLES.includes(t))).toEqual([]);
 });

@@ -1,6 +1,6 @@
 // src/utils/schedule.js — Horario de reservas. Manda el día especial; si no hay, la temporada; si no, el habitual.
 // En las fiestas de la lista no hay cenas, salvo que Dirección las abra con un día especial.
-// La base de datos hace la misma cuenta (función horario_turno, sql/06_horarios_y_preparacion.sql):
+// La base de datos hace la misma cuenta (función horario_turno, supabase/PONER_AL_DIA.sql):
 // npm run test:sql comprueba que las dos coinciden.
 import { getLocalDateString, normalizeTime } from './date.js';
 

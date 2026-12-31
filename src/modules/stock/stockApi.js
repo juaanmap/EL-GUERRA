@@ -4,7 +4,7 @@ import { showToast, showError } from '../../utils/dom.js';
 import { getLocalDateString } from '../../utils/date.js';
 import { generateUUID } from '../../utils/uuid.js';
 import { getDeviceId, isNetworkError, readJSON, writeJSON, saveSnapshot } from '../../utils/offlineStorage.js';
-import { setConnection } from '../connection.js';
+import { setConnection } from '../app/connection.js';
 import { enqueueOp, flushQueue, getPendingOps, isFlushing } from './offlineQueue.js';
 import { SUPABASE_URL, SUPABASE_ANON_KEY, TENANT_ID } from '../../config.js';
 
