@@ -28,6 +28,9 @@ let topics;
 let asked2AI;
 let lunaAsks; // lo que se manda a OpenAI
 let lunaFails;
+let voice; // la nota de voz que da Meta
+let downloads; // a dónde se pide, y con qué clave
+let marks; // leído y escribiendo
 const secrets = {};
 
 const EMPTY = { intencion: 'reservar', fecha: '', turno: '', hora: '', personas: 0, nombre: '', ambiente: '', alergias: '', celebracion: '', notas: '', respuesta: '', reserva_fecha: '', temas: [] };
@@ -61,6 +64,8 @@ beforeAll(async () => {
   vi.stubGlobal('EdgeRuntime', { waitUntil: (p) => { work = p; } });
   vi.stubGlobal('fetch', async (input, init) => {
     const url = new URL(input);
+    if (url.pathname === '/v25.0/audio1') return voice.info === 200 ? json({ url: voice.url, file_size: voice.size, mime_type: 'audio/ogg; codecs=opus' }) : json({}, voice.info);
+    if (url.pathname === '/nota') { downloads.push({ host: url.hostname, clave: init.headers.Authorization }); return new Response(new Uint8Array([1, 2, 3])); }
     if (url.pathname === '/auth/v1/user') return json({ id: 'u1' });
     if (url.pathname.endsWith('/perfiles')) return json([{ rol: role, tenant_id: 'el-guerra-granada' }]);
     if (url.pathname.endsWith('/reservas')) { calls.push({ name: 'leer', args: url.search }); return json(group); }
@@ -73,6 +78,7 @@ beforeAll(async () => {
       return json({ id: '1', name: 'ElGuerra', data: [{ display_phone_number: '+1 555' }], success: true });
     }
     const body = JSON.parse(init.body);
+    if (body.status === 'read') { marks.push(body); return json({}); }
     if (url.hostname === 'graph.facebook.com') {
       if (sendStatus !== 200) return json({ error: { code: sendCode, error_subcode: sendSubcode } }, sendStatus);
       if (body.type === 'reaction') { sent.push({ reaction: body.reaction }); return json({}); }
@@ -84,6 +90,7 @@ beforeAll(async () => {
       if (lunaFails) return json({ error: { code: lunaFails } }, 429);
       return json({ choices: [{ message: { content: JSON.stringify(reading) } }], usage: { prompt_tokens: 1500, completion_tokens: 90 } });
     }
+    if (body.contents?.[0].parts[0].inlineData) { voice.sent = body.contents[0].parts[0].inlineData; return voice.fails ? json({}, 503) : json({ candidates: [{ content: { parts: [{ text: JSON.stringify({ texto: voice.says }) }] } }] }); }
     if (url.hostname.startsWith('generativelanguage')) { asksAI++; asked2AI = JSON.parse(body.contents[0].parts[0].text); }
     if (url.hostname.startsWith('generativelanguage')) return reading === 'caída' ? json({}, 503) : reading === 'sin saldo' ? json({}, 402) : json({ candidates: [{ content: { parts: [{ text: JSON.stringify(reading) }] } }] });
     const name = url.pathname.split('/').pop();
@@ -104,6 +111,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   delete secrets.WHATSAPP_IA; secrets.OPENAI_API_KEY = 'o'; lunaAsks = []; lunaFails = '';
+  voice = { info: 200, url: 'https://lookaside.fbsbx.com/nota', size: 20_000, says: '' }; downloads = []; marks = [];
   work = null; sent = []; calls = []; mine = []; sendStatus = 200; sendCode = 190; busyTurns = 0; asksAI = 0; role = 'superadmin'; inbox = 'nuevo'; sendSubcode = undefined; graphCalls = []; graphFails = ''; topics = [];
   group = [{ fecha: inDays(5), hora: '14:30:00', personas: 16, zona: 'La Casona', telefono: '655000111' }];
   chatRow = [{ telefono: '34655000111', updated_at: new Date().toISOString(), datos: { memoria: { linea: '99' } } }];
@@ -347,9 +355,59 @@ describe('lo demás', () => {
     expect(JSON.stringify(asked2AI)).not.toMatch(/655000111/);
   });
 
-  it('una nota de voz no lo rompe', async () => {
-    await post(message({ type: 'audio' }));
-    expect(sent.at(-1).text).toMatch(/solo puedo leer mensajes de texto/);
+  describe('notas de voz', () => {
+    const speaks = async (understood = {}, from = '34655000111') => {
+      reading = { ...EMPTY, ...understood };
+      await post(message({ type: 'audio', from, audio: { id: 'audio1' } }));
+      return sent.at(-1);
+    };
+
+    it('la entiende como si estuviera escrita, y no reserva sin el sí', async () => {
+      voice.says = 'Mesa para cuatro el sábado a las dos y media, a nombre de Eva';
+      expect((await speaks(FULL)).text).toMatch(/resumen de su reserva/);
+      expect(asked2AI.mensajes_nuevos).toEqual([voice.says]);
+      expect(voice.sent).toEqual({ mimeType: 'audio/ogg', data: 'AQID' });
+      expect(asked('bot_crear_reserva')).toHaveLength(0);
+    });
+
+    it('la clave de WhatsApp solo se manda a Meta', async () => {
+      voice.says = 'hola';
+      await speaks();
+      expect(downloads).toEqual([{ host: 'lookaside.fbsbx.com', clave: 'Bearer t' }]);
+      voice.url = 'https://fbsbx.com.malo.es/nota';
+      expect((await speaks()).text).toMatch(/escribírmelo/);
+      expect(downloads).toHaveLength(1);
+    });
+
+    it('si no se oye nada, es larguísima o falla, pide que lo escriba', async () => {
+      expect((await speaks()).text).toMatch(/No puedo abrir ese mensaje/);
+      voice.says = 'hola'; voice.size = 9_000_000;
+      expect((await speaks()).text).toMatch(/No puedo abrir ese mensaje/);
+      expect(downloads).toHaveLength(1);
+      voice.size = 20_000; voice.fails = true;
+      expect((await speaks()).text).toMatch(/No puedo abrir ese mensaje/);
+    });
+
+    it('quien manda audios sin parar deja de gastar', async () => {
+      voice.says = 'hola';
+      for (let i = 0; i < 14; i++) await speaks({ intencion: 'otro' }, '34655000777');
+      expect(downloads).toHaveLength(12);
+    });
+  });
+
+  it('una foto sin texto pide que lo escriba; con texto, lo lee', async () => {
+    await post(message({ type: 'image', image: {} }));
+    expect(sent.at(-1).text).toMatch(/No puedo abrir ese mensaje/);
+    reading = { ...EMPTY, ...FULL };
+    await post(message({ type: 'image', image: { caption: 'mesa para 4' } }));
+    expect(asked2AI.mensajes_nuevos).toEqual(['mesa para 4']);
+  });
+
+  it('enseña que está escribiendo, menos a un "gracias"', async () => {
+    await says('quiero mesa');
+    expect(marks[0]).toMatchObject({ status: 'read', typing_indicator: { type: 'text' } });
+    await says('gracias');
+    expect(marks[1].typing_indicator).toBeUndefined();
   });
 
   it('si la base de datos falla, avisa al equipo y al cliente, y la caja negra no lleva datos', async () => {
